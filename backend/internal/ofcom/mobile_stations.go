@@ -131,7 +131,8 @@ type Permit struct {
 type MobileStation struct {
 	// Name is the station label exactly as published, e.g. "Sunrise ZH601-1".
 	// It is not unique: one label appears at several positions. The pair of
-	// label and position is the smallest safe identity.
+	// label and position is the smallest safe identity. The one character
+	// that is not kept is a NUL, which is replaced by U+FFFD, with a warning.
 	Name     string   `json:"name"`
 	Operator Operator `json:"operator"`
 	// Code is the label without the operator prefix, e.g. "ZH601-1".
@@ -283,6 +284,15 @@ func parseFeature(raw json.RawMessage, index int, warnings *[]string) (MobileSta
 	}
 	if name == "" {
 		return MobileStation{}, formatErrorf("%s has an empty station label", where)
+	}
+	// JSON can write a NUL, as \u0000, and what stores the stations cannot
+	// hold one: PostgreSQL refuses the whole snapshot for it, and every
+	// later one waits behind. The station is kept, with U+FFFD in its place,
+	// which is what the decoder already leaves of bytes that are not UTF-8.
+	if strings.ContainsRune(name, 0) {
+		name = strings.ReplaceAll(name, "\x00", "\uFFFD")
+		*warnings = append(*warnings,
+			name+": the station label holds a NUL character, replaced by U+FFFD")
 	}
 	position, err := readPosition(feature["geometry"], where+" ("+name+")")
 	if err != nil {
