@@ -11,7 +11,11 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
+	"unicode"
+	"unicode/utf8"
 )
 
 const usage = `Usage: swisscoverage <command> [arguments]
@@ -82,4 +86,49 @@ func parseArgs(flags *flag.FlagSet, args []string, operands int) (int, bool) {
 		return 2, false
 	}
 	return 0, true
+}
+
+// printable returns text as it may go to a terminal or to a log: on one line,
+// with every control character written out, such as \x1b or \n.
+//
+// What a command prints of a file comes from outside the program. A station
+// label can hold the sequences that clear a terminal, set its title or change
+// what a key sends, a line break followed by a line that reads like one of
+// the program's own, or the marks that reverse the order text is shown in.
+// The JSON that `parse -json` prints is not concerned: it is made for a
+// program to read, and its encoder writes control characters out itself.
+func printable(text string) string {
+	clean := true
+	for _, char := range text {
+		if unprintable(char) {
+			clean = false
+			break
+		}
+	}
+	if clean && utf8.ValidString(text) {
+		return text
+	}
+	var result strings.Builder
+	for len(text) > 0 {
+		char, size := utf8.DecodeRuneInString(text)
+		switch {
+		case char == utf8.RuneError && size == 1:
+			// A byte that is not UTF-8.
+			fmt.Fprintf(&result, `\x%02x`, text[0])
+		case unprintable(char):
+			quoted := strconv.QuoteToASCII(string(char))
+			result.WriteString(quoted[1 : len(quoted)-1])
+		default:
+			result.WriteRune(char)
+		}
+		text = text[size:]
+	}
+	return result.String()
+}
+
+// unprintable says whether a character acts on what shows it instead of
+// being shown: the control characters, the separators of lines and of
+// paragraphs, and the marks of text direction.
+func unprintable(char rune) bool {
+	return unicode.IsControl(char) || unicode.In(char, unicode.Zl, unicode.Zp, unicode.Bidi_Control)
 }
