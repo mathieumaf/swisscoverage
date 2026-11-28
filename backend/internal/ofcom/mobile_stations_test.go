@@ -437,6 +437,18 @@ func TestParseMobileStationsInput(t *testing.T) {
 		})
 	})
 
+	t.Run("keeps a station whose label holds a NUL, which no database stores", func(t *testing.T) {
+		result := parse(t, documentWith(t, map[string]any{"station": "Sunrise ZH\x00601-1\x00"}))
+
+		wantEqual(t, len(result.Stations), 1)
+		wantEqual(t, result.Stations[0].Name, "Sunrise ZH\uFFFD601-1\uFFFD")
+		wantEqual(t, result.Stations[0].Operator, OperatorSunrise)
+		wantEqual(t, result.Stations[0].Code, "ZH\uFFFD601-1\uFFFD")
+		wantEqual(t, result.Warnings, []string{
+			"Sunrise ZH\uFFFD601-1\uFFFD: the station label holds a NUL character, replaced by U+FFFD",
+		})
+	})
+
 	t.Run("reports a limit value too large to hold", func(t *testing.T) {
 		label := "Installation limit value " + strings.Repeat("9", 400) + " V/m"
 		result := parse(t, documentWith(t, map[string]any{"agw_en": label}))
