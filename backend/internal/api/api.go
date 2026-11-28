@@ -20,7 +20,9 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -407,8 +409,14 @@ func ID(site store.Site) string {
 
 var idPattern = regexp.MustCompile(`^(-?[0-9]+(?:\.[0-9]+)?)_(-?[0-9]+(?:\.[0-9]+)?)_(.+)$`)
 
-// parseID reads an identifier written by ID.
+// parseID reads an identifier written by ID. One that is not text names no
+// site: the database holds labels as UTF-8 without NUL, and refuses to
+// compare one with anything else, which would be an error of the server's
+// where the client only asked for a station that does not exist.
 func parseID(id string) (store.Site, bool) {
+	if !utf8.ValidString(id) || strings.ContainsRune(id, 0) {
+		return store.Site{}, false
+	}
 	match := idPattern.FindStringSubmatch(id)
 	if match == nil {
 		return store.Site{}, false
