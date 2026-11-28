@@ -601,6 +601,57 @@ func TestStationHistory(t *testing.T) {
 	}
 }
 
+// An identifier whose label no site can have, because the database holds
+// text and cannot hold these bytes, names no station: it is answered 404 like
+// any other unknown one, and is not an error of the server's to log.
+func TestStationIdentifierThatIsNotText(t *testing.T) {
+	writer, address := storetest.Open(t)
+	reader, err := store.OpenReadOnly(context.Background(), address, 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(reader.Close)
+	var log lockedBuffer
+	server := httptest.NewServer(api.New(reader, slog.New(slog.NewTextHandler(&log, nil)), time.Minute))
+	t.Cleanup(server.Close)
+	_, err = writer.LoadSnapshot(context.Background(), storetest.Snapshot(storetest.Day1, 1),
+		[]ofcom.MobileStation{bernA}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, label := range []string{
+		"%00",               // NUL
+		"Swisscom%00BMAO",   // NUL inside a label
+		"%FF",               // not UTF-8
+		"Swisscom%20%C3%28", // a sequence cut short
+		"%ED%A0%80",         // a surrogate, which UTF-8 does not encode
+	} {
+		path := "/v1/stations/2600640_1199640_" + label
+		response, err := http.Get(server.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(response.Body)
+		response.Body.Close()
+		if response.StatusCode != http.StatusNotFound {
+			t.Errorf("%s: got status %d, want 404: %s", path, response.StatusCode, body)
+		}
+		wantEqual(t, path+": Cache-Control", response.Header.Get("Cache-Control"), "no-store")
+	}
+	if logged := log.String(); logged != "" {
+		t.Errorf("the requests were logged as errors of the server:\n%s", logged)
+	}
+
+	// The station itself still reads.
+	response, err := http.Get(server.URL + "/v1/stations/2600640_1199640_Swisscom%20BMAO")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	wantEqual(t, "the station", response.StatusCode, http.StatusOK)
+}
+
 func TestCounts(t *testing.T) {
 	f := newAPI(t)
 	f.load(storetest.Day1, bernA, bernB, zurich, lugano)
