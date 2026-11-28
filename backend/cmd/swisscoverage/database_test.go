@@ -281,6 +281,38 @@ func TestIngestReportsWarningsAndStillLoads(t *testing.T) {
 	}
 }
 
+// OFCOM's file is JSON, which can write a NUL in a label, and PostgreSQL
+// stores none. One such label must not stop the import, which would stop
+// every later snapshot with it: the station is kept, and reported.
+func TestIngestLoadsALabelTheDatabaseCannotHold(t *testing.T) {
+	address := migrated(t)
+	archive := newArchive(t)
+	archive.add(23, sampleWith(t, func(features []map[string]any) []map[string]any {
+		setProperty(features, 0, "station", "Swisscom BI\x00FO")
+		return features
+	}))
+	archive.add(24, sampleWith(t, unchanged))
+
+	stdout, stderr, status := callWith(t, address, archive.arguments()...)
+
+	const want = `2026-10-23T22:01:35Z: 9 sites, 9 appeared, 0 disappeared, 0 changed, 1 warnings
+2026-10-24T22:01:35Z: 9 sites, 1 appeared, 1 disappeared, 0 changed, 0 warnings
+Loaded 2 snapshots. The database holds the 2 snapshots of the archive.
+`
+	if stdout != want || status != 0 {
+		t.Errorf("got status %d, stderr %q and output:\n%s\nwant:\n%s", status, stderr, stdout, want)
+	}
+	const wantWarning = "2026-10-23T22:01:35Z: warning: Swisscom BI\uFFFDFO: " +
+		"the station label holds a NUL character, replaced by U+FFFD\n"
+	if stderr != wantWarning {
+		t.Errorf("got stderr %q, want %q", stderr, wantWarning)
+	}
+	names := testdb.Query(t, address, `SELECT name, code FROM station WHERE name LIKE 'Swisscom BI%' ORDER BY id`)
+	if len(names) != 2 || names[0][0] != "Swisscom BI\uFFFDFO" || names[0][1] != "BI\uFFFDFO" {
+		t.Errorf("got stations %q, want the one with the NUL kept under its label with U+FFFD", names)
+	}
+}
+
 // Two runs at once: the one that finds a snapshot loaded by the other while
 // it downloaded says so, and goes on.
 func TestIngestBesideAnotherRun(t *testing.T) {
