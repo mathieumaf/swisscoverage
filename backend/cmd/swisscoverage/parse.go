@@ -39,12 +39,12 @@ func runParse(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	data, err := readSource(flags.Arg(0), stdin)
 	if err != nil {
-		fmt.Fprintf(stderr, "swisscoverage parse: %v\n", err)
+		fmt.Fprintf(stderr, "swisscoverage parse: %s\n", printable(err.Error()))
 		return 1
 	}
 	parsed, err := ofcom.ParseMobileStations(data)
 	if err != nil {
-		fmt.Fprintf(stderr, "swisscoverage parse: %v\n", err)
+		fmt.Fprintf(stderr, "swisscoverage parse: %s\n", printable(err.Error()))
 		return 1
 	}
 
@@ -60,7 +60,7 @@ func runParse(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		err = output.Flush()
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "swisscoverage parse: %v\n", err)
+		fmt.Fprintf(stderr, "swisscoverage parse: %s\n", printable(err.Error()))
 		return 1
 	}
 	return 0
@@ -107,7 +107,7 @@ func writeSummary(output io.Writer, parsed ofcom.MobileStations) {
 	if len(parsed.Warnings) > 0 {
 		fmt.Fprint(output, "\nWarnings\n")
 		for _, warning := range parsed.Warnings {
-			fmt.Fprintf(output, "  %s\n", warning)
+			fmt.Fprintf(output, "  %s\n", printable(warning))
 		}
 	}
 }

@@ -72,7 +72,8 @@ func runIngest(
 		HTTP:        &http.Client{Timeout: 5 * time.Minute},
 	}
 	if err := ingest(ctx, source, allowDrop, stdout, stderr, getenv); err != nil {
-		fmt.Fprintf(stderr, "swisscoverage ingest: %v\n", err)
+		// An error can quote the file it stopped at, or the archive's answer.
+		fmt.Fprintf(stderr, "swisscoverage ingest: %s\n", printable(err.Error()))
 		return 1
 	}
 	return 0
@@ -214,6 +215,6 @@ func printWarnings(stderr io.Writer, published string, warnings, duplicates []st
 			fmt.Fprintf(stderr, "%s: and %d more warnings\n", published, len(all)-printedWarnings)
 			break
 		}
-		fmt.Fprintf(stderr, "%s: warning: %s\n", published, warning)
+		fmt.Fprintf(stderr, "%s: warning: %s\n", published, printable(warning))
 	}
 }

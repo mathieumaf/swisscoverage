@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 const (
@@ -85,6 +87,79 @@ func TestParseListsWarningsAndStillSucceeds(t *testing.T) {
 	}
 	if stderr != "" || status != 0 {
 		t.Errorf("got status %d and stderr %q, want 0 and nothing", status, stderr)
+	}
+}
+
+// A label that holds what drives a terminal: a sequence that clears the
+// screen and sets the window's title, and a line break followed by a line
+// that reads like one of the program's own.
+const hostileLabel = "Swisscom \x1b[2J\x1b]0;owned\x07BIFO\r\n0 stations, 0 warnings\u009b31m\u202e"
+
+// The same label as the commands must print it: on one line, every control
+// character written out.
+const hostileLabelPrinted = `Swisscom \x1b[2J\x1b]0;owned\aBIFO\r\n0 stations, 0 warnings\u009b31m\u202e`
+
+// hostileSample returns the sample with the hostile label on its first
+// station, and that station's technology changed to one that warns.
+func hostileSample(t *testing.T) string {
+	t.Helper()
+	label, err := json.Marshal(hostileLabel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(readFile(t, samplePath), `"station": "Swisscom BIFO"`, `"station": `+string(label), 1)
+	changed = strings.Replace(changed, `"techno_en": "Technology 4G,5G"`, `"techno_en": "Technology 4G,\u001b[31m6G"`, 1)
+	if !strings.Contains(changed, "owned") || !strings.Contains(changed, "6G") {
+		t.Fatal("the sample no longer has the station this test changes")
+	}
+	return changed
+}
+
+// wantNoControl fails when text holds a control character other than the
+// line breaks that end the program's own lines.
+func wantNoControl(t *testing.T, what, text string) {
+	t.Helper()
+	for _, char := range text {
+		if char != '\n' && (unicode.IsControl(char) || unicode.In(char, unicode.Zl, unicode.Zp, unicode.Bidi_Control)) {
+			t.Errorf("%s holds the control character %U:\n%q", what, char, text)
+			return
+		}
+	}
+}
+
+// What a file says reaches the terminal of whoever runs the command, and the
+// log of the job that imports it: it is printed as text, never as the
+// control sequences it may hold.
+func TestParsePrintsLabelsAsText(t *testing.T) {
+	stdout, stderr, status := call(t, hostileSample(t), "parse", "-")
+
+	wantNoControl(t, "the output", stdout)
+	const want = "\nWarnings\n  " + hostileLabelPrinted + `: unrecognised technology "Technology 4G,\x1b[31m6G"` + "\n"
+	if !strings.HasSuffix(stdout, want) {
+		t.Errorf("got:\n%q\nwant it to end with:\n%q", stdout, want)
+	}
+	// The line the label tried to add is not one: only the program's own
+	// counts the stations.
+	counting := 0
+	for _, line := range strings.Split(stdout, "\n") {
+		if strings.HasSuffix(line, " warnings") && !strings.HasPrefix(line, " ") {
+			counting++
+		}
+	}
+	if counting != 1 || !strings.HasPrefix(stdout, "9 stations, 1 warnings\n") {
+		t.Errorf("got %d lines that count the stations, want the program's own only:\n%q", counting, stdout)
+	}
+	if stderr != "" || status != 0 {
+		t.Errorf("got status %d and stderr %q, want 0 and nothing", status, stderr)
+	}
+
+	// An error names the station it stopped at.
+	broken := strings.Replace(hostileSample(t), `"type": "Point"`, `"type": "Polygon"`, 1)
+	stdout, stderr, status = call(t, broken, "parse", "-")
+	wantNoControl(t, "the error", stderr)
+	wantError := "swisscoverage parse: feature 0 (" + hostileLabelPrinted + ") has no point geometry\n"
+	if stdout != "" || stderr != wantError || status != 1 {
+		t.Errorf("got status %d, output %q and stderr:\n%q\nwant:\n%q", status, stdout, stderr, wantError)
 	}
 }
 
@@ -197,6 +272,26 @@ func TestParseReportsAFailedWrite(t *testing.T) {
 		if status != 1 || !strings.Contains(stderr.String(), "the pipe is closed") {
 			t.Errorf("%v: got status %d and stderr %q, want 1 and the write error",
 				args, status, stderr.String())
+		}
+	}
+}
+
+func TestPrintable(t *testing.T) {
+	for text, want := range map[string]string{
+		"":                            "",
+		"Sunrise ZH601-1":             "Sunrise ZH601-1",
+		"Genève, Zürich \u2264 6 W ✓": "Genève, Zürich \u2264 6 W ✓",
+		`a "quoted" \ label`:          `a "quoted" \ label`,
+		"\x1b[31m":                    `\x1b[31m`,
+		"one\ntwo\r\tthree":           `one\ntwo\r\tthree`,
+		"\x00\x7f":                    `\x00\x7f`,
+		"\u0085\u009b":                `\u0085\u009b`,
+		"\u2028\u2029":                `\u2028\u2029`,
+		"\u202eevil\u2066":            `\u202eevil\u2066`,
+		"not \xff UTF-8":              `not \xff UTF-8`,
+	} {
+		if got := printable(text); got != want {
+			t.Errorf("printable(%q): got %q, want %q", text, got, want)
 		}
 	}
 }

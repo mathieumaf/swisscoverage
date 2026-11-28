@@ -578,3 +578,46 @@ Loaded 1 snapshot. The database holds the 2 snapshots of the archive.
 		t.Errorf("once the file is back: got status %d, stderr %q and output:\n%s", status, stderr, stdout)
 	}
 }
+
+// The import runs unattended, and a person reads its log afterwards: what a
+// label holds must not move their terminal's cursor, nor add a line that
+// reads like one of the program's own.
+func TestIngestPrintsLabelsAsText(t *testing.T) {
+	address := migrated(t)
+	archive := newArchive(t)
+	archive.add(23, sampleWith(t, func(features []map[string]any) []map[string]any {
+		setProperty(features, 0, "station", hostileLabel)
+		setProperty(features, 0, "typ_en", "Balloon\x1b[2J")
+		// The same site twice.
+		return append(features, features[0])
+	}))
+
+	stdout, stderr, status := callWith(t, address, archive.arguments()...)
+
+	if !strings.HasPrefix(stdout,
+		"2026-10-23T22:01:35Z: 10 sites, 9 appeared, 0 disappeared, 0 changed, 3 warnings\n") || status != 0 {
+		t.Errorf("got status %d and output %q", status, stdout)
+	}
+	wantNoControl(t, "the warnings", stderr)
+	const want = "2026-10-23T22:01:35Z: warning: " + hostileLabelPrinted + `: unrecognised type "Balloon\x1b[2J"` + "\n" +
+		"2026-10-23T22:01:35Z: warning: " + hostileLabelPrinted + `: unrecognised type "Balloon\x1b[2J"` + "\n" +
+		"2026-10-23T22:01:35Z: warning: " + hostileLabelPrinted +
+		" at 2676878, 1246069: published more than once, the first is kept\n"
+	if stderr != want {
+		t.Errorf("got stderr:\n%q\nwant:\n%q", stderr, want)
+	}
+
+	// A file that is refused is named by the station it stopped at.
+	archive.add(24, sampleWith(t, func(features []map[string]any) []map[string]any {
+		setProperty(features, 0, "station", hostileLabel)
+		features[0]["geometry"].(map[string]any)["type"] = "Polygon"
+		return features
+	}))
+	_, stderr, status = callWith(t, address, archive.arguments()...)
+	wantNoControl(t, "the error", stderr)
+	wantError := "swisscoverage ingest: the snapshot published at 2026-10-24T22:01:35Z: feature 0 (" +
+		hostileLabelPrinted + ") has no point geometry\n"
+	if stderr != wantError || status != 1 {
+		t.Errorf("got status %d and stderr:\n%q\nwant:\n%q", status, stderr, wantError)
+	}
+}
