@@ -86,8 +86,9 @@ export function toMapData(stations: Station[]) {
 export function isStationId(value: string): boolean {
   return (
     // In characters, as the contract counts them, not in UTF-16 units.
-    [...value].length <= 200 &&
-    /^-?\d+(?:\.\d+)?_-?\d+(?:\.\d+)?_[^\r\n]+$/.test(value)
+    [...value].length <= 1000 &&
+    // The label is any text, line breaks included.
+    /^-?\d+(?:\.\d+)?_-?\d+(?:\.\d+)?_[\s\S]+$/.test(value)
   );
 }
 

@@ -540,6 +540,30 @@ func TestParseMobileStationsInput(t *testing.T) {
 		})
 	})
 
+	t.Run("keeps a label too long for an identifier whole, with a warning", func(t *testing.T) {
+		long := "Sunrise " + strings.Repeat("é", MaxNameLength-8)
+		result := parse(t, documentWith(t, map[string]any{"station": long}))
+		wantEqual(t, result.Stations[0].Name, long)
+		wantEqual(t, result.Warnings, []string{})
+
+		longer := long + "1"
+		result = parse(t, documentWith(t, map[string]any{"station": longer}))
+		wantEqual(t, len(result.Stations), 1)
+		wantEqual(t, result.Stations[0].Name, longer)
+		wantEqual(t, result.Stations[0].Operator, OperatorSunrise)
+		wantEqual(t, result.Warnings, []string{
+			longer + ": the station label is 901 characters long, more than the 900 the API is sure to read back in an identifier",
+		})
+	})
+
+	t.Run("keeps a label that holds a line break as published", func(t *testing.T) {
+		result := parse(t, documentWith(t, map[string]any{"station": "Sunrise line\nbreak"}))
+
+		wantEqual(t, result.Stations[0].Name, "Sunrise line\nbreak")
+		wantEqual(t, result.Stations[0].Code, "line\nbreak")
+		wantEqual(t, result.Warnings, []string{})
+	})
+
 	t.Run("reports a limit value too large to hold", func(t *testing.T) {
 		label := "Installation limit value " + strings.Repeat("9", 400) + " V/m"
 		result := parse(t, documentWith(t, map[string]any{"agw_en": label}))

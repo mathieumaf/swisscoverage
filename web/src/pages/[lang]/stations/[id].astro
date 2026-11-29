@@ -30,6 +30,9 @@ if (!isLocale(lang)) {
 }
 const locale = lang;
 // From the request as the browser sent it: Astro.url is already decoded once.
+// The route is [id], not [...id]: Astro matches a rest parameter with a
+// pattern that refuses a line break, and a label may hold one. A slash of
+// the label stays %2F when Astro matches, so the one parameter is enough.
 const id = stationIdFromPath(new URL(Astro.request.url).pathname, locale);
 if (id === undefined || !isStationId(id)) {
   return Astro.rewrite("/404");

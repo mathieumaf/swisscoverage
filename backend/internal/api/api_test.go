@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -591,7 +592,7 @@ func TestStationHistory(t *testing.T) {
 		"/v1/stations/Swisscom%20BMAO":                             http.StatusUnprocessableEntity,
 		"/v1/stations/2600640_Swisscom%20BMAO":                     http.StatusUnprocessableEntity,
 		"/v1/stations/2600640_1199640_":                            http.StatusUnprocessableEntity,
-		"/v1/stations/2600640_1199640_" + strings.Repeat("x", 200): http.StatusUnprocessableEntity,
+		"/v1/stations/2600640_1199640_" + strings.Repeat("x", 985): http.StatusUnprocessableEntity,
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO?limit=0":     http.StatusUnprocessableEntity,
 	} {
 		response, body := f.get(path)
@@ -650,6 +651,44 @@ func TestStationIdentifierThatIsNotText(t *testing.T) {
 	}
 	response.Body.Close()
 	wantEqual(t, "the station", response.StatusCode, http.StatusOK)
+}
+
+// Every identifier the API lists reads back into its station, whatever the
+// label holds: line breaks, separators a pattern's . refuses in one dialect
+// or another, and as many characters as the parser reads without a warning,
+// at a position written with every decimal a float64 keeps.
+func TestStationIdentifierReadsBack(t *testing.T) {
+	f := newAPI(t)
+	long := storetest.Station("Sunrise "+strings.Repeat("📡", ofcom.MaxNameLength-8), 2833999.123456789, 1295999.987654321)
+	stations := []ofcom.MobileStation{
+		storetest.Station("Sunrise line\nbreak", 2676878, 1246069),
+		storetest.Station("Salt CR\rLF\r\n", 2600010, 1200010),
+		storetest.Station("Other \u2028\u2029\t\v\f\u0085", 2600020, 1200020),
+		storetest.Station("Swisscom \n", 2600030, 1200030),
+		long,
+	}
+	f.load(storetest.Day1, stations...)
+
+	_, body := f.get("/v1/stations")
+	var collection map[string]any
+	if err := json.Unmarshal(body, &collection); err != nil {
+		t.Fatal(err)
+	}
+	listed := ids(collection["features"])
+	wantEqual(t, "listed", len(listed), len(stations))
+	for _, id := range listed {
+		path := "/v1/stations/" + url.PathEscape(id)
+		read := f.getJSON(path, http.StatusOK)
+		wantEqual(t, strconv.Quote(id), read["id"], any(id))
+	}
+
+	longID := "2833999.123456789_1295999.987654321_" + long.Name
+	wantEqual(t, "the long id", slices.Contains(listed, longID), true)
+	// One character more than the contract allows is refused.
+	response, _ := f.get("/v1/stations/" + url.PathEscape("1_2_"+strings.Repeat("📡", 1000-3)))
+	wantEqual(t, "too long", response.StatusCode, http.StatusUnprocessableEntity)
+	response, _ = f.get("/v1/stations/" + url.PathEscape("1_2_"+strings.Repeat("📡", 1000-4)))
+	wantEqual(t, "as long as allowed", response.StatusCode, http.StatusNotFound)
 }
 
 func TestCounts(t *testing.T) {
