@@ -179,9 +179,10 @@ docker compose -f deploy/compose.yaml run --rm ingest
 ```
 
 The first applies the migrations, then serves the API and the website from
-their images, and removes the containers of services the file no longer has,
-such as a `net` that held these ports before, on `http://127.0.0.1:8080/v1/` and `http://127.0.0.1:4321/`:
-the requests above answer the same. The second runs `ingest` from the image,
+their images, on `http://127.0.0.1:8080/v1/` and `http://127.0.0.1:4321/`:
+the requests above answer the same. It also removes the containers of
+services the file no longer has, such as a `net` that held these ports
+before. The second runs `ingest` from the image,
 and prints what it prints above. Each program connects with its own role: the
 migrations as the owner of the schema, the import as `swisscoverage_ingest`,
 which adds and ends periods and changes nothing else, and the API as
