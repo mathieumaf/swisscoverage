@@ -1,0 +1,7 @@
+# The settings of deploy/charts/database in the public cluster: the backups
+# go to Infomaniak's object storage in Geneva (decision 31), with the key of
+# the secret database-backups. The volumes are of the cluster's default
+# class, csi-cinder-sc-retain, whose volumes outlive their claim.
+backups:
+  destinationPath: s3://swisscoverage-backups/
+  endpointURL: https://s3.gva2.infomaniak.cloud

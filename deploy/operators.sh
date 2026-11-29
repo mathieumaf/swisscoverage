@@ -27,11 +27,31 @@ barman_cloud=(v0.16.0 https://github.com/cloudnative-pg/plugin-barman-cloud/rele
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# enable_gateway_api <manifest>: cert-manager solves the HTTP-01 challenges
+# of Let's Encrypt with routes it attaches to a Gateway (decision 33), once
+# its controller is told to. The flag goes into the manifest itself, after
+# its checksum is checked, so that applying it again keeps the flag.
+enable_gateway_api() {
+  local flag='- --max-concurrent-challenges=60'
+  [[ "$(grep -c -- "^ *$flag\$" "$1")" == 1 ]] || {
+    echo "cert-manager's manifest no longer has one line '$flag'"
+    exit 1
+  }
+  sed -i.orig "s|^\( *\)$flag\$|&\n\1- --enable-gateway-api|" "$1"
+  [[ "$(grep -c -- '- --enable-gateway-api$' "$1")" == 1 ]] || {
+    echo "the Gateway API was not enabled in cert-manager's manifest"
+    exit 1
+  }
+}
+
 # apply <name> <version> <address> <sha256>
 apply() {
   echo "Installing $1 $2"
   curl -sSfL --retry 3 -o "$work/$1.yaml" "$3"
   echo "$4  $work/$1.yaml" | shasum -a 256 -c --quiet -
+  if [[ "$1" == cert-manager ]]; then
+    enable_gateway_api "$work/$1.yaml"
+  fi
   # Server-side: CloudNativePG's definitions are too large for the
   # annotation a client-side apply keeps. Tried again for a while: the
   # plugin's certificates need cert-manager's webhook, which may refuse them

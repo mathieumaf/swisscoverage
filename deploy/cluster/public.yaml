@@ -1,0 +1,95 @@
+# What the public cluster has around the charts, once deploy/operators.sh
+# installed the operators: the GatewayClass of its Gateway, whose proxies
+# Infomaniak's load balancer reaches, and the issuers of Let's Encrypt
+# (decisions 33 and 34). The throwaway cluster has deploy/kind/cluster-setup.yaml
+# in their place.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: public
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      # A load balancer of Infomaniak's, with its public address.
+      envoyService:
+        type: LoadBalancer
+      # Two proxies, one on each node when it can, so that a drain keeps
+      # one answering.
+      envoyDeployment:
+        replicas: 2
+        pod:
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: ScheduleAnyway
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: envoy
+                  app.kubernetes.io/component: proxy
+      envoyPDB:
+        minAvailable: 1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: public
+    namespace: envoy-gateway-system
+---
+# Let's Encrypt, through HTTP-01 challenges that cert-manager answers on the
+# Gateway's HTTP listener. No e-mail address: Let's Encrypt no longer
+# writes about expiries, and cert-manager renews the certificate itself.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - kind: Gateway
+                name: swisscoverage
+                namespace: swisscoverage
+                sectionName: http
+---
+# The same against Let's Encrypt's staging environment, whose certificates
+# browsers do not trust and whose limits are higher: for a first try.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-staging-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - kind: Gateway
+                name: swisscoverage
+                namespace: swisscoverage
+                sectionName: http
+---
+# A certificate no browser trusts, for the time the hostnames do not point
+# at the cluster yet and Let's Encrypt cannot check them: it lets the site
+# be tried over HTTPS at the load balancer's address, with curl -k.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: self-signed
+spec:
+  selfSigned: {}

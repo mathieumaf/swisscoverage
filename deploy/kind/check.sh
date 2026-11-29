@@ -180,9 +180,12 @@ probe() {
   local pod="check-$1-$RANDOM" image overrides
   image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3
   overrides="$(jq -c -n --arg pod "$pod" --arg image "$image" --arg target "</dev/tcp/$3/$4" '
-    {spec: {containers: [{name: $pod, image: $image,
-      command: ["bash", "-c", "timeout 5 bash -c \"$0\"", $target],
-      readinessProbe: {exec: {command: ["false"]}}}]}}')"
+    {spec: {
+      securityContext: {runAsNonRoot: true, runAsUser: 26, seccompProfile: {type: "RuntimeDefault"}},
+      containers: [{name: $pod, image: $image,
+        command: ["bash", "-c", "timeout 5 bash -c \"$0\"", $target],
+        readinessProbe: {exec: {command: ["false"]}},
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')"
   "${kubectl[@]}" run "$pod" --restart=Never --labels="$2" --image="$image" \
     --overrides="$overrides" >/dev/null
   local phase=""
@@ -210,6 +213,33 @@ probe web "$program=web" swisscoverage-api 8080 || fail "the website cannot reac
 probe ingest "$program=ingest" github.com 443 || fail "the import cannot reach GitHub over HTTPS"
 "${kubectl[@]}" get networkpolicy swisscoverage-migrate >/dev/null || fail "the migrations have no network policy"
 pass "the database admits the API, not the website nor any other pod; the API admits the website only; the import reaches GitHub"
+
+# GitHub's access installs the programs, as up.sh did with it, and may not
+# read a secret, change the database, nor act in another namespace.
+github=system:serviceaccount:swisscoverage:github-deploy
+can() { kubectl --context "$context" auth can-i --as="$github" "$@" >/dev/null 2>&1; }
+can patch deployments -n "$namespace" || fail "GitHub's access cannot upgrade the programs"
+! can get secrets -n "$namespace" || fail "GitHub's access reads secrets"
+! can patch clusters.postgresql.cnpg.io -n "$namespace" || fail "GitHub's access changes the database"
+! can create rolebindings -n "$namespace" || fail "GitHub's access grants rights"
+! can patch deployments -n kube-system || fail "GitHub's access acts in another namespace"
+[[ "$(kubectl --context "$context" -n "$namespace" get configmaps -l owner=helm,name=swisscoverage -o name | wc -l)" -ge 1 ]] ||
+  fail "Helm's records of the programs are not in ConfigMaps"
+pass "GitHub's access installs the programs, and reads no secret nor changes the database"
+
+# The public cluster's own setup is valid against the operators' resources,
+# though it is not applied here.
+kubectl --context "$context" apply --dry-run=server --validate=strict -f deploy/cluster/public.yaml >/dev/null ||
+  fail "deploy/cluster/public.yaml is not valid"
+pass "the public cluster's GatewayClass and issuers are valid"
+
+# A pod that runs as root is refused in the namespace.
+if "${kubectl[@]}" run check-root --restart=Never --dry-run=server \
+  --image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3 \
+  --overrides='{"spec":{"securityContext":{"runAsUser":0}}}' >/dev/null 2>&1; then
+  fail "the namespace admits a pod that runs as root"
+fi
+pass "the namespace refuses a pod that runs as root"
 
 # The base backup that the release asks for once installed runs on its own.
 archiving() {
