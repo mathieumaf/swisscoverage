@@ -62,8 +62,8 @@ into a map, a public API and an MCP server.
   It runs on every pull request and on `main`, with read-only permissions,
   except the `publish` job below.
 - Two container images, `backend/Dockerfile` (the `swisscoverage` program
-  alone, on a distroless static base) and `web/Dockerfile` (Bun, the built
-  website and its production packages, on Bun's distroless base). No shell,
+  alone, on a distroless static base) and `web/Dockerfile` (Bun and the built
+  website, bundled with the packages it uses, on Bun's distroless base). No shell,
   an unprivileged user, base images pinned by digest, and a build context
   that `.dockerignore` limits to `backend/`, `web/` and `openapi.json`.
   On `main`, once every check has passed, the `publish` job pushes the images

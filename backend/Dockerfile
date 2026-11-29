@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 # The backend image: the swisscoverage program, alone, which runs as the API,
 # the import and the migrations, each with its own command. Built from the
 # root of the repository:
@@ -25,10 +23,11 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go build -trimpath -buildvcs=false -ldflags='-s -w' -o /out/swisscoverage ./cmd/swisscoverage
 
 # No shell and no package manager: the program, the certificates it checks
-# the archive's server against, and an unprivileged user.
+# the archive's server against, and an unprivileged user, by its number, so
+# that Kubernetes can check that it is not root.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/swisscoverage /swisscoverage
-USER nonroot:nonroot
+USER 65532:65532
 # serve listens on 127.0.0.1:8080 unless told otherwise. In a container, run
 # it with `serve -listen :8080`: the container's own interface is not this
 # machine's, and the port is published where the one who runs it decides.

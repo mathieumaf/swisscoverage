@@ -367,7 +367,7 @@ An arrow goes from the one that calls to the one that answers.
   API, the MCP server, the import and the migrations, each with its own
   command. `web` holds the website. Both exist: neither has a shell, both run
   as an unprivileged user, and both stop on SIGTERM, which is how Kubernetes
-  asks a container to stop. They are built for `linux/amd64`.
+  asks a container to stop. CI builds and publishes them for `linux/amd64`.
 - **Replicas.** The website, the API and the MCP server each run twice, so an
   update replaces one while the other answers.
 - **Who touches the database.** The import writes data and the migrations

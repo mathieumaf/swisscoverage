@@ -91,6 +91,9 @@ services:
     command: [serve, -listen, ":8080"]
     environment: *database
     network_mode: service:net
+    # What Kubernetes gives a container to stop. The API lets the requests in
+    # progress finish for up to 15 seconds, the website for up to 20.
+    stop_grace_period: 30s
     depends_on:
       net:
         condition: service_started
@@ -106,6 +109,7 @@ services:
     environment:
       SWISSCOVERAGE_API_URL: http://127.0.0.1:8080
     network_mode: service:net
+    stop_grace_period: 30s
     depends_on:
       net:
         condition: service_started

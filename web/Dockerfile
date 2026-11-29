@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 # The web image: the website, rendered by Astro's standalone server, which Bun
 # runs. Built from the root of the repository, since the website is built
 # from openapi.json:
@@ -20,20 +18,13 @@ COPY openapi.json /src/openapi.json
 COPY web/ ./
 RUN bun run build
 
-# The packages the server loads, without the development tools, installed for
-# the image's platform.
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS dependencies
-WORKDIR /app
-COPY web/package.json web/bun.lock ./
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --production
-
-# No shell and no package manager: Bun, the server and its packages, and an
+# No shell, no package manager and no node_modules: Bun, the server, which
+# its build bundles with every package it uses (web/astro.config.ts), and an
 # unprivileged user.
 FROM oven/bun:1.4.5-distroless@sha256:3a210956422ad81cf7532e1fc1f2eb9275d6ef4c2337a9d25d530f798e80726a
 WORKDIR /app
-COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /src/web/dist ./dist
-COPY web/package.json web/server.ts ./
+COPY web/server.ts ./
 # The server listens on every interface of the container, which is not this
 # machine's: the port is published where the one who runs it decides.
 # SWISSCOVERAGE_API_URL, the origin of the API, is given when it runs.
