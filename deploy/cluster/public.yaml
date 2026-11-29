@@ -15,19 +15,33 @@ spec:
       # A load balancer of Infomaniak's, with its public address.
       envoyService:
         type: LoadBalancer
-      # Two proxies, one on each node when it can, so that a drain keeps
-      # one answering.
+      # Two proxies, one on each node, so that a drain keeps one answering.
+      # Required, not preferred: a preference let both start on one node. A
+      # node being drained does not count, so the drain is not blocked.
       envoyDeployment:
         replicas: 2
+        # A proxy uses about 130 MiB here: Envoy Gateway's default request,
+        # 512 MiB, left no room for the second one on nodes of 4 GB.
+        container:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
         pod:
           topologySpreadConstraints:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname
-              whenUnsatisfiable: ScheduleAnyway
+              whenUnsatisfiable: DoNotSchedule
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: envoy
                   app.kubernetes.io/component: proxy
+              # Counts the proxies of one version only, so that an update can
+              # start a new one beside an old one.
+              matchLabelKeys: [pod-template-hash]
       envoyPDB:
         minAvailable: 1
 ---

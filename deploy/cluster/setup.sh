@@ -38,8 +38,10 @@ for role in ingest api; do
 done
 
 if ! exists database-backups; then
-  key="${2:?the secret database-backups does not exist: give the files with the object store's key and secret}"
-  secret="${3:?give the file with the object store's secret}"
+  # No apostrophe in these messages: bash 3.2, which macOS has, reads one
+  # inside ${...:?...} as the start of a quotation.
+  key="${2:?the secret database-backups does not exist: give the files with the key and the secret of the object store}"
+  secret="${3:?give the file with the secret of the object store}"
   "${kubectl[@]}" -n "$namespace" create secret generic database-backups \
     --from-file=ACCESS_KEY_ID="$key" --from-file=ACCESS_SECRET_KEY="$secret"
 fi

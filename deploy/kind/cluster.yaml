@@ -11,4 +11,4 @@ nodes:
   # The image kind 0.33 was released with, for this version of Kubernetes.
   # The tag is for people, the digest is what runs.
   - role: control-plane
-    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5

@@ -66,3 +66,42 @@ HELM_DRIVER=configmap helm --kubeconfig <that file> -n swisscoverage \
 `kubectl --context infomaniak-swisscoverage -n swisscoverage get gateway swisscoverage`
 then shows the load balancer's address, where the site answers with
 `curl -k --resolve swisscoverage.ch:443:<address> https://swisscoverage.ch/fr/`.
+
+## What the cluster showed
+
+Set up on 29 November 2026, in Geneva's Data Center 3, with Kubernetes
+1.37 and two nodes `a2-ram4-disk20-perf1`. The backups go to the bucket
+`swisscoverage-backups`, in Data Center 4.
+
+- **Network.** Cilium, which enforces the network policies. The cluster's
+  DNS carries the label `k8s-app=coredns`, not `kube-dns` as in kind: the
+  chart's policies accept both (`networkPolicy.dnsPods`).
+- **Memory.** Each node leaves 2.4 GiB to the pods, of its 4 GB. The
+  database's instances use about 220 MiB and the Gateway's proxies about
+  130 MiB, so their requests in `database.yaml` and `public.yaml` match
+  that: with the defaults, the second proxy found no room.
+- **Volumes.** Cinder, of the class `csi-cinder-sc-retain`, whose volumes
+  outlive their claim, and which can grow.
+- **Load balancer.** Its address appears on the Gateway. It applies a list
+  of allowed sources (`loadBalancerSourceRanges` on the Gateway's Service):
+  within 20 seconds, an address left out gets no answer. It does not pass
+  on the client's address: Envoy sees the load balancer's own. Its first
+  creation failed once at Infomaniak (HTTP 500) and succeeded when the
+  cloud controller tried again.
+- **A drain.** Draining the primary's node took 39 seconds. CloudNativePG
+  switched the primary to the other instance first; the API answered 500,
+  then 503 while it was not ready, for about 30 seconds, and the website 3
+  times in one second; everything else went on, on the other node. The
+  replica waited for its node, and came back once it was uncordoned. The
+  programs stay on the node that held them until the next deployment
+  replaces them.
+
+## Accepting only Cloudflare
+
+Once the hostnames point at Cloudflare and Cloudflare proxies them (task 8
+of step 6), the Gateway's Service accepts Cloudflare's addresses alone
+([decision 36](../../docs/decisions.md)): their list, from
+`https://www.cloudflare.com/ips-v4` and `https://www.cloudflare.com/ips-v6`,
+goes under `envoyService.loadBalancerSourceRanges` in `public.yaml`, which
+`kubectl apply` puts in place. To serve without Cloudflare, remove it and
+apply the file again.

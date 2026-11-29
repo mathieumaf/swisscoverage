@@ -14,7 +14,8 @@ history. The backend and the website each ship in an image,
 The Helm charts of `deploy/charts` run the database with CloudNativePG, and
 the programs: the migrations before each upgrade, the API, the website, the
 daily import, their routes through the Gateway API and their network
-policies; CI installs them in a throwaway cluster.
+policies; CI installs them in a throwaway cluster, and the public cluster,
+at Infomaniak, runs them, set up from `deploy/cluster`.
 The MCP server is planned.
 
 - `docs/architecture.md`: read before adding a module, a command or a

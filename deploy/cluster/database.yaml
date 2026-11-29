@@ -1,7 +1,22 @@
-# The settings of deploy/charts/database in the public cluster: the backups
-# go to Infomaniak's object storage in Geneva (decision 31), with the key of
-# the secret database-backups. The volumes are of the cluster's default
-# class, csi-cinder-sc-retain, whose volumes outlive their claim.
+# The settings of deploy/charts/database in the public cluster. The volumes
+# are of the cluster's default class, csi-cinder-sc-retain, whose volumes
+# outlive their claim.
+
+# What an instance uses, measured on the cluster: about 220 MiB, the archive
+# loaded. Each node of 4 GB leaves 2.4 GiB to the pods, and one node must
+# hold the primary while the other is drained (decision 30).
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+parameters:
+  shared_buffers: 128MB
+
+# The backups go to Infomaniak's object storage, in Geneva's Data Center 4,
+# another building than the cluster's, Data Center 3 (decision 31), with
+# the key of the secret database-backups.
 backups:
   destinationPath: s3://swisscoverage-backups/
   endpointURL: https://s3.gva2.infomaniak.cloud

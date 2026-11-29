@@ -115,13 +115,13 @@ personal data.
 
 ## Assets
 
-| Asset                         | Why it matters                                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                               |
-| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                               |
-| The repository and its CI     | Whoever controls them controls what is built and published                                                   |
-| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images. _Unverified:_ cluster credentials, once they exist |
-| Availability of the API       | _Unverified._ Others will build on it                                                                        |
+| Asset                         | Why it matters                                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                                                                                                                                |
+| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                                                                                                                                |
+| The repository and its CI     | Whoever controls them controls what is built and published                                                                                                                                                    |
+| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images. The cluster's administrator kubeconfig, on the maintainer's machine only, and GitHub's access, limited to upgrading the programs in their namespace |
+| Availability of the API       | _Unverified._ Others will build on it                                                                                                                                                                         |
 
 ## Actors
 
@@ -222,8 +222,8 @@ personal data.
    passwords written in `deploy/local-roles.sql`, for a database this machine
    alone reaches. In a cluster, the passwords are secrets of the namespace,
    created there, which the charts only name, and every connection is over
-   TLS: checked in the throwaway cluster of CI. _Unverified:_ the public
-   cluster's, which does not exist yet. `/readyz` lets whoever reaches the
+   TLS: checked in the throwaway cluster of CI, and in the public one,
+   where `deploy/cluster/setup.sh` created them. `/readyz` lets whoever reaches the
    API make it ask the database whether it answers, a ping that costs less
    than any request of the API; it says nothing of why, and is never
    cached. In a cluster, the Gateway does not route it: only the
@@ -255,11 +255,14 @@ personal data.
    checks the origin's certificate, from Let's Encrypt, in Full (strict) mode,
    a certificate browsers trust too, so the origin can serve them directly
    once any restriction to Cloudflare is lifted
-   ([decisions 32 and 33](../decisions.md)). Still open, for task 6 of step 6:
-   whether and how the origin accepts only Cloudflare, through the load
-   balancer's allowed sources if Infomaniak's load balancer applies them, a
-   filter in the cluster if the client's address reaches it, or Cloudflare's
-   authenticated origin pulls ([decisions.md](../decisions.md), Open).
+   ([decisions 32 and 33](../decisions.md)). Decided and tried: the origin
+   accepts only Cloudflare's addresses, through the allowed sources of
+   Infomaniak's load balancer, which applies them; the list goes in with
+   the DNS, in task 8 of step 6, and lifting it needs nothing from
+   Cloudflare ([decision 36](../decisions.md)). Until then the load
+   balancer's address answers anyone, over HTTPS with a certificate no
+   browser trusts. The client's address does not reach the cluster: the
+   load balancer replaces it with its own.
 8. **Archive → import.** The import reads the archive's index and files.
    That repository's workflow pushes to its `main` branch with a write token
    and without review, so the import treats the archive as untrusted input.
@@ -301,9 +304,15 @@ personal data.
   repository settings, the archive workflow's pushes and release uploads in
   `swisscoverage-data` (`contents: write`), running `migrate` or `ingest`,
   which change whatever database `DATABASE_URL` names, and publishing the
-  images, which the `publish` job does. Planned and
-  _unverified_: deploying to the cluster, running the
-  migrations and the import there.
+  images, which the `publish` job does, and anything against the public
+  cluster: with its administrator kubeconfig, which the maintainer keeps
+  and which `AGENTS.md` limits, and with GitHub's access, which may upgrade
+  the release `swisscoverage` and nothing else: it reads no Secret, cannot
+  change the database, grant rights, or act outside the namespace. The
+  Kubernetes API of the cluster answers on the internet, protected by those
+  credentials: Infomaniak can limit it to a list of addresses, which
+  GitHub's runners, whose addresses vary, would not pass. Whether to limit
+  it is decided with the deployment workflow (task 7 of step 6).
 
 ## Accepted risks and exclusions
 

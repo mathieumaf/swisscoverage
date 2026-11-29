@@ -95,7 +95,7 @@ A typical day:
 | API            | `backend/internal/api`, `openapi.json`                                 | exists  | The public, read-only HTTP API and its contract. See [The API](#the-api).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | MCP server     | `backend/internal/mcp`                                                 | planned | Tools for AI assistants. A client of the public API over HTTP, with no access to the database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Website        | `web/` (TypeScript)                                                    | started | The map and the pages, in four languages, rendered on a server ([decision 24](decisions.md)). A client of the public API over HTTP. It has the map, on the home page of each language, with filters and a search by label and by address, the latter through swisstopo ([decision 27](decisions.md)); the page's address keeps the filters, the open station and the map's position. Each station has a page with its history, a page tells about the site, its data and its sources, and a page documents the API, generated from `openapi.json` ([decision 28](decisions.md)). |
-| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, the two images, `backend/Dockerfile` and `web/Dockerfile`, which CI builds, runs and publishes from `main`, and the Helm charts of the database and of the programs, which CI installs in a throwaway cluster: these exist. The cluster itself is planned.                                                                                                                                                                                                                                                                              |
+| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, the two images, `backend/Dockerfile` and `web/Dockerfile`, which CI builds, runs and publishes from `main`, and the Helm charts of the database and of the programs, which CI installs in a throwaway cluster, and the public cluster at Infomaniak, set up from `deploy/cluster`: these exist.                                                                                                                                                                                                                                         |
 
 The `swisscoverage` program has four commands that run in production and two
 that are tools for developers. All exist today except `mcp`. `serve`,
@@ -148,6 +148,8 @@ swisscoverage/
 │   ├── compose.yaml           local work and tests, and the images; exists
 │   ├── operators.sh           the operators the charts need; exists
 │   ├── charts/                the Helm charts: the database, and the programs;
+│   │                          exists
+│   ├── cluster/               the public cluster's setup, and GitHub's access;
 │   │                          exists
 │   └── kind/                  a throwaway cluster to install them in; exists
 └── docs/                      exists
@@ -328,8 +330,10 @@ committed, and CI fails when it is not what the queries produce.
 ## Deployment
 
 The two images exist, and CI publishes them. The Helm charts of the database
-and of the programs exist, and CI installs them in a throwaway cluster;
-the cluster itself is planned. The choices are
+and of the programs exist, and CI installs them in a throwaway cluster. The
+public cluster exists, at Infomaniak, set up from `deploy/cluster`, and runs
+both releases; the hostnames do not point at it yet, and nothing deploys to
+it on its own yet. The choices are
 made: the hostnames, the cluster and its nodes,
 the database's instances and backups, what Cloudflare does, the
 certificates and the routing are decisions 29 to 34, and the two Helm
@@ -421,13 +425,23 @@ An arrow goes from the one that calls to the one that answers.
   migrations reach the database, which admits them alone. The import also
   reaches HTTPS, for the archive. Nothing else goes in or out of the
   programs, so the website could not reach the database even if it tried.
+- **The cluster.** Infomaniak's Kubernetes Service, in Geneva's Data
+  Center 3, Kubernetes 1.37, two nodes of 4 GB, which leave 2.4 GiB each
+  to the pods ([decision 30](decisions.md)). Cilium enforces the network
+  policies. The backups go to Data Center 4, another building. The load
+  balancer applies a list of allowed sources, which will hold Cloudflare's
+  addresses alone, and does not pass on the client's address
+  ([decision 36](decisions.md)).
 - **Secrets.** The database passwords are created inside the cluster and stay
   there: CloudNativePG creates the owner's, and whoever sets the cluster up
   the import's and the API's, as secrets that the charts name and do not
-  create. GitHub holds only an access limited to the application's namespace.
+  create. GitHub holds only an access limited to the application's namespace,
+  which upgrades the release `swisscoverage`, keeps Helm's records in
+  ConfigMaps, and reads no Secret.
 - **The database** runs as two instances, a primary and a replica, so that
-  draining a node interrupts the API for a few seconds only, while the
-  primary moves to the other instance ([decision 31](decisions.md)). A new
+  draining a node interrupts the API for about half a minute only, while
+  the primary moves to the other instance ([decision 31](decisions.md)),
+  as a drain tried on purpose measured. A new
   image or new settings move it the same way, after the replica.
 - **Backups.** A base backup every day and the write-ahead log continuously,
   to Infomaniak's object storage in Switzerland, kept 14 days. Today they
