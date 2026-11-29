@@ -53,3 +53,62 @@ runAsGroup: 65532
 seccompProfile:
   type: RuntimeDefault
 {{- end -}}
+
+{{/* What selects the pods of one component: api, web, ingest or migrate. */}}
+{{- define "swisscoverage.selector" -}}
+app.kubernetes.io/name: swisscoverage
+app.kubernetes.io/instance: {{ .root.Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end -}}
+
+{{/* The secret of a role's password: the value given, or `<cluster>-<role>`. */}}
+{{- define "swisscoverage.roleSecret" -}}
+{{- .value | default (printf "%s-%s" .root.Values.database.cluster .role) -}}
+{{- end -}}
+
+{{/* The images, which a release must name. */}}
+{{- define "swisscoverage.backendImage" -}}
+{{- required "images.backend names the backend image" .Values.images.backend -}}
+{{- end -}}
+{{- define "swisscoverage.webImage" -}}
+{{- required "images.web names the web image" .Values.images.web -}}
+{{- end -}}
+
+{{/* The address of the API inside the cluster, which the website's server calls. */}}
+{{- define "swisscoverage.apiService" -}}
+{{- printf "%s-api" .Release.Name -}}
+{{- end -}}
+
+{{/* Egress to the cluster's DNS, which every program needs to find the others. */}}
+{{- define "swisscoverage.egressDNS" -}}
+- to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+  ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+{{- end -}}
+
+{{/* Egress to the database's instances. */}}
+{{- define "swisscoverage.egressDatabase" -}}
+- to:
+    - podSelector:
+        matchLabels:
+          cnpg.io/cluster: {{ .Values.database.cluster }}
+  ports:
+    - protocol: TCP
+      port: 5432
+{{- end -}}
+
+{{/* Ingress from the Gateway's proxies. */}}
+{{- define "swisscoverage.ingressGateway" -}}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .Values.networkPolicy.gatewayNamespace }}
+{{- end -}}

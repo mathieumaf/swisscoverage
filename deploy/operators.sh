@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs, in the cluster of the kubectl context it is given, the operators
-# the charts of deploy/charts need: cert-manager, CloudNativePG, and
-# CloudNativePG's Barman Cloud plugin, which cert-manager's certificates
-# secure. Running it again changes nothing, and installs a new version once
+# the charts of deploy/charts need: Envoy Gateway, with the Gateway API it
+# serves (decision 34), cert-manager, CloudNativePG, and CloudNativePG's
+# Barman Cloud plugin, which cert-manager's certificates secure. Running it again changes nothing, and installs a new version once
 # its line below changes.
 #
 #   deploy/operators.sh kind-swisscoverage
@@ -15,6 +15,8 @@ context="${1:?usage: deploy/operators.sh <kubectl context>}"
 kubectl=(kubectl --context "$context")
 
 # The version, the address and the SHA-256 of each manifest.
+envoy_gateway=(v1.10.0 https://github.com/envoyproxy/gateway/releases/download/v1.10.0/install.yaml
+  f87f4d59b983aa760da52a2a0002c612028106fe69beefdf3d30cfb03905944e)
 cert_manager=(v1.21.3 https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
   c04a51295adda2b1a775146751f973e787190778c7f35180861d9678876e5c74)
 cloudnative_pg=(1.30.2 https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.30.2/cnpg-1.30.2.yaml
@@ -40,6 +42,9 @@ apply() {
   done
   "${kubectl[@]}" apply --server-side --force-conflicts -f "$work/$1.yaml" >/dev/null
 }
+
+apply envoy-gateway "${envoy_gateway[@]}"
+"${kubectl[@]}" -n envoy-gateway-system rollout status deployment/envoy-gateway --timeout=5m
 
 apply cert-manager "${cert_manager[@]}"
 "${kubectl[@]}" -n cert-manager wait --for=condition=Available deployment --all --timeout=5m

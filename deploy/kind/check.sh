@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Checks, in the throwaway cluster that deploy/kind/up.sh set up, what the
-# database's release promises: two instances, the schema the migrations
-# wrote, each role logging in over TLS only and doing only what it may, a
-# base backup and the write-ahead log in the object store, a database
-# restored from them with what was written after the backup, and a primary
-# replaced when it fails. Run from the root of the repository; it exits 0
+# two releases promise. The database: two instances, the schema the
+# migrations wrote, each role logging in over TLS only and doing only what
+# it may, a base backup and the write-ahead log in the object store, a
+# database restored from them with what was written after the backup, and a
+# primary replaced when it fails. The programs: the daily import loading
+# the archive, the website and the API answering through the Gateway over
+# HTTPS, its redirects, and network policies that keep each program to
+# what it needs. Run from the root of the repository; it exits 0
 # when every check passed, and with the first failure otherwise.
 #
 #   deploy/kind/check.sh
@@ -79,7 +82,7 @@ pass "two instances, the primary $(primary)"
   fail "PostGIS 3.7 is not installed"
 pass "the migrations brought the schema to version 4, with PostGIS"
 
-[[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" == 0 ]] || fail "the API's role cannot read"
+[[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" =~ ^[0-9]+$ ]] || fail "the API's role cannot read"
 refused database-api "INSERT INTO snapshot (published_at, sha256, sites) VALUES (now(), repeat('0', 64), 0)"
 pass "the API's role logs in over TLS, reads, and may not write"
 
@@ -93,6 +96,100 @@ if output="$(as database-api disable 'SELECT 1')"; then
 fi
 [[ "$output" == *"pg_hba.conf rejects connection"* ]] || fail "a connection without TLS: $output"
 pass "a connection without TLS is refused"
+
+# The daily import, run now rather than at its hour: the first run loads
+# the archive's snapshot, a second one finds nothing new.
+import_once() {
+  local job="ingest-check-$(date -u +%s)-$RANDOM"
+  "${kubectl[@]}" create job "$job" --from=cronjob/swisscoverage-ingest >/dev/null
+  "${kubectl[@]}" wait "job/$job" --for=condition=Complete --timeout=5m >/dev/null ||
+    fail "the import failed: $("${kubectl[@]}" logs "job/$job" 2>&1 | tail -5)"
+  "${kubectl[@]}" logs "job/$job"
+  "${kubectl[@]}" delete job "$job" >/dev/null
+}
+output="$(import_once)"
+[[ "$output" == *"Loaded 1 snapshot"* || "$output" == *"Nothing to load"* ]] || fail "the import: $output"
+output="$(import_once)"
+[[ "$output" == *"Nothing to load"* ]] || fail "the import ran again: $output"
+pass "the daily import loads the archive, and loads nothing twice"
+
+# The Gateway's proxy, reached from this machine through kubectl, on
+# 127.0.0.1 only, with the certificate authority of cluster-setup.yaml.
+work="$(mktemp -d)"
+gateway="$(kubectl --context "$context" -n envoy-gateway-system get service -o name \
+  -l gateway.envoyproxy.io/owning-gateway-name=swisscoverage,gateway.envoyproxy.io/owning-gateway-namespace="$namespace")"
+kubectl --context "$context" -n envoy-gateway-system port-forward --address 127.0.0.1 \
+  "$gateway" 18080:80 18443:443 >"$work/port-forward.log" 2>&1 &
+forward=$!
+trap 'kill "$forward" 2>/dev/null || true; rm -rf "$work"' EXIT
+kubectl --context "$context" -n cert-manager get secret kind-ca -o 'jsonpath={.data.ca\.crt}' |
+  base64 -d >"$work/ca.crt"
+
+# https <host> <path> [curl options]: through the Gateway, as a browser
+# that resolves the host to it. Prints the status and where it redirects.
+https() {
+  curl -sS --cacert "$work/ca.crt" --resolve "$1:18443:127.0.0.1" -o "$work/body" \
+    -w '%{http_code} %{redirect_url}' "${@:3}" "https://$1:18443$2"
+}
+gateway_answers() { [[ "$(https swisscoverage.test /livez)" == "200 " ]]; }
+wait_for 60 "the Gateway does not answer" gateway_answers
+
+# HTTP redirects to HTTPS. Sent as a browser sends it to port 80, without
+# a port in the Host header, so that the redirect names none either.
+http="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: swisscoverage.test' \
+  http://127.0.0.1:18080/fr/)"
+[[ "$http" == "301 https://swisscoverage.test/fr/" ]] || fail "HTTP answered $http"
+pass "HTTP redirects to HTTPS"
+
+[[ "$(https www.swisscoverage.test /fr/)" == "301 https://swisscoverage.test/fr/" ]] ||
+  fail "www does not redirect to the website"
+pass "www redirects to the website, at the same path"
+
+[[ "$(https api.swisscoverage.test /v1/snapshots)" == "200 " ]] || fail "the API does not answer"
+[[ "$(jq '.snapshots | length' "$work/body")" -ge 1 ]] || fail "the API serves no snapshot: $(cat "$work/body")"
+[[ "$(https api.swisscoverage.test /v1/stations)" == "200 " ]] || fail "the API serves no stations"
+station="$(jq -r '.features[0].id | @uri' "$work/body")"
+[[ "$(https api.swisscoverage.test /readyz)" == "404 " ]] || fail "the API's probes are public"
+pass "the API answers over HTTPS under /v1, and its probes stay inside"
+
+[[ "$(https swisscoverage.test /fr/)" == "200 " ]] || fail "the website does not answer"
+grep -q 'id="snapshot"' "$work/body" || fail "the home page shows no snapshot"
+[[ "$(https swisscoverage.test "/fr/stations/$station")" == "200 " ]] ||
+  fail "the website does not render the station $station"
+pass "the website answers over HTTPS, and renders a station with what the API says"
+
+# probe <name> <labels> <host> <port>: whether a pod with these labels
+# opens a connection to host:port. The pod never reports ready, so that no
+# Service sends it requests.
+probe() {
+  local pod="check-$1-$RANDOM" image overrides
+  image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3
+  overrides="$(jq -c -n --arg pod "$pod" --arg image "$image" --arg target "</dev/tcp/$3/$4" '
+    {spec: {containers: [{name: $pod, image: $image,
+      command: ["bash", "-c", "timeout 5 bash -c \"$0\"", $target],
+      readinessProbe: {exec: {command: ["false"]}}}]}}')"
+  "${kubectl[@]}" run "$pod" --restart=Never --labels="$2" --image="$image" \
+    --overrides="$overrides" >/dev/null
+  local phase=""
+  for _ in $(seq 60); do
+    phase="$(jsonpath "pod/$pod" .status.phase 2>/dev/null || true)"
+    [[ "$phase" == Succeeded || "$phase" == Failed ]] && break
+    sleep 1
+  done
+  "${kubectl[@]}" delete pod "$pod" --wait=false >/dev/null
+  case "$phase" in
+    Succeeded) return 0 ;;
+    Failed) return 1 ;;
+    *) fail "the probe $pod did not end" ;;
+  esac
+}
+program="app.kubernetes.io/name=swisscoverage,app.kubernetes.io/instance=swisscoverage,app.kubernetes.io/component"
+probe api "$program=api" database-rw 5432 || fail "the API cannot reach the database"
+probe web "$program=web" swisscoverage-api 8080 || fail "the website cannot reach the API"
+! probe web "$program=web" database-rw 5432 || fail "the website reaches the database"
+! probe other check=other database-rw 5432 || fail "any pod reaches the database"
+! probe other check=other swisscoverage-api 8080 || fail "any pod reaches the API"
+pass "the database admits the API, not the website nor any other pod; the API admits the website only"
 
 # The base backup that the release asks for once installed runs on its own.
 archiving() {
@@ -159,8 +256,11 @@ new_primary() {
 }
 wait_for 180 "the replica did not replace the primary" new_primary
 "${kubectl[@]}" wait cluster/database --for=condition=Ready --timeout=5m >/dev/null
-api_reads() { [[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" == 0 ]]; }
+api_reads() { [[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" =~ ^[0-9]+$ ]]; }
 wait_for 120 "the API's role cannot read from the new primary" api_reads
 pass "the primary $old failed, and $(primary) replaced it"
+api_serves() { [[ "$(https api.swisscoverage.test /v1/snapshots)" == "200 " ]]; }
+wait_for 60 "the API does not answer through the Gateway after the failover" api_serves
+pass "the API answers through the Gateway after the failover"
 
 echo "Every check passed."

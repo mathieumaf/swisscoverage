@@ -2,10 +2,11 @@
 # cluster must have first, and how to install it.
 
 images:
-  # The backend image, which runs the migrations: a reference with its
-  # digest, or with the commit it was built from as its tag, such as
-  # ghcr.io/mathieumaf/swisscoverage-backend:<commit>. Required.
+  # The images CI publishes: references with their digest, or with the
+  # commit they were built from as their tag, such as
+  # ghcr.io/mathieumaf/swisscoverage-backend:<commit>. Both are required.
   backend: ""
+  web: ""
   # Always for a tag a registry could move. IfNotPresent for an image loaded
   # into a throwaway cluster.
   pullPolicy: IfNotPresent
@@ -14,6 +15,69 @@ database:
   # The release of deploy/charts/database: its cluster, its services and its
   # secrets are named after it.
   cluster: database
+  # The secrets with the passwords of the roles, of type
+  # kubernetes.io/basic-auth. Empty: `<cluster>-api` and `<cluster>-ingest`.
+  apiSecret: ""
+  ingestSecret: ""
+
+# The public hostnames (decision 29).
+hosts:
+  web: swisscoverage.ch
+  api: api.swisscoverage.ch
+  # Hostnames that redirect to the website's.
+  redirects:
+    - www.swisscoverage.ch
+
+gateway:
+  # The GatewayClass of the cluster's Gateway API controller (decision 34).
+  className: envoy
+  # The issuer of cert-manager that signs the certificate of the public
+  # hostnames: Let's Encrypt in the public cluster (decision 33).
+  issuer:
+    kind: ClusterIssuer
+    name: letsencrypt
+
+# Who may reach the programs, and whom they may reach.
+networkPolicy:
+  # The namespace of the Gateway's proxies, which forward the public
+  # requests to the API and the website.
+  gatewayNamespace: envoy-gateway-system
+
+api:
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+web:
+  replicas: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+
+ingest:
+  # Three times a day, an hour and a quarter after each run of the archive's
+  # workflow in swisscoverage-data, which GitHub may start late: a snapshot
+  # is loaded the day it is archived. A run with nothing new loads nothing.
+  schedule: "30 5,11,17 * * *"
+  # Arguments after `ingest`, such as -index and -releases for another
+  # archive.
+  args: []
+  # Rules added to what the import may reach: the database, DNS, and HTTPS
+  # anywhere, for the archive on GitHub.
+  extraEgress: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
 
 migrate:
   # How long the migrations may take, and how often they are tried again,

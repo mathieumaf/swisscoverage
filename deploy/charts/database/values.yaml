@@ -72,3 +72,18 @@ recovery:
   # The name the backups to restore are under: the serverName of the
   # cluster they come from.
   serverName: ""
+
+# Who may connect to the database. The instances reach each other, and
+# CloudNativePG reaches them from its own namespace; PostgreSQL itself
+# accepts the pods that `clients` selects, in the release's namespace, and
+# no one else.
+networkPolicy:
+  operatorNamespace: cnpg-system
+  # The migrations, the import and the API of deploy/charts/swisscoverage.
+  clients:
+    matchLabels:
+      app.kubernetes.io/name: swisscoverage
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [api, ingest, migrate]

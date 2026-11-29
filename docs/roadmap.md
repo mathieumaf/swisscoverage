@@ -227,7 +227,7 @@ The parser moved to Go, and the repository got its Go toolchain.
   5. The Helm chart's applications: the API and the website, two replicas
      each, the daily import, the Gateway API routes (decision 34) and the
      network policies, proved on that throwaway cluster, in the release of
-     the migrations.
+     the migrations (done).
   6. The cluster at Infomaniak, its operators, and an access for GitHub
      limited to the application's namespace, and whether the origin accepts
      only Cloudflare ([decisions.md](decisions.md), Open).

@@ -1,8 +1,9 @@
 apiVersion: v2
 name: swisscoverage
 description: >-
-  The programs of swisscoverage, from the images that CI publishes. Today
-  the migrations, which run before each installation and upgrade.
+  The programs of swisscoverage, from the images that CI publishes: the
+  migrations before each installation and upgrade, the API and the website
+  behind a Gateway, and the daily import.
 type: application
 version: 0.1.0
 home: https://github.com/mathieumaf/swisscoverage

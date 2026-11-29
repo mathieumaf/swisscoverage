@@ -7,9 +7,11 @@ swisscoverage runs on Kubernetes as two Helm releases in one namespace
   run by CloudNativePG as a primary and a replica, the roles of the import
   and the API, and the backups to object storage.
 - **`swisscoverage`**, from [`swisscoverage/`](swisscoverage): the
-  programs, from the images that CI publishes. Today, the migrations, which
-  run before each installation and upgrade. The API, the website and the
-  daily import join it next (step 6 of the [roadmap](../../docs/roadmap.md)).
+  programs, from the images that CI publishes. The migrations, which run
+  before each installation and upgrade; the API and the website, twice
+  each; the daily import; the Gateway and its routes for the public
+  hostnames, with their certificate; and the network policies that keep
+  each program to what it needs.
 
 A rollback of the programs leaves the database as it is, and uninstalling
 either release leaves the database, its volumes and its backups: deleting
@@ -18,8 +20,15 @@ them is done on purpose, with `kubectl`.
 ## What the cluster needs first
 
 - The operators, at the versions [`deploy/operators.sh`](../operators.sh)
-  pins: cert-manager, CloudNativePG, and CloudNativePG's Barman Cloud
-  plugin. `deploy/operators.sh <context>` installs them.
+  pins: Envoy Gateway, with the Gateway API, cert-manager, CloudNativePG,
+  and CloudNativePG's Barman Cloud plugin. `deploy/operators.sh <context>`
+  installs them.
+- A `GatewayClass` for Envoy Gateway, named in `gateway.className`, and an
+  issuer of cert-manager, named in `gateway.issuer`, that can sign the
+  public hostnames: Let's Encrypt with HTTP-01 challenges
+  ([decision 33](../../docs/decisions.md)), whose solver attaches its routes
+  to the Gateway `swisscoverage`, on its listener `http`.
+- A network plugin that enforces network policies.
 - A default storage class, or one named in `storage.storageClass`.
 - In the namespace, three secrets that the charts do not create, so that
   no password passes through Helm, its releases or GitHub:
@@ -61,7 +70,9 @@ kubectl -n swisscoverage wait cluster/database --for=condition=Ready --timeout=1
 kubectl -n swisscoverage get cluster database \
   -o jsonpath='{.status.managedRolesStatus.byStatus.reconciled}'
 helm upgrade --install swisscoverage deploy/charts/swisscoverage -n swisscoverage \
-  --set images.backend=ghcr.io/mathieumaf/swisscoverage-backend:<commit> --wait
+  --set images.backend=ghcr.io/mathieumaf/swisscoverage-backend:<commit> \
+  --set images.web=ghcr.io/mathieumaf/swisscoverage-web:<commit> --wait
+kubectl -n swisscoverage wait gateway/swisscoverage --for=condition=Programmed --timeout=5m
 ```
 
 Install the database first: the migrations of the second release connect to
@@ -83,6 +94,31 @@ Migrations that run during the switch are tried again. Change the image and
 the parameters in separate upgrades: CloudNativePG refuses both at once. A
 new major version of PostgreSQL is another procedure, which stops the
 database: read CloudNativePG's documentation on major upgrades first.
+
+## The programs
+
+- **What is public.** The Gateway answers on ports 80 and 443 for the
+  hostnames of `hosts`. HTTP redirects to HTTPS. The website's hostname
+  reaches the website; the API's reaches the API under `/v1`, the paths of
+  its contract, and its probes stay inside the cluster; the hostnames of
+  `hosts.redirects` redirect to the website's, at the same path. The
+  certificate covers every hostname, in the secret `swisscoverage-tls`,
+  signed by the issuer of `gateway.issuer`.
+- **The order of an upgrade.** The API goes first and the website after,
+  so that the website never calls an API older than the one it was built
+  for, and in the other order for a rollback: upgrade with the new
+  `images.backend` and the website's image unchanged, then again with the
+  new `images.web`. The migrations run before the first.
+- **The import** runs at the hours of `ingest.schedule`, in UTC, and loads
+  what the archive holds that the database does not: a run with nothing new
+  changes nothing. To run it now:
+  `kubectl -n swisscoverage create job --from=cronjob/swisscoverage-ingest ingest-now`,
+  then `kubectl -n swisscoverage logs -f job/ingest-now`.
+- **Network policies.** The Gateway's proxies reach the website and the
+  API; the website reaches the API; the API, the import and the migrations
+  reach the database, which admits them and nothing else of the namespace;
+  the import also reaches HTTPS anywhere, for the archive. Every program
+  reaches the cluster's DNS. Nothing else goes in or out of the programs.
 
 ## Restoring from the backups
 
@@ -130,6 +166,8 @@ any migration the backup lacks.
 
 [`deploy/kind/`](../kind) holds a cluster for this machine and for CI, in
 Docker: `deploy/kind/up.sh` creates it and installs both releases, with an
-object store of its own for the backups, and `deploy/kind/check.sh` checks
-what the database promises, a restore and a failover included. `AGENTS.md`,
+object store of its own for the backups, an archive of its own for the
+import, a `GatewayClass` reached inside the cluster only and a certificate
+authority of its own, and `deploy/kind/check.sh` checks what both releases
+promise, a restore, the network policies and a failover included. `AGENTS.md`,
 under Proof, says how to run them.

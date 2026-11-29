@@ -80,6 +80,13 @@ into a map, a public API and an MCP server.
   database refuses one without TLS. The migrations' container runs
   unprivileged, without the service account's token, on a read-only file
   system. The backups go to an object store with a key of their own.
+  The API and the website run the same way, twice each. The public
+  hostnames reach them through a Gateway, over HTTPS only, HTTP
+  redirecting to it, and the API's hostname reaches `/v1` alone, not its
+  probes. Network policies admit to the database the API, the import and
+  the migrations only, admit to the API the Gateway and the website, and
+  let the website reach the API and nothing else; the import reaches the
+  database and HTTPS, for the archive.
   CI installs both charts, with the operators of `deploy/operators.sh`,
   each manifest checked against its checksum, in a throwaway cluster on the
   runner (`deploy/kind`), and checks these promises there. No public
@@ -100,8 +107,7 @@ list is an assumption until the code exists, and is marked _unverified_ below.
   anywhere yet.
 - The MCP server. Like the website, it is a client of the public API over
   HTTP and has no access to the database.
-- The images deployed to a Kubernetes cluster with the charts above, which
-  will gain the API, the website and the daily import.
+- The charts above, installed on the public cluster.
 - Cloudflare in front of every public hostname, for DNS and as a CDN.
 
 Nothing is deployed. There are no users, accounts, credentials or stored
@@ -217,9 +223,11 @@ personal data.
    alone reaches. In a cluster, the passwords are secrets of the namespace,
    created there, which the charts only name, and every connection is over
    TLS: checked in the throwaway cluster of CI. _Unverified:_ the public
-   cluster's, which does not exist yet. `/readyz` lets anyone make the API ask the database
-   whether it answers, a ping that costs less than any request of the API;
-   it says nothing of why, and is never cached.
+   cluster's, which does not exist yet. `/readyz` lets whoever reaches the
+   API make it ask the database whether it answers, a ping that costs less
+   than any request of the API; it says nothing of why, and is never
+   cached. In a cluster, the Gateway does not route it: only the
+   website's pods and Kubernetes' own probes reach it.
 6. **MCP server and website → API.** Both call the public API like any third
    party. Neither may hold database credentials, so a flaw in either exposes
    nothing the API does not already publish. Enforced today for the website,

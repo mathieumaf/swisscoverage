@@ -1,0 +1,84 @@
+# The daily import, `swisscoverage ingest`, as swisscoverage_ingest, which
+# adds snapshots and ends periods and changes nothing else. It loads the
+# snapshots of the archive that the database does not hold yet.
+{{- $component := dict "root" . "component" "ingest" }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-ingest
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingest
+spec:
+  schedule: {{ .Values.ingest.schedule | quote }}
+  timeZone: Etc/UTC
+  # One import at a time: the import takes a lock of its own, and a second
+  # one would only wait.
+  concurrencyPolicy: Forbid
+  # A run missed by more than an hour waits for the next one.
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "swisscoverage.labels" . | nindent 8 }}
+        app.kubernetes.io/component: ingest
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            {{- include "swisscoverage.labels" . | nindent 12 }}
+            app.kubernetes.io/component: ingest
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            {{- include "swisscoverage.podSecurity" . | nindent 12 }}
+          containers:
+            - name: ingest
+              image: {{ include "swisscoverage.backendImage" . | quote }}
+              imagePullPolicy: {{ .Values.images.pullPolicy }}
+              args:
+                - ingest
+                {{- range .Values.ingest.args }}
+                - {{ . | quote }}
+                {{- end }}
+              env:
+                {{- include "swisscoverage.databaseEnv" (dict "root" . "secret" (include "swisscoverage.roleSecret" (dict "root" . "value" .Values.database.ingestSecret "role" "ingest"))) | nindent 16 }}
+              volumeMounts:
+                - name: database-ca
+                  mountPath: /etc/swisscoverage/database
+                  readOnly: true
+              securityContext:
+                {{- include "swisscoverage.containerSecurity" . | nindent 16 }}
+              resources:
+                {{- toYaml .Values.ingest.resources | nindent 16 }}
+          volumes:
+            {{- include "swisscoverage.databaseCA" . | nindent 12 }}
+---
+# Nothing reaches the import. It reaches the database, and the archive over
+# HTTPS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-ingest
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingest
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swisscoverage.selector" $component | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "swisscoverage.egressDatabase" . | nindent 4 }}
+    {{- include "swisscoverage.egressDNS" . | nindent 4 }}
+    - ports:
+        - protocol: TCP
+          port: 443
+    {{- with .Values.ingest.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}

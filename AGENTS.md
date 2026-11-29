@@ -12,7 +12,9 @@ page is the map of every station, and each station has a page with its
 history. The backend and the website each ship in an image,
 `backend/Dockerfile` and `web/Dockerfile`, which CI publishes from `main`.
 The Helm charts of `deploy/charts` run the database with CloudNativePG, and
-the migrations before each upgrade; CI installs them in a throwaway cluster.
+the programs: the migrations before each upgrade, the API, the website, the
+daily import, their routes through the Gateway API and their network
+policies; CI installs them in a throwaway cluster.
 The MCP server is planned.
 
 - `docs/architecture.md`: read before adding a module, a command or a
@@ -215,19 +217,29 @@ deploy/kind/check.sh
 ```
 
 The first creates the cluster `swisscoverage`, unless it exists, installs
-the operators of `deploy/operators.sh`, an object store for the backups,
-the secrets of the roles, with random passwords, then the release
-`database` of `deploy/charts/database`, and the release `swisscoverage` of
-`deploy/charts/swisscoverage` with the backend image of this working tree.
+the operators of `deploy/operators.sh`, a `GatewayClass` and a certificate
+authority of its own (`deploy/kind/cluster-setup.yaml`), an object store
+for the backups, an archive for the import, made of the sample of OFCOM's
+file under `backend/internal/ofcom/testdata`, the secrets of the roles,
+with random passwords, then the release `database` of
+`deploy/charts/database`, and the release `swisscoverage` of
+`deploy/charts/swisscoverage` with the two images of this working tree,
+under the hostnames `swisscoverage.test`, `api.swisscoverage.test` and
+`www.swisscoverage.test`.
 It ends with the log of the migrations, which run before that release:
 `The schema is now at version 4.` the first time, and
 `The schema is up to date (version 4).` when it runs again, which upgrades
 both releases. It takes a few minutes the first time. The second prints one
 `ok:` line per check, then `Every check passed.`, and exits 0: two
 instances, the schema and PostGIS, each role logging in over TLS and
-refused what it may not do, a connection without TLS refused, a base backup
-and the archived write-ahead log, a database restored from them with what
-was written after the backup, and a primary replaced once deleted. CI runs
+refused what it may not do, a connection without TLS refused, the import
+loading the archive once, the website and the API through the Gateway
+over HTTPS, with the redirects and without the API's probes, the network
+policies, a base backup and the archived write-ahead log, a database
+restored from them with what was written after the backup, and a primary
+replaced once deleted, after which the API still answers. It reaches the
+Gateway through `kubectl port-forward`, on `127.0.0.1` only. It takes a
+few minutes. CI runs
 both in the `charts` job. `kind delete cluster --name swisscoverage` throws
 the cluster away, with everything in it.
 
@@ -345,7 +357,12 @@ Flag a change when:
   system, or keeps the service account's token without needing it. The
   `Cluster` or its `ObjectStore` loses `helm.sh/resource-policy: keep`, the
   backups stop archiving the write-ahead log, or the migrations stop
-  running before the programs of an upgrade. Or an operator's manifest is
+  running before the programs of an upgrade. A route publishes more than
+  the website and the API's `/v1`, such as the probes, or serves a public
+  hostname over HTTP instead of redirecting it. A network policy lets
+  anything but the API, the import and the migrations reach the database,
+  or a program reach more than it needs, or a program of the chart is left
+  without one. Or an operator's manifest is
   applied without its checksum, or a command of `deploy/kind` acts on
   another context than `kind-swisscoverage`.
 

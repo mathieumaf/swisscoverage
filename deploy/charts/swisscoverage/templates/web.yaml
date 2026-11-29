@@ -1,0 +1,138 @@
+# The website, whose server renders the pages with what it asks the API,
+# inside the cluster. It holds no credentials and cannot reach the
+# database. Twice, like the API.
+{{- $component := dict "root" . "component" "web" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-web
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      {{- include "swisscoverage.selector" $component | nindent 6 }}
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "swisscoverage.labels" . | nindent 8 }}
+        app.kubernetes.io/component: web
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "swisscoverage.podSecurity" . | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "swisscoverage.selector" $component | nindent 14 }}
+      # What the website takes to finish the requests in progress (20 s),
+      # and the wait below.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: web
+          image: {{ include "swisscoverage.webImage" . | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          env:
+            # The origin browsers call, and the one the server calls.
+            - name: SWISSCOVERAGE_API_URL
+              value: {{ printf "https://%s" .Values.hosts.api | quote }}
+            - name: SWISSCOVERAGE_SERVER_API_URL
+              value: {{ printf "http://%s:8080" (include "swisscoverage.apiService" .) | quote }}
+          ports:
+            - name: http
+              containerPort: 4321
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          volumeMounts:
+            # Bun's temporary files, on a root file system it cannot write.
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            {{- include "swisscoverage.containerSecurity" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-web
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  selector:
+    {{- include "swisscoverage.selector" $component | nindent 4 }}
+  ports:
+    - name: http
+      port: 4321
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-web
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "swisscoverage.selector" $component | nindent 6 }}
+---
+# The Gateway reaches the website; the website reaches the API, and nothing
+# else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-web
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swisscoverage.selector" $component | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "swisscoverage.ingressGateway" . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 4321
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "swisscoverage.selector" (dict "root" . "component" "api") | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+    {{- include "swisscoverage.egressDNS" . | nindent 4 }}
