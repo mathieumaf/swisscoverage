@@ -5,7 +5,10 @@
 #
 # - a workload that runs another image than the project's, or other code
 #   than its image's: a command of its own, containers added to run first,
-#   or a probe or a hook that runs a program;
+#   or a probe or a hook that runs a program; or that runs it otherwise than
+#   the chart: other arguments, another archive, another database address.
+#   These name the releases `database` and `swisscoverage`, as the rest of
+#   deploy/cluster does;
 # - a workload that reads another Secret than the programs need: the
 #   passwords of the owner, the import and the API, and the database's
 #   certificate authority, its public certificate alone;
@@ -120,6 +123,35 @@ spec:
          !has(variables.pod.initContainers) && !has(variables.pod.ephemeralContainers) &&
          !has(variables.pod.imagePullSecrets))
       message: A workload of GitHub's access runs its image's own program, and nothing else, with the environment the chart sets, and probes over HTTP to the pod itself.
+    # The arguments and the environment the chart gives, and no other: an
+    # import from another archive, or a database at another address or
+    # without TLS, would publish what an attacker chose, or send the owner's
+    # password away. kind's archive is the only other one, inside its own
+    # cluster, where no such namespace can be created from this account.
+    - expression: >-
+        variables.pod == null ||
+        variables.pod.containers.all(c,
+          c.image.startsWith('ghcr.io/mathieumaf/swisscoverage-web')
+          ? !has(c.args)
+          : (has(c.args) && (
+              c.args == ['serve', '-listen', ':8080'] ||
+              c.args == ['migrate'] ||
+              c.args == ['ingest'] ||
+              c.args == ['ingest',
+                '-index', 'http://archive.archive.svc:8080/index.ndjson',
+                '-releases', 'http://archive.archive.svc:8080/releases'])))
+      message: A workload of GitHub's access runs one of the programs as the chart does, with the archive it names.
+    - expression: >-
+        variables.pod == null ||
+        variables.pod.containers.all(c, !has(c.env) || c.env.all(e,
+          has(e.valueFrom)
+          ? (e.name in ['PGUSER', 'PGPASSWORD'] && has(e.valueFrom.secretKeyRef))
+          : ((e.name == 'DATABASE_URL' && e.value ==
+                'postgres://database-rw:5432/swisscoverage?sslmode=verify-full&sslrootcert=/etc/swisscoverage/database/ca.crt') ||
+             (e.name == 'SWISSCOVERAGE_SERVER_API_URL' && e.value == 'http://swisscoverage-api:8080') ||
+             (e.name == 'SWISSCOVERAGE_API_URL' &&
+              e.value in ['https://api.swisscoverage.ch', 'https://api.swisscoverage.test']))))
+      message: A workload of GitHub's access has the environment the chart gives it, the database's address with TLS checked included.
     - expression: >-
         variables.pod == null ||
         variables.pod.containers.all(c, !has(c.env) || c.env.all(e,

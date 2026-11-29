@@ -238,8 +238,8 @@ as_github() {
   return 1
 }
 # job <container lines> [<pod labels>] [<deployment>]: a Job of the image
-# of the API, or of another deployment, labelled as the release's, which
-# meets the namespace's security level.
+# of the API, which runs the migrations, or of another deployment, labelled
+# as the release's, which meets the namespace's security level.
 job() {
   cat <<JOB
 apiVersion: batch/v1
@@ -258,6 +258,7 @@ spec:
       containers:
         - name: check
           image: $(jsonpath "deployment/${3:-swisscoverage-api}" '.spec.template.spec.containers[0].image')
+$([[ "${3:-}" == swisscoverage-web ]] || echo "          args: [migrate]")
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
 $1
 JOB
@@ -278,6 +279,10 @@ as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secret
   fail "a workload of GitHub's access passes for one of the database's instances"
 ! as_github create -f <(job "          readinessProbe: {exec: {command: [/swisscoverage, openapi]}}") ||
   fail "a workload of GitHub's access runs a program in a probe"
+! as_github create -f <(job "          env: [{name: DATABASE_URL, value: 'postgres://database-rw:5432/swisscoverage?sslmode=disable'}]") ||
+  fail "a workload of GitHub's access reaches the database without checking its certificate"
+! as_github create -f <(job "" | sed 's/args: \[migrate\]/args: [ingest, -index, https:\/\/example.org\/index.ndjson]/') ||
+  fail "a workload of GitHub's access imports another archive"
 ! as_github create -f <(job "          env: [{name: BUN_OPTIONS, value: --eval=process.exit(0)}]" "" swisscoverage-web) ||
   fail "a workload of GitHub's access runs code its image did not ship"
 ! as_github create -f <(printf '%s\n' 'apiVersion: v1' 'kind: Service' \

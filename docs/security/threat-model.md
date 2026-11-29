@@ -312,10 +312,11 @@ are no users, accounts or stored personal data.
   changes no resource of the database, grants no right, and acts in no other
   namespace. A workload can read any Secret of its namespace, which holds
   the database's too: an admission policy (`deploy/cluster/github-policy.yaml`)
-  lets the account's workloads run the project's images only, with their
-  own command, read the passwords of the owner, the import and the API and
-  the authority's certificate, and nothing else, such as the backups' key
-  or the authority's private key. Through the migrations it runs, the
+  lets the account's workloads run the project's images only, as the
+  chart runs them: their own command, its arguments, the archive it names
+  and the database's address with TLS checked. They read the passwords of
+  the owner, the import and the API and the authority's certificate, and
+  nothing else, such as the backups' key or the authority's private key. Through the migrations it runs, the
   account remains the schema's owner, as deploying them requires. The
   Kubernetes API of the cluster answers on the internet, protected by those
   credentials: Infomaniak can limit it to a list of addresses, which
