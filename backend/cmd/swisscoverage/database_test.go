@@ -46,13 +46,13 @@ func TestMigrateCommand(t *testing.T) {
 
 	stdout, stderr, status := callWith(t, address, "migrate")
 	if stdout != "applied 0001_stations.sql\napplied 0002_station_position_indexes.sql\n"+
-		"applied 0003_current_station.sql\nThe schema is now at version 3.\n" ||
+		"applied 0003_current_station.sql\napplied 0004_roles.sql\nThe schema is now at version 4.\n" ||
 		stderr != "" || status != 0 {
 		t.Errorf("first run: got status %d, output %q and stderr %q", status, stdout, stderr)
 	}
 
 	stdout, stderr, status = callWith(t, address, "migrate")
-	if stdout != "The schema is up to date (version 3).\n" || stderr != "" || status != 0 {
+	if stdout != "The schema is up to date (version 4).\n" || stderr != "" || status != 0 {
 		t.Errorf("second run: got status %d, output %q and stderr %q", status, stdout, stderr)
 	}
 }
@@ -66,13 +66,13 @@ func TestMigrateLeavesANewerSchemaAlone(t *testing.T) {
 
 	stdout, stderr, status := callWith(t, address, "migrate")
 
-	const want = "The schema is at version 9999, newer than this program (version 3). Nothing to do.\n"
+	const want = "The schema is at version 9999, newer than this program (version 4). Nothing to do.\n"
 	if stdout != want || stderr != "" || status != 0 {
 		t.Errorf("got status %d, output %q and stderr %q", status, stdout, stderr)
 	}
 	recorded := testdb.Query(t, address, `SELECT count(*) FROM schema_migration`)
-	if recorded[0][0] != "4" {
-		t.Errorf("got %s migrations recorded, want the three of this program and the newer one", recorded[0][0])
+	if recorded[0][0] != "5" {
+		t.Errorf("got %s migrations recorded, want the four of this program and the newer one", recorded[0][0])
 	}
 }
 

@@ -5,11 +5,24 @@ import {
   serverTimeoutMs,
 } from "./client";
 
-// The origin of the API for this server and for the browsers it serves, from
-// SWISSCOVERAGE_API_URL. Read on first use, so that a wrong address fails
-// the request that needs it, with a message that says why.
-export function serverApiUrl(): string {
+// Both are read on first use, so that a wrong address fails the request that
+// needs it, with a message that says why.
+
+// The origin of the public API, from SWISSCOVERAGE_API_URL: the one the
+// browsers call, and the one the examples of the page about the API show.
+export function publicApiUrl(): string {
   return apiUrl(process.env.SWISSCOVERAGE_API_URL);
+}
+
+// The origin this server calls the API at: SWISSCOVERAGE_SERVER_API_URL, such
+// as the API's address inside a cluster, or the public one when it is not
+// set. Browsers never see it.
+export function serverApiUrl(): string {
+  const value = process.env.SWISSCOVERAGE_SERVER_API_URL;
+  if (value === undefined || value === "") {
+    return publicApiUrl();
+  }
+  return apiUrl(value, "SWISSCOVERAGE_SERVER_API_URL");
 }
 
 let client: ApiClient | undefined;

@@ -3,7 +3,9 @@ import { dev } from "astro";
 import type { StationHistory } from "./map/stations";
 
 // The page of a station, rendered by Astro's dev server against an API that
-// this test serves on this machine with answers written here.
+// this test serves on this machine with answers written here. The server
+// reaches it at SWISSCOVERAGE_SERVER_API_URL, as it reaches the API inside a
+// cluster; the public origin, which browsers call, answers nothing.
 
 const zurich: StationHistory = {
   attribution: "Source: Federal Office of Communications OFCOM",
@@ -67,11 +69,14 @@ const unusual = [
 const received: string[] = [];
 let api: ReturnType<typeof Bun.serve>;
 let site: Awaited<ReturnType<typeof dev>>;
+// The public origin: a port nothing listens on.
+const publicOrigin = "http://127.0.0.1:9";
 // What the test sets for the site, and what it restores after: the API, and
 // no telemetry nor update check, which would call out and write the
 // settings that make the dev server restart.
 const environment = {
-  SWISSCOVERAGE_API_URL: "",
+  SWISSCOVERAGE_API_URL: publicOrigin,
+  SWISSCOVERAGE_SERVER_API_URL: "",
   ASTRO_TELEMETRY_DISABLED: "1",
   ASTRO_DISABLE_UPDATE_CHECK: "true",
 };
@@ -113,7 +118,7 @@ beforeAll(async () => {
     },
   });
   // The API is read by the site on its first call to it.
-  environment.SWISSCOVERAGE_API_URL = api.url.origin;
+  environment.SWISSCOVERAGE_SERVER_API_URL = api.url.origin;
   for (const [name, value] of Object.entries(environment)) {
     previous[name] = process.env[name];
     process.env[name] = value;
@@ -242,5 +247,28 @@ describe("the page of a station", () => {
     } finally {
       logged.mockRestore();
     }
+  });
+});
+
+describe("the addresses of the API", () => {
+  test("browsers get the public origin, never the server's", async () => {
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { status, html } = await page("/fr/");
+      expect(status).toBe(200);
+      expect(html).toContain(publicOrigin);
+      expect(html).not.toContain(api.url.origin);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});
+
+describe("the probe", () => {
+  test("answers while the server runs, never cached", async () => {
+    const response = await fetch(`http://127.0.0.1:${site.address.port}/livez`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.text()).toBe("ok\n");
   });
 });
