@@ -49,6 +49,14 @@ spec:
           readinessProbe:
             tcpSocket:
               port: 9000
+          # It writes to its volumes only.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
           volumeMounts:
             - name: data
               mountPath: /data
