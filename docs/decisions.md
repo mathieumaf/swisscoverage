@@ -592,8 +592,11 @@ Three facts shaped most choices:
   14 days.
 - **Why.** Before a node is drained, CloudNativePG switches the primary to
   the other instance: the API loses its connections for a few seconds,
-  instead of stopping until the database has moved. With one instance, the
-  drain waits for the database, and the API stops a minute or two each time.
+  instead of stopping until the database has moved. With one instance,
+  CloudNativePG's disruption budget blocks the drain until someone declares
+  the maintenance by hand, or the provider forces it, and the API stops while
+  the database moves: a minute or two by estimate, after a wait that has no
+  bound.
   The backups cost almost nothing and spare reloading the whole archive,
   which takes longer as it grows ([architecture.md](architecture.md)).
 - **Cost.** A second volume and the memory of a second PostgreSQL. The
@@ -613,13 +616,16 @@ Three facts shaped most choices:
   caches what it caches by default on the free plan: it decides by the
   extension at the end of the address, so it keeps the static files, such
   as scripts, styles and fonts, and not the pages nor the API's responses,
-  which have none. A rare station whose label ends like a file name may be
-  kept the 5 minutes its response allows (decision 23). One rate limiting
-  rule, the only one of the free plan, limits each address on the paths
-  under `/v1/`.
+  which have none. A rare station whose label ends like a file name is the
+  exception: its response from the API may be kept the 5 minutes it allows
+  (decision 23), and its page, which sends no `Cache-Control` today, the two
+  hours Cloudflare gives such a response by default. Before the site goes
+  online, the website sends a `Cache-Control` of its own on its pages, which
+  Cloudflare follows (task 8 of step 6). One rate limiting rule, the only one
+  of the free plan, limits each address on the paths under `/v1/`.
 - **Why.** A plain proxy leaves the site reachable without Cloudflare: the
   DNS then points at the load balancer, and a restriction of the origin to
-  Cloudflare's addresses, if there is one, is lifted (see Open, below). This
+  Cloudflare, if there is one, is lifted (see Open, below). This
   is what decision 16's guardrail requires. Caching the API at the edge is
   decided with measurements, once the site is online: the API already sends
   the headers that allow it (decision 23), so it is a Cache Rule to add, not
@@ -653,8 +659,8 @@ Three facts shaped most choices:
   checks that certificate. The origin itself redirects HTTP to HTTPS, except
   for the challenges, and Cloudflare's "Always Use HTTPS" stays off.
 - **Why.** A certificate that browsers trust keeps the origin usable without
-  Cloudflare, once any restriction to its addresses is lifted. HTTP-01 needs no credentials outside the cluster and works with
-  any DNS provider. Cloudflare's own redirect would send the challenges to
+  Cloudflare, once any restriction to Cloudflare is lifted. HTTP-01 needs no
+  credentials outside the cluster and works with any DNS provider. Cloudflare's own redirect would send the challenges to
   HTTPS before the origin has a certificate; its documentation says nothing
   of these challenges, so the origin handles the redirect, as it would
   without Cloudflare.
@@ -671,10 +677,11 @@ Three facts shaped most choices:
 
 - **Decision.** The Helm chart routes the public hostnames with the Gateway
   API (`Gateway`, `HTTPRoute`), not with `Ingress`. The class of its
-  `Gateway` is a setting, and it uses only features that its controller must
-  support, the redirect from HTTP to HTTPS among them, which is an extended
-  feature of the Gateway API. The public cluster serves it with Envoy
-  Gateway, behind the load balancer, which supports them.
+  `Gateway` is a setting. It uses the Gateway API's own features only, no
+  controller's extension, among them the redirect from HTTP to HTTPS, whose
+  `scheme` field is an extended feature: one that a controller may leave
+  out, so the chosen controller must support it. The public cluster serves
+  it with Envoy Gateway, behind the load balancer, which supports them.
 - **Why.** Infomaniak's cluster comes without any ingress controller. The
   most used one, ingress-nginx, has had no release and no security fix since
   March 2026. Kubernetes recommends the Gateway API in its place, and no
@@ -696,7 +703,7 @@ Three facts shaped most choices:
 Not decided yet. Each has a recommendation and the step of the
 [roadmap](roadmap.md) that settles it.
 
-| Question                                            | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                               | Settled in     |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| Does the origin accept only Cloudflare's addresses? | Yes, as a setting of the public instance and not of the chart, which can be lifted without Cloudflare's help, since serving without Cloudflare starts with lifting it. In order of preference: the load balancer's allowed sources, if Infomaniak's load balancer applies them; a filter in the cluster, if the client's address reaches it; Cloudflare's authenticated origin pulls otherwise. To settle once the cluster exists and shows which one works. | Step 6, task 6 |
-| Which source for cantons and municipalities?        | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first.                                                                                                                                                                                                                                                                                                  | Step 9         |
+| Question                                     | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                               | Settled in     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| Does the origin accept only Cloudflare?      | Yes, as a setting of the public instance and not of the chart, which can be lifted without Cloudflare's help, since serving without Cloudflare starts with lifting it. In order of preference: the load balancer's allowed sources, if Infomaniak's load balancer applies them; a filter in the cluster, if the client's address reaches it; Cloudflare's authenticated origin pulls otherwise. To settle once the cluster exists and shows which one works. | Step 6, task 6 |
+| Which source for cantons and municipalities? | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first.                                                                                                                                                                                                                                                                                                  | Step 9         |

@@ -417,7 +417,7 @@ An arrow goes from the one that calls to the one that answers.
 - **TLS.** cert-manager obtains a certificate from Let's Encrypt for each
   hostname, which Cloudflare checks in Full (strict) mode. Browsers trust it
   too, so the origin can serve them without Cloudflare, once any restriction
-  to Cloudflare's addresses is lifted ([decision 33](decisions.md)).
+  to Cloudflare is lifted ([decision 33](decisions.md)).
 - **Routing.** The chart describes the public hostnames with the Gateway API,
   which Envoy Gateway serves; the class of its `Gateway` is a setting
   ([decision 34](decisions.md)).

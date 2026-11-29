@@ -178,7 +178,9 @@ personal data.
    everyone. Decided for the deployment and _unverified_ until it exists:
    Cloudflare limits the requests of each address to `/v1/` with one rate
    limiting rule, and caches no response of the API at first, until
-   measurements say whether it should ([decision 32](../decisions.md)). That
+   measurements say whether it should, except the rare station whose label
+   ends like a file name, which Cloudflare may keep the 5 minutes its
+   response allows ([decision 32](../decisions.md)). That
    limit covers only what comes through Cloudflare: while the origin accepts
    any address, a client that finds the load balancer's address goes around
    it. The gap is accepted until the origin is restricted to Cloudflare, or
@@ -229,9 +231,9 @@ personal data.
    which hold public data only, and `no-store` on errors. Decided: Cloudflare
    checks the origin's certificate, from Let's Encrypt, in Full (strict) mode,
    a certificate browsers trust too, so the origin can serve them directly
-   once any restriction to Cloudflare is lifted ([decisions 32 and
-33](../decisions.md)). Still open, for task 6 of step 6: whether and how
-   the origin accepts only Cloudflare's addresses, through the load
+   once any restriction to Cloudflare is lifted
+   ([decisions 32 and 33](../decisions.md)). Still open, for task 6 of step 6:
+   whether and how the origin accepts only Cloudflare, through the load
    balancer's allowed sources if Infomaniak's load balancer applies them, a
    filter in the cluster if the client's address reaches it, or Cloudflare's
    authenticated origin pulls ([decisions.md](../decisions.md), Open).
