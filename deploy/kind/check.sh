@@ -291,6 +291,9 @@ as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secret
   'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
   'spec: {type: LoadBalancer, selector: {app.kubernetes.io/instance: swisscoverage}, ports: [{port: 443}]}') ||
   fail "GitHub's access publishes a Service outside the Gateway"
+! as_github patch httproute swisscoverage-redirects --type=json \
+  -p '[{"op":"replace","path":"/spec/rules/0/filters/0/requestRedirect/hostname","value":"example.org"}]' ||
+  fail "a route of GitHub's access redirects the visitors elsewhere"
 ! as_github create -f <(printf '%s\n' 'apiVersion: gateway.networking.k8s.io/v1' 'kind: Gateway' \
   'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
   'spec: {gatewayClassName: envoy, listeners: [{name: http, protocol: HTTP, port: 80}]}') ||

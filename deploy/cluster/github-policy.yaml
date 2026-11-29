@@ -213,11 +213,16 @@ spec:
         request.kind.kind != 'HTTPRoute' || !variables.creating ||
         !has(object.spec.rules) ||
         object.spec.rules.all(r,
-          (!has(r.filters) || r.filters.all(f, f.type == 'RequestRedirect')) &&
+          (!has(r.filters) || r.filters.all(f, f.type == 'RequestRedirect' &&
+            has(f.requestRedirect) &&
+            (!has(f.requestRedirect.scheme) || f.requestRedirect.scheme == 'https') &&
+            (!has(f.requestRedirect.hostname) ||
+             f.requestRedirect.hostname in ['swisscoverage.ch', 'swisscoverage.test']) &&
+            !has(f.requestRedirect.port) && !has(f.requestRedirect.path))) &&
           (!has(r.backendRefs) || r.backendRefs.all(b,
             b.name.startsWith('swisscoverage-') && !has(b.__namespace__) && !has(b.filters) &&
             (!has(b.kind) || b.kind == 'Service') && (!has(b.group) || b.group == ''))))
-      message: A route of GitHub's access redirects, or reaches the programs' Services, and nothing else.
+      message: A route of GitHub's access redirects to HTTPS or to the website, or reaches the programs' Services, and nothing else.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
