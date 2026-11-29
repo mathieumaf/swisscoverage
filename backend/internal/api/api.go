@@ -407,7 +407,9 @@ func ID(site store.Site) string {
 		strconv.FormatFloat(site.LV95.North, 'f', -1, 64) + "_" + site.Name
 }
 
-var idPattern = regexp.MustCompile(`^(-?[0-9]+(?:\.[0-9]+)?)_(-?[0-9]+(?:\.[0-9]+)?)_(.+)$`)
+// idPattern reads the label to the end, line breaks included: what ID writes
+// is read back whatever the label holds.
+var idPattern = regexp.MustCompile(`(?s)^(-?[0-9]+(?:\.[0-9]+)?)_(-?[0-9]+(?:\.[0-9]+)?)_(.+)$`)
 
 // parseID reads an identifier written by ID. One that is not text names no
 // site: the database holds labels as UTF-8 without NUL, and refuses to
@@ -691,7 +693,11 @@ func (h handlers) searchStations(ctx context.Context, input *searchStationsInput
 // 3. One station and its history.
 
 type getStationInput struct {
-	ID string `path:"id" maxLength:"200" example:"2683328_1247916_Sunrise ZE416-1" pattern:"^-?[0-9]+(\\.[0-9]+)?_-?[0-9]+(\\.[0-9]+)?_.+$" doc:"The station's identifier, as east_north_label, such as 2683000_1247000_Sunrise ZH601-1, percent-encoded in the path."`
+	// The label is any text, line breaks included, and [\s\S] says so in
+	// every dialect of the contract's patterns, where . does not. The bound
+	// leaves 100 characters for the position to a label of
+	// ofcom.MaxNameLength.
+	ID string `path:"id" maxLength:"1000" example:"2683328_1247916_Sunrise ZE416-1" pattern:"^-?[0-9]+(\\.[0-9]+)?_-?[0-9]+(\\.[0-9]+)?_[\\s\\S]+$" doc:"The station's identifier, as east_north_label, such as 2683000_1247000_Sunrise ZH601-1, percent-encoded in the path."`
 	Paging
 }
 

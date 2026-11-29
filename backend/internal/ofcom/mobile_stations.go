@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // This file parses OFCOM's public dataset of mobile phone base stations
@@ -127,12 +128,18 @@ type Permit struct {
 	Date string `json:"date,omitempty"`
 }
 
+// MaxNameLength is the longest station label, in characters, that the API
+// is sure to read back in a station's identifier, which writes the position
+// before it. The labels OFCOM publishes are about 20 characters long.
+const MaxNameLength = 900
+
 // MobileStation is one site of the dataset.
 type MobileStation struct {
 	// Name is the station label exactly as published, e.g. "Sunrise ZH601-1".
 	// It is not unique: one label appears at several positions. The pair of
 	// label and position is the smallest safe identity. The one character
 	// that is not kept is a NUL, which is replaced by U+FFFD, with a warning.
+	// A label longer than MaxNameLength is kept whole, with a warning too.
 	Name     string   `json:"name"`
 	Operator Operator `json:"operator"`
 	// Code is the label without the operator prefix, e.g. "ZH601-1".
@@ -334,6 +341,14 @@ func parseFeature(raw json.RawMessage, index int, warnings *[]string) (MobileSta
 		name = strings.ReplaceAll(name, "\x00", "\uFFFD")
 		*warnings = append(*warnings,
 			name+": the station label holds a NUL character, replaced by U+FFFD")
+	}
+	// A label longer than that is still the station's, kept as published: cut,
+	// it would name another station, or the same as a neighbour's. The
+	// warning says that its identifier may be too long to be asked for.
+	if length := utf8.RuneCountInString(name); length > MaxNameLength {
+		*warnings = append(*warnings, fmt.Sprintf(
+			"%s: the station label is %d characters long, more than the %d the API is sure to read back in an identifier",
+			name, length, MaxNameLength))
 	}
 	position, err := readPosition(feature["geometry"], where+" ("+name+")")
 	if err != nil {

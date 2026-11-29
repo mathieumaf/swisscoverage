@@ -51,6 +51,18 @@ const markup: StationHistory = {
   operator: "other",
 };
 
+// Labels as free as OFCOM's text: line breaks, which the pattern of a rest
+// parameter refuses, a slash, what looks like an extension, and the most
+// characters the API reads in an identifier.
+const unusual = [
+  "2697745_1261920_Sunrise line\nbreak",
+  "2586282_1220213_Salt CR\r\nLF",
+  "1_2_Other \u2028\u2029",
+  "1_2_Other A/B",
+  "1_2_Other x.html",
+  `1_2_Swisscom ${"é".repeat(987)}`,
+];
+
 // What the API received, one entry per request: the path and the query.
 const received: string[] = [];
 let api: ReturnType<typeof Bun.serve>;
@@ -77,6 +89,10 @@ beforeAll(async () => {
         if (id === station.id) {
           return Response.json(station);
         }
+      }
+      if (unusual.includes(id)) {
+        const name = id.split("_").slice(2).join("_");
+        return Response.json({ ...zurich, id, name, code: name });
       }
       if (id.endsWith("_Broken")) {
         return Response.json(
@@ -177,6 +193,22 @@ describe("the page of a station", () => {
     expect(html).toContain(
       "<title>Other &lt;script&gt;alert(1)&lt;/script&gt; · swisscoverage</title>",
     );
+  });
+
+  test("reaches the page of a station whatever its label holds", async () => {
+    for (const id of unusual) {
+      received.length = 0;
+      const path = `/it/stations/${encodeURIComponent(id)}`;
+      for (const address of [path, `${path}/`]) {
+        const { status, html } = await page(address);
+        expect({ address, status }).toEqual({ address, status: 200 });
+        expect(html).toContain(`content="${id.split("_").slice(2).join("_")},`);
+      }
+      expect(received).toEqual([
+        `/v1/stations/${encodeURIComponent(id)}?limit=1000`,
+        `/v1/stations/${encodeURIComponent(id)}?limit=1000`,
+      ]);
+    }
   });
 
   test("answers 404 for a station the API does not know", async () => {

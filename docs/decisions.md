@@ -361,8 +361,11 @@ Three facts shaped most choices:
   the label and the position: as stable, but opaque, and it needs a column
   to search by.
 - **Limit.** The identifier is as long as the label, and holds what the label
-  holds: a client percent-encodes it in a path. A site moved by a few metres
-  gets a new identifier, as it becomes a new site (decision 11).
+  holds, line breaks included: a client percent-encodes it in a path. The API
+  reads one of up to 1000 characters, which leaves 100 for the position to a
+  label of 900. A longer label is kept as published, and the parser warns
+  that its site may not be read by its identifier. A site moved by a few
+  metres gets a new identifier, as it becomes a new site (decision 11).
 - **Revisit when.** OFCOM publishes identifiers, or decision 11 changes.
 - **Accepted.** 25 November 2026.
 
