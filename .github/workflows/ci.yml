@@ -262,6 +262,8 @@ jobs:
       - name: State of the cluster
         if: ${{ failure() }}
         run: |
+          # Every command, even after one that fails.
+          set +e
           kubectl --context kind-swisscoverage get nodes,pods -A -o wide
           kubectl --context kind-swisscoverage -n swisscoverage get clusters,backups,jobs -o wide
           kubectl --context kind-swisscoverage -n swisscoverage describe clusters

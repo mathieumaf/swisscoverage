@@ -1,6 +1,3 @@
-{{- if and .Values.recovery.enabled (not .Values.backups.enabled) }}
-{{- fail "recovery reads the object store of backups: set backups.enabled" }}
-{{- end }}
 {{- if and .Values.recovery.enabled (eq (include "database.serverName" .) .Values.recovery.serverName) }}
 {{- fail "backups.serverName must differ from recovery.serverName: the restored cluster archives under a name of its own" }}
 {{- end }}
@@ -80,7 +77,6 @@ spec:
   resources:
     {{- toYaml .Values.resources | nindent 4 }}
 
-  {{- if .Values.backups.enabled }}
   # Archives the write-ahead log, and takes the base backups that
   # ScheduledBackup asks for.
   plugins:
@@ -89,7 +85,6 @@ spec:
       parameters:
         barmanObjectName: {{ .Release.Name }}
         serverName: {{ include "database.serverName" . }}
-  {{- end }}
 
   {{- if .Values.recovery.enabled }}
   externalClusters:

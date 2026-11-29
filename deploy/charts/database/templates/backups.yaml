@@ -1,4 +1,3 @@
-{{- if .Values.backups.enabled }}
 # Where the backups go, and how long they are kept.
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
@@ -30,10 +29,6 @@ spec:
     data:
       compression: gzip
   instanceSidecarConfiguration:
-    {{- with .Values.backups.env }}
-    env:
-      {{- toYaml . | nindent 6 }}
-    {{- end }}
     resources:
       {{- toYaml .Values.backups.resources | nindent 6 }}
 ---
@@ -54,4 +49,3 @@ spec:
   method: plugin
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
-{{- end }}

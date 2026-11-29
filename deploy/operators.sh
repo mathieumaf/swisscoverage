@@ -31,7 +31,13 @@ apply() {
   curl -sSfL --retry 3 -o "$work/$1.yaml" "$3"
   echo "$4  $work/$1.yaml" | shasum -a 256 -c --quiet -
   # Server-side: CloudNativePG's definitions are too large for the
-  # annotation a client-side apply keeps.
+  # annotation a client-side apply keeps. Tried again for a while: the
+  # plugin's certificates need cert-manager's webhook, which may refuse them
+  # for a few seconds after it is available.
+  for _ in $(seq 12); do
+    "${kubectl[@]}" apply --server-side --force-conflicts -f "$work/$1.yaml" >/dev/null && return 0
+    sleep 5
+  done
   "${kubectl[@]}" apply --server-side --force-conflicts -f "$work/$1.yaml" >/dev/null
 }
 
@@ -41,6 +47,5 @@ apply cert-manager "${cert_manager[@]}"
 apply cloudnative-pg "${cloudnative_pg[@]}"
 "${kubectl[@]}" -n cnpg-system rollout status deployment/cnpg-controller-manager --timeout=5m
 
-# The plugin's certificates come from cert-manager, whose webhook must answer.
 apply barman-cloud "${barman_cloud[@]}"
 "${kubectl[@]}" -n cnpg-system rollout status deployment/barman-cloud --timeout=5m

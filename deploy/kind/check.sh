@@ -94,11 +94,16 @@ fi
 [[ "$output" == *"pg_hba.conf rejects connection"* ]] || fail "a connection without TLS: $output"
 pass "a connection without TLS is refused"
 
-[[ "$(jsonpath cluster/database '.status.conditions[?(@.type=="ContinuousArchiving")].status')" == True ]] ||
-  fail "the write-ahead log is not archived"
-backups="$("${kubectl[@]}" get backups -l cnpg.io/cluster=database \
-  -o jsonpath='{range .items[*]}{.status.phase}{"\n"}{end}')"
-[[ "$backups" == *completed* ]] || fail "no base backup completed: $backups"
+# The base backup that the release asks for once installed runs on its own.
+archiving() {
+  [[ "$(jsonpath cluster/database '.status.conditions[?(@.type=="ContinuousArchiving")].status')" == True ]]
+}
+backed_up() {
+  [[ "$("${kubectl[@]}" get backups -l cnpg.io/cluster=database \
+    -o jsonpath='{range .items[*]}{.status.phase}{"\n"}{end}')" == *completed* ]]
+}
+wait_for 180 "the write-ahead log is not archived" archiving
+wait_for 300 "no base backup completed" backed_up
 pass "a base backup completed, and the write-ahead log is archived"
 
 # Something written after the base backup, which only the archived
@@ -118,8 +123,15 @@ pass "written after the backup, and archived: $marker"
 
 # A second database, created from the backups of the first. It archives
 # under a name of its own, new at each run, to the same object store, and its
-# roles log in with the first one's passwords.
-"${helm[@]}" upgrade --install restore deploy/charts/database \
+# roles log in with the first one's passwords. CloudNativePG restores only
+# when it creates a cluster: one left by an earlier run goes first. The
+# release keeps its database and its object store, which go on purpose.
+drop_restore() {
+  "${helm[@]}" uninstall restore --ignore-not-found --wait >/dev/null
+  "${kubectl[@]}" delete cluster/restore objectstore/restore --ignore-not-found --wait >/dev/null
+}
+drop_restore
+"${helm[@]}" install restore deploy/charts/database \
   -f deploy/kind/database.yaml \
   --set instances=1 \
   --set recovery.enabled=true,recovery.serverName=database \
@@ -135,15 +147,16 @@ restored() {
 [[ "$(restored swisscoverage 'SELECT max(version) FROM schema_migration')" == 4 ]] ||
   fail "the restored database lacks the schema"
 pass "restored from the backups, up to what was written after them"
-"${helm[@]}" uninstall restore --wait >/dev/null
-# The release keeps its database and its object store: they go on purpose.
-"${kubectl[@]}" delete cluster/restore objectstore/restore --wait >/dev/null
+drop_restore
 
 # The primary fails: the replica takes its place, and the service that the
 # programs connect to follows it.
 old="$(primary)"
 "${kubectl[@]}" delete pod "$old" --wait=false >/dev/null
-new_primary() { [[ "$(primary)" != "$old" ]]; }
+new_primary() {
+  local current
+  current="$(primary)" && [[ -n "$current" && "$current" != "$old" ]]
+}
 wait_for 180 "the replica did not replace the primary" new_primary
 "${kubectl[@]}" wait cluster/database --for=condition=Ready --timeout=5m >/dev/null
 api_reads() { [[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" == 0 ]]; }

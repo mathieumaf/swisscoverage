@@ -45,18 +45,31 @@ them is done on purpose, with `kubectl`.
 
 ## Installing and upgrading
 
+The settings of the database go in a file of values, `database.yaml`
+below, kept for every later upgrade:
+
+```yaml
+backups:
+  destinationPath: s3://<bucket>/
+  endpointURL: <address of the store>
+```
+
 ```sh
 helm upgrade --install database deploy/charts/database -n swisscoverage \
-  --set backups.destinationPath=s3://<bucket>/ \
-  --set backups.endpointURL=<address of the store> --wait
+  -f database.yaml --wait
+kubectl -n swisscoverage wait cluster/database --for=condition=Ready
+kubectl -n swisscoverage get cluster database \
+  -o jsonpath='{.status.managedRolesStatus.byStatus.reconciled}'
 helm upgrade --install swisscoverage deploy/charts/swisscoverage -n swisscoverage \
   --set images.backend=ghcr.io/mathieumaf/swisscoverage-backend:<commit> --wait
 ```
 
 Install the database first: the migrations of the second release connect to
-it, as its owner, over TLS checked against the cluster's own authority, and
-need the roles of the import and the API, which CloudNativePG creates once
-the database is ready. Each upgrade of `swisscoverage` runs the migrations
+it, as its owner, over TLS checked against the cluster's own authority. The
+first time, they also need the roles of the import and the API, which
+CloudNativePG creates once the database is ready: start the second release
+once the third command lists both, `swisscoverage_ingest` and
+`swisscoverage_api`, as `deploy/kind/up.sh` does. Each upgrade of `swisscoverage` runs the migrations
 of its image first, in the job `swisscoverage-migrate`, whose logs stay
 until the next upgrade; when they fail, Helm stops, and nothing else of the
 release changes. `helm rollback swisscoverage` runs none: the schema stays
@@ -74,21 +87,36 @@ database: read CloudNativePG's documentation on major upgrades first.
 ## Restoring from the backups
 
 The backups of a cluster are under its name in the object store: the
-release's, `database`, unless `backups.serverName` says otherwise. A new
-cluster restored from them archives under a name of its own, since the one
-it was restored from already holds a history:
+release's, `database`, unless `backups.serverName` says otherwise.
+CloudNativePG restores only when it creates a cluster, so the cluster
+`database` must be gone first, if it is not already:
+`kubectl -n swisscoverage delete cluster database` deletes it, with its
+volumes. Then `database.yaml` becomes, for this upgrade and every later
+one:
+
+```yaml
+backups:
+  destinationPath: s3://<bucket>/
+  endpointURL: <address of the store>
+  # A name of its own, since the one it is restored from already holds a
+  # history.
+  serverName: database-2
+recovery:
+  enabled: true
+  # The name the backups to restore are under.
+  serverName: database
+```
 
 ```sh
 helm upgrade --install database deploy/charts/database -n swisscoverage \
-  --set backups.destinationPath=s3://<bucket>/ \
-  --set backups.endpointURL=<address of the store> \
-  --set recovery.enabled=true,recovery.serverName=database \
-  --set backups.serverName=database-2 --wait
+  -f database.yaml --wait
 ```
 
-That restores up to the last write-ahead log archived. Then run the
-`swisscoverage` release again, which applies any migration the backup
-lacks.
+That restores up to the last write-ahead log archived, and gives the owner
+a new password. Keep these values: without them, the next upgrade would
+archive under `database` again, on top of the history the cluster came
+from. Then run the `swisscoverage` release again, which applies
+any migration the backup lacks.
 
 ## The throwaway cluster
 

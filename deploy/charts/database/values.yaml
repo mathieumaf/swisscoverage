@@ -41,8 +41,7 @@ roles:
 # Backups to an object store, S3 or compatible: a base backup every day and
 # the write-ahead log continuously (decision 31).
 backups:
-  enabled: true
-  # Where the backups go, such as s3://bucket/path. Required when enabled.
+  # Where the backups go, such as s3://bucket/path. Required.
   destinationPath: ""
   # The store's address, for a store other than AWS. Empty: AWS.
   endpointURL: ""
@@ -58,9 +57,6 @@ backups:
   # The base backup, every day at 02:00 UTC: seconds, minutes, hours, day of
   # month, month, day of week.
   schedule: "0 0 2 * * *"
-  # Environment of the Barman Cloud sidecar, for a store that needs it, such
-  # as AWS_REQUEST_CHECKSUM_CALCULATION=when_required.
-  env: []
   # Resources of that sidecar, in each instance.
   resources:
     requests:
@@ -70,7 +66,7 @@ backups:
       memory: 256Mi
 
 # Creates the database from the backups of another cluster, instead of an
-# empty one. It uses the object store of `backups`, which must be enabled.
+# empty one, from the object store of `backups`.
 recovery:
   enabled: false
   # The name the backups to restore are under: the serverName of the
