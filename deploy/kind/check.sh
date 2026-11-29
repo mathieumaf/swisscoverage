@@ -199,6 +199,7 @@ probe web "$program=web" swisscoverage-api 8080 || fail "the website cannot reac
 ! probe web "$program=web" database-rw 5432 || fail "the website reaches the database"
 ! probe other check=other database-rw 5432 || fail "any pod reaches the database"
 ! probe other check=other swisscoverage-api 8080 || fail "any pod reaches the API"
+"${kubectl[@]}" get networkpolicy swisscoverage-migrate >/dev/null || fail "the migrations have no network policy"
 pass "the database admits the API, not the website nor any other pod; the API admits the website only"
 
 # The base backup that the release asks for once installed runs on its own.
