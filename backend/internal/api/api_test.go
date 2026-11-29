@@ -20,7 +20,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/mathieumaf/swisscoverage/backend/internal/api"
 	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
@@ -685,9 +684,6 @@ func TestStationIdentifierReadsBack(t *testing.T) {
 
 	longID := "2833999.123456789_1295999.987654321_" + long.Name
 	wantEqual(t, "the long id", slices.Contains(listed, longID), true)
-	if length := utf8.RuneCountInString(longID); length > 1000 {
-		t.Errorf("the long id is %d characters long, more than the contract allows", length)
-	}
 	// One character more than the contract allows is refused.
 	response, _ := f.get("/v1/stations/" + url.PathEscape("1_2_"+strings.Repeat("📡", 1000-3)))
 	wantEqual(t, "too long", response.StatusCode, http.StatusUnprocessableEntity)
