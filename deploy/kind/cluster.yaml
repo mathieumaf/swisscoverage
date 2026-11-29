@@ -1,0 +1,14 @@
+# A throwaway Kubernetes cluster on this machine, in Docker, for the charts
+# of deploy/charts: deploy/kind/up.sh creates it, and
+# `kind delete cluster --name swisscoverage` throws it away. Its API answers
+# on 127.0.0.1 only.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: swisscoverage
+networking:
+  apiServerAddress: 127.0.0.1
+nodes:
+  # The image kind 0.33 was released with, for this version of Kubernetes.
+  # The tag is for people, the digest is what runs.
+  - role: control-plane
+    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0

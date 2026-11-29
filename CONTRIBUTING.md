@@ -137,6 +137,14 @@ the origin given in `SWISSCOVERAGE_API_URL`. `SWISSCOVERAGE_SERVER_API_URL`,
 when it is set, is where the site's server calls it instead, while browsers
 keep the first.
 
+A change to the Helm charts of `deploy/charts` is tried in a throwaway
+Kubernetes cluster, which [kind](https://kind.sigs.k8s.io) runs in Docker,
+with Helm 4 and kubectl: `deploy/kind/up.sh` creates it and installs the
+charts, `deploy/kind/check.sh` checks them, and
+`kind delete cluster --name swisscoverage` throws it away.
+[deploy/charts/README.md](deploy/charts/README.md) says how the charts fit
+together.
+
 ## Data
 
 Read [docs/data-sources.md](docs/data-sources.md) before touching anything

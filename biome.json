@@ -13,6 +13,7 @@
       "!**/testdata/*.golden.json",
       "!openapi.json",
       "!web/src/api/schema.ts",
+      "!deploy/charts/*/templates",
       "!!**/dist"
     ]
   },

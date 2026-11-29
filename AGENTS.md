@@ -10,7 +10,10 @@ in `openapi.json`. The website, in TypeScript with Astro under `web/`, is
 started: its pages are rendered on a server that calls the API, its home
 page is the map of every station, and each station has a page with its
 history. The backend and the website each ship in an image,
-`backend/Dockerfile` and `web/Dockerfile`, which CI publishes from `main`. The MCP server is planned.
+`backend/Dockerfile` and `web/Dockerfile`, which CI publishes from `main`.
+The Helm charts of `deploy/charts` run the database with CloudNativePG, and
+the migrations before each upgrade; CI installs them in a throwaway cluster.
+The MCP server is planned.
 
 - `docs/architecture.md`: read before adding a module, a command or a
   dependency. It says what exists, what is planned, and where a change belongs.
@@ -201,14 +204,44 @@ The images reach the registry from CI only: on `main`, once every check has
 passed, the `publish` job of `.github/workflows/ci.yml` pushes them to
 `ghcr.io`, tagged with the commit they were built from.
 
+To see a change to the Helm charts of `deploy/charts`, or to the operators
+they need, install them in a throwaway Kubernetes cluster, which kind runs in
+Docker on this machine. It needs kind 0.33, Helm 4 and kubectl, and about
+4 GB of memory for Docker. From the root:
+
+```sh
+deploy/kind/up.sh
+deploy/kind/check.sh
+```
+
+The first creates the cluster `swisscoverage`, unless it exists, installs
+the operators of `deploy/operators.sh`, an object store for the backups,
+the secrets of the roles, with random passwords, then the release
+`database` of `deploy/charts/database`, and the release `swisscoverage` of
+`deploy/charts/swisscoverage` with the backend image of this working tree.
+It ends with the log of the migrations, which run before that release:
+`The schema is now at version 4.` the first time, and
+`The schema is up to date (version 4).` when it runs again, which upgrades
+both releases. It takes a few minutes the first time. The second prints one
+`ok:` line per check, then `Every check passed.`, and exits 0: two
+instances, the schema and PostGIS, each role logging in over TLS and
+refused what it may not do, a connection without TLS refused, a base backup
+and the archived write-ahead log, a database restored from them with what
+was written after the backup, and a primary replaced once deleted. CI runs
+both in the `charts` job. `kind delete cluster --name swisscoverage` throws
+the cluster away, with everything in it.
+
 Everything above is safe: the downloads are public, read-only files, what is
 written goes to the working tree, to the local database or to Docker on this
 machine, and `serve` listens on this machine only, like the website, whose
 server calls the API named by `SWISSCOVERAGE_API_URL`, or by
 `SWISSCOVERAGE_SERVER_API_URL`, and nothing else, and
-like the images, whose ports are published on `127.0.0.1`. The repository holds no credentials
-beyond the ones of that local database, and there is no deployment today, so
-no command touches production.
+like the images, whose ports are published on `127.0.0.1`, and like the
+throwaway cluster, whose API answers on `127.0.0.1` and which every command
+of `deploy/kind` names by its context, `kind-swisscoverage`. The repository
+holds no credentials beyond the ones of that local database and that
+throwaway cluster, and there is no deployment today, so no command touches
+production.
 
 Off limits:
 
@@ -232,6 +265,9 @@ Off limits:
   images, from `main` only.
 - Setting `SWISSCOVERAGE_API_URL` or `SWISSCOVERAGE_SERVER_API_URL` to an API
   you do not run yourself.
+- Running `deploy/operators.sh`, `helm` or `kubectl` against any cluster but
+  the throwaway one, `kind-swisscoverage`. The charts change a database and
+  the operators change a whole cluster.
 
 When a deployment is added, the pull request that adds it must extend this
 section: how to run it against throwaway data, and which commands touch
@@ -301,6 +337,17 @@ Flag a change when:
   `.dockerignore` that lets the repository's history, local data or `.env`
   files into the build. Or a job other than `publish` gets
   `packages: write`, or `publish` runs on anything but `main` after `check`.
+- **It loosens the deployment.** A chart writes a password into a
+  manifest, a value or a release, instead of naming a secret created in the
+  cluster. A program connects to the database without TLS or without
+  `sslmode=verify-full`, or `pg_hba` accepts a connection without TLS. A
+  container runs as root, may gain privileges, writes to its root file
+  system, or keeps the service account's token without needing it. The
+  `Cluster` or its `ObjectStore` loses `helm.sh/resource-policy: keep`, the
+  backups stop archiving the write-ahead log, or the migrations stop
+  running before the programs of an upgrade. Or an operator's manifest is
+  applied without its checksum, or a command of `deploy/kind` acts on
+  another context than `kind-swisscoverage`.
 
 Skip third-party texts: `LICENSE` and `CODE_OF_CONDUCT.md`. For the samples
 under `**/testdata/` and `**/fixtures/`, check where they come from, not their

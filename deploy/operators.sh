@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Installs, in the cluster of the kubectl context it is given, the operators
+# the charts of deploy/charts need: cert-manager, CloudNativePG, and
+# CloudNativePG's Barman Cloud plugin, which cert-manager's certificates
+# secure. Running it again changes nothing, and installs a new version once
+# its line below changes.
+#
+#   deploy/operators.sh kind-swisscoverage
+#
+# Each manifest is the one its project publishes with the release, checked
+# against the checksum below before it is applied.
+set -euo pipefail
+
+context="${1:?usage: deploy/operators.sh <kubectl context>}"
+kubectl=(kubectl --context "$context")
+
+# The version, the address and the SHA-256 of each manifest.
+cert_manager=(v1.21.3 https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
+  c04a51295adda2b1a775146751f973e787190778c7f35180861d9678876e5c74)
+cloudnative_pg=(1.30.2 https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.30.2/cnpg-1.30.2.yaml
+  ea4cc355b394e10661d30c6b409cefb19029dd973bccb76b1ed8c789985bc68c)
+barman_cloud=(v0.16.0 https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.16.0/manifest.yaml
+  aee614683892dd4b44ff9f7afaca55254f1c28de17abbaa0552bf2e1228f7155)
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# apply <name> <version> <address> <sha256>
+apply() {
+  echo "Installing $1 $2"
+  curl -sSfL --retry 3 -o "$work/$1.yaml" "$3"
+  echo "$4  $work/$1.yaml" | shasum -a 256 -c --quiet -
+  # Server-side: CloudNativePG's definitions are too large for the
+  # annotation a client-side apply keeps.
+  "${kubectl[@]}" apply --server-side --force-conflicts -f "$work/$1.yaml" >/dev/null
+}
+
+apply cert-manager "${cert_manager[@]}"
+"${kubectl[@]}" -n cert-manager wait --for=condition=Available deployment --all --timeout=5m
+
+apply cloudnative-pg "${cloudnative_pg[@]}"
+"${kubectl[@]}" -n cnpg-system rollout status deployment/cnpg-controller-manager --timeout=5m
+
+# The plugin's certificates come from cert-manager, whose webhook must answer.
+apply barman-cloud "${barman_cloud[@]}"
+"${kubectl[@]}" -n cnpg-system rollout status deployment/barman-cloud --timeout=5m

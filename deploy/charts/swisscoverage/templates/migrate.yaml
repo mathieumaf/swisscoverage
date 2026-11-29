@@ -1,0 +1,46 @@
+# The migrations, as the owner of the schema, before the programs of an
+# installation or an upgrade start: Helm waits for this job to succeed, and
+# stops the release when it fails. A rollback runs none, since the schema
+# stays compatible with the previous version of the program.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    # The job of the previous release is deleted when the next one starts:
+    # until then, its logs say what the last migrations did.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: {{ .Values.migrate.retries }}
+  activeDeadlineSeconds: {{ .Values.migrate.deadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "swisscoverage.labels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "swisscoverage.podSecurity" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ required "images.backend names the backend image" .Values.images.backend | quote }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args: [migrate]
+          env:
+            {{- include "swisscoverage.databaseEnv" (dict "root" . "secret" (printf "%s-app" .Values.database.cluster)) | nindent 12 }}
+          volumeMounts:
+            - name: database-ca
+              mountPath: /etc/swisscoverage/database
+              readOnly: true
+          securityContext:
+            {{- include "swisscoverage.containerSecurity" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.migrate.resources | nindent 12 }}
+      volumes:
+        {{- include "swisscoverage.databaseCA" . | nindent 8 }}

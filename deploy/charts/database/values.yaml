@@ -1,0 +1,78 @@
+# The database of swisscoverage, as a CloudNativePG cluster. The release's
+# name is the cluster's: `database`, whose primary the programs reach at
+# `database-rw`. deploy/charts/README.md says what the cluster must have
+# first, and how to install it.
+
+# PostgreSQL with PostGIS, from CloudNativePG's images. The tag is for
+# people, the digest is what runs.
+image: ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3
+
+# A primary and a replica, which CloudNativePG places on different nodes when
+# it can (decision 31).
+instances: 2
+
+storage:
+  size: 10Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+
+# For each instance. The memory requested is the memory allowed, so that the
+# database is the last to go when a node runs short.
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    memory: 1Gi
+
+# PostgreSQL's settings, which CloudNativePG lets change.
+parameters:
+  shared_buffers: 256MB
+
+# The roles of the import and the API, which the migrations grant what they
+# need (0004_roles.sql). Each logs in with the password of its secret, of
+# type kubernetes.io/basic-auth, which the chart does not create: whoever sets
+# the database up does, inside the cluster. Empty: `<release>-ingest` and
+# `<release>-api`.
+roles:
+  ingestSecret: ""
+  apiSecret: ""
+
+# Backups to an object store, S3 or compatible: a base backup every day and
+# the write-ahead log continuously (decision 31).
+backups:
+  enabled: true
+  # Where the backups go, such as s3://bucket/path. Required when enabled.
+  destinationPath: ""
+  # The store's address, for a store other than AWS. Empty: AWS.
+  endpointURL: ""
+  # A secret with the keys ACCESS_KEY_ID and ACCESS_SECRET_KEY. Empty:
+  # `<release>-backups`.
+  credentialsSecret: ""
+  # The name this cluster's backups go under in the store. Empty: the
+  # release's name. A cluster restored from backups archives under a new
+  # name, since the one it was restored from already holds a history.
+  serverName: ""
+  # How far back the backups let the database be restored.
+  retention: 14d
+  # The base backup, every day at 02:00 UTC: seconds, minutes, hours, day of
+  # month, month, day of week.
+  schedule: "0 0 2 * * *"
+  # Environment of the Barman Cloud sidecar, for a store that needs it, such
+  # as AWS_REQUEST_CHECKSUM_CALCULATION=when_required.
+  env: []
+  # Resources of that sidecar, in each instance.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+# Creates the database from the backups of another cluster, instead of an
+# empty one. It uses the object store of `backups`, which must be enabled.
+recovery:
+  enabled: false
+  # The name the backups to restore are under: the serverName of the
+  # cluster they come from.
+  serverName: ""

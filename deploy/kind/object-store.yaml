@@ -1,0 +1,73 @@
+# A throwaway object store, S3-compatible, for the backups of the database in
+# the cluster of deploy/kind: RustFS, which keeps its files in a directory
+# of its pod, gone with the pod. Its credentials are local ones, for a store
+# that only this cluster reaches.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: object-store
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rustfs
+  namespace: object-store
+stringData:
+  RUSTFS_ACCESS_KEY: swisscoverage
+  RUSTFS_SECRET_KEY: swisscoverage-local
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rustfs
+  namespace: object-store
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rustfs
+  template:
+    metadata:
+      labels:
+        app: rustfs
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: rustfs
+          # The tag is for people, the digest is what runs.
+          image: rustfs/rustfs:1.0.6@sha256:ee717072290bec9b11abfc0365f8310b00df1cd9b3639943edae47bdef05044a
+          envFrom:
+            - secretRef:
+                name: rustfs
+          env:
+            - name: RUSTFS_ADDRESS
+              value: ":9000"
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+          ports:
+            - containerPort: 9000
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: logs
+              mountPath: /logs
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rustfs
+  namespace: object-store
+spec:
+  selector:
+    app: rustfs
+  ports:
+    - port: 9000
+      targetPort: 9000
