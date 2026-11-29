@@ -1,0 +1,22 @@
+# What the images are built from, and nothing else: the build context of
+# backend/Dockerfile and web/Dockerfile is the root of the repository. The
+# repository's history, and what .gitignore keeps out of it at any depth,
+# local data, keys and environment files, stay out.
+*
+!backend/
+!web/
+!openapi.json
+
+**/node_modules/
+**/dist/
+**/.astro/
+**/coverage/
+**/*.tsbuildinfo
+**/.env*
+**/*.local
+**/data/
+**/*.dump
+**/*.pem
+**/.DS_Store
+**/*-debug.log*
+backend/swisscoverage

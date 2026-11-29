@@ -4,6 +4,14 @@
 #   docker compose -f deploy/compose.yaml up -d --wait
 #
 # The address to use is in AGENTS.md, under Proof.
+#
+# The application, from the images of backend/Dockerfile and web/Dockerfile,
+# joins it with the `app` profile, and the import runs on demand:
+#
+#   docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+#   docker compose -f deploy/compose.yaml run --rm ingest
+#
+# Every port is published on this machine only.
 
 name: swisscoverage
 
@@ -34,6 +42,79 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+  # The schema, brought up to date before the API and the import start.
+  migrate:
+    profiles: [app, ingest]
+    image: swisscoverage-backend:local
+    build: &backend
+      context: ..
+      dockerfile: backend/Dockerfile
+    command: [migrate]
+    environment: &database
+      DATABASE_URL: postgres://swisscoverage:swisscoverage@db:5432/swisscoverage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The import, run by hand: it downloads the snapshots of the archive that the
+  # database does not hold yet.
+  ingest:
+    profiles: [ingest]
+    image: swisscoverage-backend:local
+    build: *backend
+    command: [ingest]
+    environment: *database
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # The network of the API and the website, as a pod holds it in Kubernetes.
+  # The website's server and the browsers it serves both reach the API at
+  # SWISSCOVERAGE_API_URL: sharing one network, the server finds the API at
+  # the same address as the browser, 127.0.0.1:8080. The API and the website
+  # can each restart while this container keeps the network and the ports.
+  net:
+    profiles: [app]
+    # The tag is for people, the digest is what runs.
+    image: registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:4321:4321"
+
+  api:
+    profiles: [app]
+    image: swisscoverage-backend:local
+    build: *backend
+    # Every interface of the container's network, which this machine only
+    # reaches, through the ports of `net`.
+    command: [serve, -listen, ":8080"]
+    environment: *database
+    network_mode: service:net
+    # What Kubernetes gives a container to stop. The API lets the requests in
+    # progress finish for up to 15 seconds, the website for up to 20.
+    stop_grace_period: 30s
+    depends_on:
+      net:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    profiles: [app]
+    image: swisscoverage-web:local
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    environment:
+      SWISSCOVERAGE_API_URL: http://127.0.0.1:8080
+    network_mode: service:net
+    stop_grace_period: 30s
+    depends_on:
+      net:
+        condition: service_started
+      api:
+        condition: service_started
 
 volumes:
   db-data:

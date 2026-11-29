@@ -144,13 +144,89 @@ jobs:
       - name: Build
         run: bun run build
 
+  # The two images, built for this runner's platform, linux/amd64, then run
+  # together against an empty database, as deploy/compose.yaml describes. On
+  # main, the images that passed are kept for `publish`.
+  images:
+    name: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Go of go.mod and the Bun of package.json, which the other jobs
+      # use, are the ones the images are built with.
+      - name: Images use the versions of the repository
+        run: |
+          go="$(sed -n 's/^go //p' backend/go.mod)"
+          bun="$(jq -r .packageManager package.json)"
+          bun="${bun#bun@}"
+          images_go="$(grep -o 'golang:[0-9.]*' backend/Dockerfile | sort -u)"
+          images_bun="$(grep -o 'oven/bun:[0-9.]*' web/Dockerfile | sort -u)"
+          if [ "$images_go" != "golang:$go" ] || [ "$images_bun" != "oven/bun:$bun" ]; then
+            echo "go.mod names Go $go and package.json Bun $bun, the images use:"
+            echo "$images_go" "$images_bun"
+            exit 1
+          fi
+
+      - name: Build and start
+        run: docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+
+      - name: The API and the website answer
+        run: |
+          get() {
+            curl -sS --retry 10 --retry-all-errors --retry-delay 1 \
+              -o /dev/null -w '%{http_code}' "$1"
+          }
+          check() {
+            [ "$2" = "$3" ] || { echo "$1 answered $2, expected $3"; exit 1; }
+          }
+          check /v1/snapshots "$(get http://127.0.0.1:8080/v1/snapshots)" 200
+          check /fr/ "$(get http://127.0.0.1:4321/fr/)" 200
+          # The website's server asks the API, which does not know the station.
+          check /fr/stations/1_2_Nothing "$(get http://127.0.0.1:4321/fr/stations/1_2_Nothing)" 404
+
+      - name: The program in the image prints the committed contract
+        run: docker run --rm swisscoverage-backend:local openapi | diff - openapi.json
+
+      # Kubernetes asks a container to stop with SIGTERM. Exit status 0 means
+      # each one stopped on its own, not killed after the delay.
+      - name: The API and the website stop when asked
+        run: |
+          docker compose -f deploy/compose.yaml --profile app stop api web
+          for service in api web; do
+            status="$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose -f deploy/compose.yaml ps -a -q "$service")")"
+            [ "$status" = 0 ] || { echo "$service exited with $status"; exit 1; }
+          done
+
+      - name: Logs
+        if: ${{ always() }}
+        run: docker compose -f deploy/compose.yaml --profile app logs --no-color
+
+      - name: Save the images
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          set -o pipefail
+          docker save swisscoverage-backend:local swisscoverage-web:local | gzip > images.tar.gz
+
+      - name: Keep the images for publish
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: images.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
   # The only check that branch protection requires. It runs even when a job
   # above failed or was cancelled: a job that is skipped counts as passed for
   # branch protection, and this one must not be skipped.
   check:
     name: check
     if: ${{ always() }}
-    needs: [backend, docs, web]
+    needs: [backend, docs, web, images]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -163,3 +239,50 @@ jobs:
           for result in $RESULTS; do
             [ "$result" = "success" ] || exit 1
           done
+
+  # On main, once every check passed, the images that `images` built and ran
+  # are published to the GitHub container registry, tagged with the commit
+  # they were built from. The only job that may write there.
+  publish:
+    name: publish
+    needs: [check]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+
+      - name: Load the images
+        run: gunzip -c images.tar.gz | docker load
+
+      - name: Log in to the registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+
+      - name: Publish
+        env:
+          OWNER: ${{ github.repository_owner }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          {
+            echo "| Image | Digest |"
+            echo "| ----- | ------ |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for image in backend web; do
+            name="ghcr.io/${OWNER,,}/swisscoverage-$image:$COMMIT"
+            docker tag "swisscoverage-$image:local" "$name"
+            docker push --quiet "$name"
+            digest="$(docker buildx imagetools inspect "$name" --format '{{json .Manifest}}' | jq -r .digest)"
+            echo "| \`$name\` | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Log out of the registry
+        if: ${{ always() }}
+        run: docker logout ghcr.io

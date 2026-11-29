@@ -25,9 +25,20 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  # The database image of deploy/compose.yaml.
+  # The images of deploy/compose.yaml: the database, and the one that holds
+  # the application's network.
   - package-ecosystem: "docker-compose"
     directory: "/deploy"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  # The base images of backend/Dockerfile and web/Dockerfile. Go and Bun move
+  # with go.mod and package.json: CI fails until both say the same version.
+  - package-ecosystem: "docker"
+    directories: ["/backend", "/web"]
     schedule:
       interval: "weekly"
     commit-message:

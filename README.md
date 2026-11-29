@@ -72,7 +72,8 @@ backend/     The `swisscoverage` program, in Go: the parser for the OFCOM
 web/         The website, in TypeScript with Astro: the map of every
              station and a page for each, with its history, and the
              API's documentation, in French, German, Italian and English
-deploy/      Docker Compose with the database, for local work and tests
+deploy/      Docker Compose with the database, for local work and tests,
+             and the API and the website from their images
 docs/        Architecture, decisions, roadmap, data sources, security
 openapi.json The API's contract, generated from the code
 ```

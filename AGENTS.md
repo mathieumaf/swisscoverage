@@ -9,7 +9,8 @@ loads the archive into it; and the public, read-only API, with its contract
 in `openapi.json`. The website, in TypeScript with Astro under `web/`, is
 started: its pages are rendered on a server that calls the API, its home
 page is the map of every station, and each station has a page with its
-history. The MCP server is planned.
+history. The backend and the website each ship in an image,
+`backend/Dockerfile` and `web/Dockerfile`, which CI publishes from `main`. The MCP server is planned.
 
 - `docs/architecture.md`: read before adding a module, a command or a
   dependency. It says what exists, what is planned, and where a change belongs.
@@ -97,7 +98,8 @@ go run -C backend ./cmd/swisscoverage ingest
 disappeared and changed, and exits 0. Run it again: it prints
 `Nothing to load` and changes nothing. It downloads each snapshot once, from
 the project's own archive. To start from nothing, throw the database away
-with `docker compose -f deploy/compose.yaml down -v` and start it again.
+with `docker compose -f deploy/compose.yaml --profile '*' down -v`, which
+also removes the containers of the images below, and start it again.
 
 To see a change to the API against real data, load the archive as above,
 then serve it with the same `DATABASE_URL`:
@@ -160,10 +162,36 @@ Swisscom's 5G sites. With the API stopped, the page still
 answers 200 and says the data cannot be loaded. `bun run build` then `bun run preview` serves the
 production build the same way.
 
+To see a change to an image, or the program and the website as they will be
+deployed, build the images and run them against the local database, from the
+root. Stop `serve` and `bun run dev` first: the containers take the same
+ports.
+
+```sh
+docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+docker compose -f deploy/compose.yaml run --rm ingest
+```
+
+The first applies the migrations, then serves the API and the website from
+their images, on `http://127.0.0.1:8080/v1/` and `http://127.0.0.1:4321/`:
+the requests above answer the same. The second runs `ingest` from the image,
+and prints what it prints above. The containers listen on every interface of
+their own network, and Compose publishes their ports on `127.0.0.1` only.
+`docker compose -f deploy/compose.yaml --profile app stop` stops them, and
+each exits with status 0, as Kubernetes expects of a container it asks to
+stop. `docker run --rm swisscoverage-backend:local openapi` prints the
+contract, as `openapi.json` holds it. CI runs the same, against an empty
+database, in the `images` job.
+
+The images reach the registry from CI only: on `main`, once every check has
+passed, the `publish` job of `.github/workflows/ci.yml` pushes them to
+`ghcr.io`, tagged with the commit they were built from.
+
 Everything above is safe: the downloads are public, read-only files, what is
-written goes to the working tree or to the local database, and `serve`
-listens on this machine only, like the website, whose server calls the API
-named by `SWISSCOVERAGE_API_URL` and nothing else. The repository holds no credentials
+written goes to the working tree, to the local database or to Docker on this
+machine, and `serve` listens on this machine only, like the website, whose
+server calls the API named by `SWISSCOVERAGE_API_URL` and nothing else, and
+like the images, whose ports are published on `127.0.0.1`. The repository holds no credentials
 beyond the ones of that local database, and there is no deployment today, so
 no command touches production.
 
@@ -182,7 +210,11 @@ Off limits:
   drop databases on the server they are given.
 - Running `serve` on an address other machines can reach, such as
   `-listen :8080`, outside a deployment, and the same for the website:
-  `astro dev --host`, or `HOST=0.0.0.0` for the production build.
+  `astro dev --host`, or `HOST=0.0.0.0` for the production build, and for
+  the images: a port published on anything but `127.0.0.1`, such as
+  `docker run -p 8080:8080`.
+- Pushing an image to `ghcr.io`, or to any registry, by hand. CI publishes the
+  images, from `main` only.
 - Setting `SWISSCOVERAGE_API_URL` to an API you do not run yourself.
 
 When a deployment is added, the pull request that adds it must extend this
@@ -241,6 +273,12 @@ Flag a change when:
   API or from the request as HTML (`set:html`, `dangerouslySetInnerHTML`),
   builds the address of an API call from anything but `SWISSCOVERAGE_API_URL`
   and the paths of the contract, or shows a visitor the details of an error.
+- **It loosens an image.** A base image without its digest, a final image
+  that runs as root or carries a shell, a compiler or development tools it
+  does not need, a build with another Go or Bun than the repository's, or a
+  `.dockerignore` that lets the repository's history, local data or `.env`
+  files into the build. Or a job other than `publish` gets
+  `packages: write`, or `publish` runs on anything but `main` after `check`.
 
 Skip third-party texts: `LICENSE` and `CODE_OF_CONDUCT.md`. For the samples
 under `**/testdata/` and `**/fixtures/`, check where they come from, not their
@@ -275,8 +313,8 @@ When paths overlap, the higher tier wins.
   that writes to the database.
 - `openapi.json` and `backend/internal/api/**`: the public API's contract, and
   what answers requests from the internet.
-- `deploy/**` and any `Dockerfile`: what runs, locally today, and what is
-  released and how.
+- `deploy/**`, any `Dockerfile` and `.dockerignore`: what runs, locally
+  today, what goes into an image, and what is released and how.
 - `web/package.json`, `web/bun.lock`: the website's dependencies, and what
   runs them.
 

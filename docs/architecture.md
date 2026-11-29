@@ -95,7 +95,7 @@ A typical day:
 | API            | `backend/internal/api`, `openapi.json`                                 | exists  | The public, read-only HTTP API and its contract. See [The API](#the-api).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | MCP server     | `backend/internal/mcp`                                                 | planned | Tools for AI assistants. A client of the public API over HTTP, with no access to the database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Website        | `web/` (TypeScript)                                                    | started | The map and the pages, in four languages, rendered on a server ([decision 24](decisions.md)). A client of the public API over HTTP. It has the map, on the home page of each language, with filters and a search by label and by address, the latter through swisstopo ([decision 27](decisions.md)); the page's address keeps the filters, the open station and the map's position. Each station has a page with its history, a page tells about the site, its data and its sources, and a page documents the API, generated from `openapi.json` ([decision 28](decisions.md)). |
-| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, which exists; a Helm chart for Kubernetes in production, which is planned.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, and the two images, `backend/Dockerfile` and `web/Dockerfile`, which CI builds, runs and publishes from `main`: these exist. A Helm chart for Kubernetes in production is planned.                                                                                                                                                                                                                                                                                                                                                      |
 
 The `swisscoverage` program has four commands that run in production and two
 that are tools for developers. All exist today except `mcp`. `serve`,
@@ -118,6 +118,7 @@ Planned, except what is marked as existing.
 ```
 swisscoverage/
 ├── backend/                   Go; exists
+│   ├── Dockerfile             the backend image; exists
 │   ├── cmd/swisscoverage/     the program and its commands; exists
 │   └── internal/
 │       ├── ofcom/             parser for the source file; pure; exists
@@ -131,6 +132,8 @@ swisscoverage/
 │       ├── api/               REST routes and the contract they generate; exists
 │       └── mcp/               MCP tools; calls the API over HTTP
 ├── web/                       TypeScript: website and map; started
+│   ├── Dockerfile             the web image; exists
+│   ├── server.ts              starts the production server, stops it on SIGTERM
 │   └── src/
 │       ├── api/               the API client, typed by openapi.json
 │       ├── i18n/              the four languages and their messages
@@ -142,7 +145,7 @@ swisscoverage/
 │       └── pages/             one file per route, under /{language}/
 ├── openapi.json               the API contract, generated and committed; exists
 ├── deploy/
-│   ├── compose.yaml           local work and tests; exists
+│   ├── compose.yaml           local work and tests, and the images; exists
 │   └── helm/                  production
 └── docs/                      exists
 ```
@@ -281,10 +284,10 @@ them. Choices marked "open" are questions listed in
 | Website              | TypeScript; Astro with React for the map                                               | Pages rendered on a server, run by Bun ([decision 24](decisions.md)).                                          |
 | Map                  | MapLibre GL                                                                            | OpenFreeMap's Liberty style as the base map ([decision 25](decisions.md)).                                     |
 | Checks               | `gofmt`, `go vet`, `go test` against a real database; Biome; `astro check`, `bun test` | One CI job per part, gathered by the job named `check`, the only required one.                                 |
-| Local work and tests | Docker Compose                                                                         | PostgreSQL 18 with PostGIS 3.6.                                                                                |
+| Local work and tests | Docker Compose                                                                         | PostgreSQL 18 with PostGIS 3.6, and, with the `app` profile, the API and the website from their images.        |
 | Production           | Kubernetes, Helm, CloudNativePG                                                        | Meant for a managed cluster in Switzerland; must work on a self-managed one.                                   |
 | In front of the site | Cloudflare                                                                             | DNS and CDN. What it caches is open.                                                                           |
-| Releases             | GitHub Actions, GitHub container registry                                              | Deployment waits for the maintainer's approval.                                                                |
+| Releases             | GitHub Actions, GitHub container registry                                              | Images without a shell, on distroless bases pinned by digest. Deployment waits for the maintainer's approval.  |
 
 The backend has two dependencies: `pgx`, the PostgreSQL driver, and Huma,
 which describes and validates the API. Everything else, including the command
@@ -313,7 +316,8 @@ committed, and CI fails when it is not what the queries produce.
 
 ## Deployment
 
-Planned, and not built yet. The hostnames, the number of nodes and the way
+The two images exist, and CI publishes them. The rest is planned, and not
+built yet. The hostnames, the number of nodes and the way
 Cloudflare connects to the cluster are settled when the site goes online; what
 is shown here is the recommendation.
 
@@ -361,16 +365,19 @@ An arrow goes from the one that calls to the one that answers.
 
 - **Two images.** `backend` holds the `swisscoverage` program and runs as the
   API, the MCP server, the import and the migrations, each with its own
-  command. `web` holds the website.
+  command. `web` holds the website. Both exist: neither has a shell, both run
+  as an unprivileged user, and both stop on SIGTERM, which is how Kubernetes
+  asks a container to stop. CI builds and publishes them for `linux/amd64`.
 - **Replicas.** The website, the API and the MCP server each run twice, so an
   update replaces one while the other answers.
 - **Who touches the database.** The import writes data and the migrations
   change the schema, each with its own role. The API connects with a role that
   can only read. The MCP server and the website have no database credentials
   at all.
-- **A release.** A merge to `main` builds and publishes both images from the
-  same commit. Deployment runs through a protected GitHub environment and
-  waits for approval.
+- **A release.** A merge to `main` builds both images from the same commit,
+  runs them, and, once every check has passed, publishes them to `ghcr.io`
+  tagged with that commit: this exists. Deployment runs through a protected
+  GitHub environment and waits for approval.
 - **Two versions overlap during an update, and after a rollback.** The schema
   and the API therefore stay compatible with the previous version for as long
   as it may still run or be restored: a migration adds, with a default, and
@@ -387,10 +394,14 @@ An arrow goes from the one that calls to the one that answers.
   the website, the API and the MCP server. Nothing may depend on it
   ([decision 16](decisions.md)).
 - **The website renders its pages** ([decision 24](decisions.md)), so the
-  `web` image runs a server, Bun with Astro's standalone server. It holds no
-  credentials and reaches the API at the address it is given.
+  `web` image runs a server, Bun with Astro's standalone server, started by
+  `web/server.ts`. It holds no credentials and reaches the API at the address
+  it is given.
 - **Local and tests.** Docker Compose starts the database
-  (`deploy/compose.yaml`). The application joins it when its image exists.
+  (`deploy/compose.yaml`). With the `app` profile, the migrations, the API
+  and the website join it from their images, and CI runs them the same way.
+  Until the website's server has an address of its own for the API, the API
+  and the website share one network there, as the containers of a pod do.
 
 Recommended hostnames, to confirm when the site goes online:
 `swisscoverage.ch` for the website, `api.swisscoverage.ch` for the API and
