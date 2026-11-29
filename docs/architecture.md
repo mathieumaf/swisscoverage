@@ -95,7 +95,7 @@ A typical day:
 | API            | `backend/internal/api`, `openapi.json`                                 | exists  | The public, read-only HTTP API and its contract. See [The API](#the-api).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | MCP server     | `backend/internal/mcp`                                                 | planned | Tools for AI assistants. A client of the public API over HTTP, with no access to the database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Website        | `web/` (TypeScript)                                                    | started | The map and the pages, in four languages, rendered on a server ([decision 24](decisions.md)). A client of the public API over HTTP. It has the map, on the home page of each language, with filters and a search by label and by address, the latter through swisstopo ([decision 27](decisions.md)); the page's address keeps the filters, the open station and the map's position. Each station has a page with its history, a page tells about the site, its data and its sources, and a page documents the API, generated from `openapi.json` ([decision 28](decisions.md)). |
-| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, and the two images, `backend/Dockerfile` and `web/Dockerfile`, which CI builds, runs and publishes from `main`: these exist. A Helm chart for Kubernetes in production is planned.                                                                                                                                                                                                                                                                                                                                                      |
+| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, the two images, `backend/Dockerfile` and `web/Dockerfile`, which CI builds, runs and publishes from `main`, and the Helm charts of the database and of the migrations, which CI installs in a throwaway cluster: these exist. The programs in the charts are planned.                                                                                                                                                                                                                                                                   |
 
 The `swisscoverage` program has four commands that run in production and two
 that are tools for developers. All exist today except `mcp`. `serve`,
@@ -146,7 +146,10 @@ swisscoverage/
 ├── openapi.json               the API contract, generated and committed; exists
 ├── deploy/
 │   ├── compose.yaml           local work and tests, and the images; exists
-│   └── helm/                  production
+│   ├── operators.sh           the operators the charts need; exists
+│   ├── charts/                the Helm charts: the database, and the programs,
+│   │                          the migrations only for now; exists
+│   └── kind/                  a throwaway cluster to install them in; exists
 └── docs/                      exists
 ```
 
@@ -324,10 +327,13 @@ committed, and CI fails when it is not what the queries produce.
 
 ## Deployment
 
-The two images exist, and CI publishes them. The rest is planned, and not
-built yet. Its choices are made: the hostnames, the cluster and its nodes,
+The two images exist, and CI publishes them. The Helm charts of the database
+and of the migrations exist, and CI installs them in a throwaway cluster;
+the programs in them, and the cluster itself, are planned. The choices are
+made: the hostnames, the cluster and its nodes,
 the database's instances and backups, what Cloudflare does, the
-certificates and the routing are decisions 29 to 34 in
+certificates and the routing are decisions 29 to 34, and the two Helm
+releases decision 35, in
 [decisions.md](decisions.md).
 
 ```mermaid
@@ -386,8 +392,10 @@ An arrow goes from the one that calls to the one that answers.
   only reads. The migrations create both roles, unable to log in, where the
   owner may create roles, and grant them what they need
   (`0004_roles.sql`). Whoever sets the database up lets them log in, and
-  creates them first where the owner may not. The MCP server and the website
-  have no database credentials at all.
+  creates them first where the owner may not: in the cluster, CloudNativePG,
+  from the database's chart. Every connection goes over TLS, checked against
+  the database's own authority, and the database refuses any other. The MCP
+  server and the website have no database credentials at all.
 - **A release.** A merge to `main` builds both images from the same commit,
   runs them, and, once every check has passed, publishes them to `ghcr.io`
   tagged with that commit: this exists. Deployment runs through a protected
@@ -399,16 +407,27 @@ An arrow goes from the one that calls to the one that answers.
   to the API adds without changing what exists. The order matters too: the API
   is updated before the website and the MCP server, and rolled back after
   them, so a client never calls an API older than the one it was built for.
+- **Two releases.** The database and the programs are two Helm releases,
+  `database` and `swisscoverage`, so that a rollback of the programs leaves
+  the database alone, and the migrations run once the database exists and
+  before the programs start, as a hook of the second
+  ([decision 35](decisions.md)). Both charts exist, in `deploy/charts`, the
+  second with the migrations only for now.
 - **Secrets.** The database passwords are created inside the cluster and stay
-  there. GitHub holds only an access limited to the application's namespace.
+  there: CloudNativePG creates the owner's, and whoever sets the cluster up
+  the import's and the API's, as secrets that the charts name and do not
+  create. GitHub holds only an access limited to the application's namespace.
 - **The database** runs as two instances, a primary and a replica, so that
   draining a node interrupts the API for a few seconds only, while the
-  primary moves to the other instance ([decision 31](decisions.md)).
+  primary moves to the other instance ([decision 31](decisions.md)). A new
+  image or new settings move it the same way, after the replica.
 - **Backups.** A base backup every day and the write-ahead log continuously,
   to Infomaniak's object storage in Switzerland, kept 14 days. Today they
   only save time, since everything can be rebuilt from the archive. They
   become essential the day the database holds data that cannot be rebuilt,
-  such as speed tests.
+  such as speed tests. A database restored from them gets what was
+  written up to the last write-ahead log archived; the chart restores one
+  with a setting (`deploy/charts/README.md`).
 - **Cloudflare.** It serves DNS and proxies every public hostname: the
   website, the API and the MCP server. It caches the static files at first,
   and limits the requests of each address to the API
@@ -429,7 +448,10 @@ An arrow goes from the one that calls to the one that answers.
 - **Local and tests.** Docker Compose starts the database
   (`deploy/compose.yaml`). With the `app` profile, the migrations, the API
   and the website join it from their images, each program with its own role,
-  and CI runs them the same way.
+  and CI runs them the same way. The charts install in a throwaway cluster,
+  in Docker (`deploy/kind`), with the operators the public one runs and an
+  object store of its own: CI checks there the roles, TLS, the backups, a
+  restore and a failover.
 
 The hostnames ([decision 29](decisions.md)): `swisscoverage.ch` for the
 website, to which `www.swisscoverage.ch` redirects, `api.swisscoverage.ch`

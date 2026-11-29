@@ -72,6 +72,18 @@ into a map, a public API and an MCP server.
   that CI built and ran to the GitHub container registry, tagged with the
   commit. It is the only job with `packages: write`, and it checks out
   nothing: it loads the images and pushes them.
+- The Helm charts of `deploy/charts`: the database, run by CloudNativePG,
+  and the migrations, a job of the backend image before each upgrade. The
+  charts hold no password: they name secrets created in the cluster, which
+  CloudNativePG reads. Each connection to the database goes over TLS, with
+  `sslmode=verify-full` against the cluster's own authority, and the
+  database refuses one without TLS. The migrations' container runs
+  unprivileged, without the service account's token, on a read-only file
+  system. The backups go to an object store with a key of their own.
+  CI installs both charts, with the operators of `deploy/operators.sh`,
+  each manifest checked against its checksum, in a throwaway cluster on the
+  runner (`deploy/kind`), and checks these promises there. No public
+  cluster exists yet.
 - The daily archive, in a separate repository,
   [`mathieumaf/swisscoverage-data`](https://github.com/mathieumaf/swisscoverage-data).
   A scheduled workflow there downloads OFCOM's file, commits it in a
@@ -88,7 +100,8 @@ list is an assumption until the code exists, and is marked _unverified_ below.
   anywhere yet.
 - The MCP server. Like the website, it is a client of the public API over
   HTTP and has no access to the database.
-- The images deployed to a Kubernetes cluster with a Helm chart.
+- The images deployed to a Kubernetes cluster with the charts above, which
+  will gain the API, the website and the daily import.
 - Cloudflare in front of every public hostname, for DNS and as a CDN.
 
 Nothing is deployed. There are no users, accounts, credentials or stored
@@ -201,8 +214,10 @@ personal data.
    schema. Neither the import nor the migrations is reachable from the
    internet. Locally, `deploy/compose.yaml` gives each its role, with
    passwords written in `deploy/local-roles.sql`, for a database this machine
-   alone reaches. _Unverified:_ the deployment's passwords, which the cluster
-   creates and keeps. `/readyz` lets anyone make the API ask the database
+   alone reaches. In a cluster, the passwords are secrets of the namespace,
+   created there, which the charts only name, and every connection is over
+   TLS: checked in the throwaway cluster of CI. _Unverified:_ the public
+   cluster's, which does not exist yet. `/readyz` lets anyone make the API ask the database
    whether it answers, a ping that costs less than any request of the API;
    it says nothing of why, and is never cached.
 6. **MCP server and website → API.** Both call the public API like any third

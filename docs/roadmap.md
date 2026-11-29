@@ -202,7 +202,8 @@ The parser moved to Go, and the repository got its Go toolchain.
   deployment environment.
 - **Decides.** The hostnames; the number of nodes; what Cloudflare caches, and
   whether it connects as a proxy or as a tunnel; the certificates, the
-  routing and the backups (decisions 29 to 34).
+  routing and the backups (decisions 29 to 34); the database and the
+  programs as two Helm releases (decision 35).
 - **Done when.**
   - The site's public address, chosen in this step, serves the map from the
     cluster.
@@ -222,10 +223,11 @@ The parser moved to Go, and the repository got its Go toolchain.
      Cloudflare is settled in number 6, once the cluster exists.
   4. The Helm chart's database: CloudNativePG with PostGIS, its backups, its
      roles, and the migrations before each deployment, installed in CI on a
-     throwaway cluster.
+     throwaway cluster (done: two releases, decision 35).
   5. The Helm chart's applications: the API and the website, two replicas
      each, the daily import, the Gateway API routes (decision 34) and the
-     network policies, proved on that throwaway cluster.
+     network policies, proved on that throwaway cluster, in the release of
+     the migrations.
   6. The cluster at Infomaniak, its operators, and an access for GitHub
      limited to the application's namespace, and whether the origin accepts
      only Cloudflare ([decisions.md](decisions.md), Open).

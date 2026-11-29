@@ -1,0 +1,11 @@
+apiVersion: v2
+name: swisscoverage
+description: >-
+  The programs of swisscoverage, from the images that CI publishes. Today
+  the migrations, which run before each installation and upgrade.
+type: application
+version: 0.1.0
+home: https://github.com/mathieumaf/swisscoverage
+sources:
+  - https://github.com/mathieumaf/swisscoverage
+kubeVersion: ">=1.33.0-0"

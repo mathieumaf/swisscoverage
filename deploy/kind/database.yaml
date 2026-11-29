@@ -1,0 +1,15 @@
+# The settings of deploy/charts/database in the throwaway cluster of
+# deploy/kind: small volumes, and backups to its own object store.
+storage:
+  size: 1Gi
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 512Mi
+parameters:
+  shared_buffers: 128MB
+backups:
+  destinationPath: s3://backups/
+  endpointURL: http://rustfs.object-store.svc:9000

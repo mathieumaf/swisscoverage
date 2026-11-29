@@ -225,13 +225,59 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # The charts of deploy/charts, installed with the operators they need in a
+  # throwaway cluster, with the backend image of this commit, then checked:
+  # deploy/kind/up.sh and deploy/kind/check.sh, as locally.
+  charts:
+    name: charts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+
+      # The kind whose node image deploy/kind/cluster.yaml names.
+      - name: Install kind
+        run: |
+          curl -sSfLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
+          sudo install kind /usr/local/bin/kind
+
+      - name: Lint the charts
+        run: |
+          helm lint --strict deploy/charts/database -f deploy/kind/database.yaml
+          helm lint --strict deploy/charts/swisscoverage --set images.backend=swisscoverage-backend:local
+
+      - name: Install in a throwaway cluster
+        run: deploy/kind/up.sh
+
+      - name: Check
+        run: deploy/kind/check.sh
+
+      - name: State of the cluster
+        if: ${{ failure() }}
+        run: |
+          # Every command, even after one that fails.
+          set +e
+          kubectl --context kind-swisscoverage get nodes,pods -A -o wide
+          kubectl --context kind-swisscoverage -n swisscoverage get clusters,backups,jobs -o wide
+          kubectl --context kind-swisscoverage -n swisscoverage describe clusters
+          kubectl --context kind-swisscoverage -n swisscoverage logs -l cnpg.io/cluster --all-containers --tail=100 --prefix
+          kubectl --context kind-swisscoverage -n cnpg-system logs deployment/cnpg-controller-manager --tail=100
+          kubectl --context kind-swisscoverage -n cnpg-system logs deployment/barman-cloud --tail=100
+
   # The only check that branch protection requires. It runs even when a job
   # above failed or was cancelled: a job that is skipped counts as passed for
   # branch protection, and this one must not be skipped.
   check:
     name: check
     if: ${{ always() }}
-    needs: [backend, docs, web, images]
+    needs: [backend, docs, web, images, charts]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

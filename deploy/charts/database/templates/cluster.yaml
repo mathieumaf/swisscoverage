@@ -1,0 +1,97 @@
+{{- if and .Values.recovery.enabled (eq (include "database.serverName" .) .Values.recovery.serverName) }}
+{{- fail "backups.serverName must differ from recovery.serverName: the restored cluster archives under a name of its own" }}
+{{- end }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "database.labels" . | nindent 4 }}
+  annotations:
+    # Uninstalling the release leaves the database, its volumes and its
+    # backups: deleting them is done on purpose, by hand.
+    helm.sh/resource-policy: keep
+spec:
+  instances: {{ .Values.instances }}
+  imageName: {{ .Values.image | quote }}
+  # A new image or new settings restart the replica first, then switch the
+  # primary to it, and restart the former primary as a replica: the programs
+  # lose their connections for a few seconds, as during a drain.
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: switchover
+  # No superuser can log in over the network.
+  enableSuperuserAccess: false
+
+  postgresql:
+    parameters:
+      {{- toYaml .Values.parameters | nindent 6 }}
+    # Every connection over the network is encrypted: one without TLS is
+    # refused, before its password is asked for.
+    pg_hba:
+      - hostnossl all all all reject
+
+  bootstrap:
+    {{- if .Values.recovery.enabled }}
+    # The database, its schema and its extensions come from the backup.
+    # CloudNativePG gives the owner a new password, in `<release>-app`.
+    recovery:
+      source: backups
+      database: swisscoverage
+      owner: swisscoverage
+    {{- else }}
+    initdb:
+      database: swisscoverage
+      # The owner of the schema, whose password CloudNativePG creates in the
+      # secret `<release>-app`. The migrations connect as it.
+      owner: swisscoverage
+      # PostGIS needs a superuser to be created, which the owner is not: the
+      # line of 0001_stations.sql that creates it then does nothing.
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS postgis
+    {{- end }}
+
+  # The roles of the import and the API. They log in with the password of
+  # their secret, which CloudNativePG sets and follows; 0004_roles.sql grants
+  # them what they need.
+  managed:
+    roles:
+      - name: swisscoverage_ingest
+        ensure: present
+        login: true
+        comment: The daily import, which adds snapshots and ends periods
+        passwordSecret:
+          name: {{ include "database.secret" (dict "root" . "value" .Values.roles.ingestSecret "suffix" "ingest") }}
+      - name: swisscoverage_api
+        ensure: present
+        login: true
+        comment: The API, which only reads
+        passwordSecret:
+          name: {{ include "database.secret" (dict "root" . "value" .Values.roles.apiSecret "suffix" "api") }}
+
+  storage:
+    size: {{ .Values.storage.size }}
+    {{- with .Values.storage.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
+
+  # Archives the write-ahead log, and takes the base backups that
+  # ScheduledBackup asks for.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ .Release.Name }}
+        serverName: {{ include "database.serverName" . }}
+
+  {{- if .Values.recovery.enabled }}
+  externalClusters:
+    - name: backups
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ .Release.Name }}
+          serverName: {{ required "recovery.serverName names the backups to restore" .Values.recovery.serverName }}
+  {{- end }}

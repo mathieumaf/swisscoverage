@@ -1,0 +1,13 @@
+apiVersion: v2
+name: swisscoverage-database
+description: >-
+  The database of swisscoverage: PostgreSQL with PostGIS, run by
+  CloudNativePG, with the roles of the import and the API, and backups to
+  object storage through the Barman Cloud plugin.
+type: application
+version: 0.1.0
+home: https://github.com/mathieumaf/swisscoverage
+sources:
+  - https://github.com/mathieumaf/swisscoverage
+# CloudNativePG 1.30 supports these versions of Kubernetes.
+kubeVersion: ">=1.33.0-0"

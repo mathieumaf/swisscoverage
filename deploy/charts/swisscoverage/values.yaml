@@ -1,0 +1,28 @@
+# The programs of swisscoverage. deploy/charts/README.md says what the
+# cluster must have first, and how to install it.
+
+images:
+  # The backend image, which runs the migrations: a reference with its
+  # digest, or with the commit it was built from as its tag, such as
+  # ghcr.io/mathieumaf/swisscoverage-backend:<commit>. Required.
+  backend: ""
+  # Always for a tag a registry could move. IfNotPresent for an image loaded
+  # into a throwaway cluster.
+  pullPolicy: IfNotPresent
+
+database:
+  # The release of deploy/charts/database: its cluster, its services and its
+  # secrets are named after it.
+  cluster: database
+
+migrate:
+  # How long the migrations may take, and how often they are tried again,
+  # such as while the database switches its primary.
+  deadlineSeconds: 600
+  retries: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
