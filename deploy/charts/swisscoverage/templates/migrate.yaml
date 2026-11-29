@@ -45,9 +45,8 @@ spec:
       volumes:
         {{- include "swisscoverage.databaseCA" . | nindent 8 }}
 ---
-# Nothing reaches the migrations; they reach the database. The policy
-# exists from the first upgrade on: the migrations of the first
-# installation run before any resource of the release.
+# Nothing reaches the migrations; they reach the database. A hook too, put
+# in place before the job, so that it holds from the first installation.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -55,6 +54,10 @@ metadata:
   labels:
     {{- include "swisscoverage.labels" . | nindent 4 }}
     app.kubernetes.io/component: migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-1"
+    helm.sh/hook-delete-policy: before-hook-creation
 spec:
   podSelector:
     matchLabels:

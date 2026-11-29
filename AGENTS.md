@@ -358,8 +358,8 @@ Flag a change when:
   `Cluster` or its `ObjectStore` loses `helm.sh/resource-policy: keep`, the
   backups stop archiving the write-ahead log, or the migrations stop
   running before the programs of an upgrade. A route publishes more than
-  the website and the API's `/v1`, such as the probes, or serves a public
-  hostname over HTTP instead of redirecting it. A network policy lets
+  the website and the API's `/v1`, such as the API's probes, or serves a
+  public hostname over HTTP instead of redirecting it. A network policy lets
   anything but the API, the import and the migrations reach the database,
   or a program reach more than it needs, or a program of the chart is left
   without one. Or an operator's manifest is

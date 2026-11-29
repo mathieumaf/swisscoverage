@@ -93,6 +93,7 @@ spec:
     - name: http
       port: 4321
       targetPort: http
+{{- if gt (int .Values.web.replicas) 1 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -106,6 +107,7 @@ spec:
   selector:
     matchLabels:
       {{- include "swisscoverage.selector" $component | nindent 6 }}
+{{- end }}
 ---
 # The Gateway reaches the website; the website reaches the API, and nothing
 # else.

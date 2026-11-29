@@ -40,8 +40,13 @@ gateway:
 # Who may reach the programs, and whom they may reach.
 networkPolicy:
   # The namespace of the Gateway's proxies, which forward the public
-  # requests to the API and the website.
+  # requests to the API and the website, and what selects them there: the
+  # labels Envoy Gateway gives its proxies, and not its controller.
   gatewayNamespace: envoy-gateway-system
+  gatewayPods:
+    matchLabels:
+      app.kubernetes.io/name: envoy
+      app.kubernetes.io/component: proxy
 
 api:
   replicas: 2

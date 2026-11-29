@@ -1,6 +1,6 @@
 # The settings of deploy/charts/swisscoverage in the throwaway cluster of
-# deploy/kind: the images of this working tree, which up.sh builds and
-# loads, hostnames under .test, the certificate authority of
+# deploy/kind: the images of this working tree, which up.sh builds, loads
+# and names with a tag of what they hold, hostnames under .test, the certificate authority of
 # cluster-setup.yaml, and the archive of archive.yaml.
 images:
   backend: swisscoverage-backend:local

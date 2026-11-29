@@ -234,7 +234,10 @@ The parser moved to Go, and the repository got its Go toolchain.
   7. The deployment workflow, through the protected environment, and an alert
      when the daily import fails.
   8. DNS and Cloudflare, and a `Cache-Control` of the website's own on its
-     pages (decision 32).
+     pages (decision 32). Also the website's scripts and styles during an
+     update: for a few seconds both builds answer, and a page of the new
+     one may ask the old one for a file it lacks, a 404 that Cloudflare
+     must not keep.
   9. The first deployment, a rollback on purpose, and the daily import
      watched for several days.
 

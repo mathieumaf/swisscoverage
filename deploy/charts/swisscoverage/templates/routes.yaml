@@ -2,7 +2,7 @@
 # each, the website on its own, the API at the paths of its contract, and
 # redirects for the rest. Only features of the Gateway API itself, no
 # controller's extension.
-{{- $hosts := concat (list .Values.hosts.web .Values.hosts.api) .Values.hosts.redirects }}
+{{- $hosts := concat (list .Values.hosts.web .Values.hosts.api) (.Values.hosts.redirects | default list) }}
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -110,6 +110,10 @@ spec:
       backendRefs:
         - name: {{ include "swisscoverage.apiService" . }}
           port: 8080
+      # As long as the API gives a slow client to receive its answer: every
+      # station is several megabytes.
+      timeouts:
+        request: 120s
 {{- with .Values.hosts.redirects }}
 ---
 # The other hostnames go to the website's, at the same path.

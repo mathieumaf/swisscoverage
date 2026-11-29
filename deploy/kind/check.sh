@@ -21,8 +21,9 @@ kubectl=(kubectl --context "$context" --namespace "$namespace")
 helm=(helm --kube-context "$context" --namespace "$namespace")
 
 pass() { echo "ok: $*"; }
+# On standard error, which a check run inside $(...) does not capture.
 fail() {
-  echo "FAIL: $*"
+  echo "FAIL: $*" >&2
   exit 1
 }
 
@@ -157,6 +158,15 @@ grep -q 'id="snapshot"' "$work/body" || fail "the home page shows no snapshot"
 [[ "$(https swisscoverage.test "/fr/stations/$station")" == "200 " ]] ||
   fail "the website does not render the station $station"
 pass "the website answers over HTTPS, and renders a station with what the API says"
+
+# An identifier may hold a slash, as %2F: it reaches the API and the
+# website as it was sent, and each answers that it knows no such station,
+# rather than the Gateway redirecting to another path.
+[[ "$(https api.swisscoverage.test '/v1/stations/1_2_A%2FB')" == "404 " ]] ||
+  fail "the Gateway changes an identifier that holds a slash, for the API"
+[[ "$(https swisscoverage.test '/fr/stations/1_2_A%2FB')" == "404 " ]] ||
+  fail "the Gateway changes an identifier that holds a slash, for the website"
+pass "an identifier that holds a slash reaches the API and the website as it was sent"
 
 # probe <name> <labels> <host> <port>: whether a pod with these labels
 # opens a connection to host:port. The pod never reports ready, so that no

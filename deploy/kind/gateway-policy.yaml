@@ -1,0 +1,18 @@
+# Envoy Gateway's settings for the Gateway of deploy/charts/swisscoverage,
+# which the chart leaves to the cluster since they are Envoy Gateway's own
+# (decision 34). A station's identifier may hold a slash, which its address
+# carries as %2F: Envoy turns it into a slash by default, and redirects to
+# an address that names another path. Kept as it comes, the API and the
+# website read it back.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: swisscoverage
+  namespace: swisscoverage
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: swisscoverage
+  path:
+    escapedSlashesAction: KeepUnchanged

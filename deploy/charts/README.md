@@ -27,7 +27,16 @@ them is done on purpose, with `kubectl`.
   issuer of cert-manager, named in `gateway.issuer`, that can sign the
   public hostnames: Let's Encrypt with HTTP-01 challenges
   ([decision 33](../../docs/decisions.md)), whose solver attaches its routes
-  to the Gateway `swisscoverage`, on its listener `http`.
+  to the Gateway `swisscoverage`, on its listener `http`. cert-manager
+  acts on such a solver only with its Gateway API support enabled, which
+  the manifest of `deploy/operators.sh` leaves off: the setup of the public
+  cluster turns it on.
+- Envoy Gateway's settings for that Gateway, which the chart does not hold
+  since they are not the Gateway API's: a `ClientTrafficPolicy` that keeps
+  escaped slashes as they come, as
+  [`deploy/kind/gateway-policy.yaml`](../kind/gateway-policy.yaml) does. A
+  station's identifier may hold a slash, as `%2F`, which Envoy otherwise
+  turns into a slash and redirects.
 - A network plugin that enforces network policies.
 - A default storage class, or one named in `storage.storageClass`.
 - In the namespace, three secrets that the charts do not create, so that

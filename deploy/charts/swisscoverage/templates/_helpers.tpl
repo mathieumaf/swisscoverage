@@ -111,4 +111,6 @@ app.kubernetes.io/component: {{ .component }}
 - namespaceSelector:
     matchLabels:
       kubernetes.io/metadata.name: {{ .Values.networkPolicy.gatewayNamespace }}
+  podSelector:
+    {{- toYaml .Values.networkPolicy.gatewayPods | nindent 4 }}
 {{- end -}}
