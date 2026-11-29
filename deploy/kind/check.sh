@@ -263,8 +263,12 @@ $([[ "${3:-}" == swisscoverage-web ]] || echo "          args: [migrate]")
 $1
 JOB
 }
-as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secretKeyRef: {name: database-api, key: password}}}]") ||
-  fail "GitHub's access cannot run the programs with their passwords"
+as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secretKeyRef: {name: database-app, key: password}}}]") ||
+  fail "GitHub's access cannot run the migrations with the owner's password"
+! as_github create -f <(job "          env: [{name: PGUSER, valueFrom: {secretKeyRef: {name: database-app, key: password}}}]") ||
+  fail "a workload of GitHub's access puts a password where it would be printed"
+! as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secretKeyRef: {name: database-api, key: password}}}]") ||
+  fail "a workload of GitHub's access runs the migrations with another role's password"
 ! as_github create -f <(job "          env: [{name: KEY, valueFrom: {secretKeyRef: {name: database-backups, key: ACCESS_SECRET_KEY}}}]") ||
   fail "a workload of GitHub's access reads the backups' key"
 ! as_github create -f <(job "          volumeMounts: [{name: s, mountPath: /s}]

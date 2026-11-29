@@ -88,6 +88,17 @@ spec:
           && (request.operation == 'CREATE' || (has(oldObject.metadata.labels) && 'owner' in oldObject.metadata.labels && oldObject.metadata.labels['owner'] == 'helm')))
         : ((request.operation == 'DELETE' || (has(object.metadata.labels) && 'app.kubernetes.io/instance' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/instance'] == variables.release))
           && (request.operation == 'CREATE' || (has(oldObject.metadata.labels) && 'app.kubernetes.io/instance' in oldObject.metadata.labels && oldObject.metadata.labels['app.kubernetes.io/instance'] == variables.release)))
+    # The Secret of the role a pod's program connects as: the owner for the
+    # migrations, and the import's and the API's own; the website has none.
+    # Each of the role's keys goes into its own variable, so that a password
+    # never stands where the program would print it, as a user's name.
+    - name: roleSecret
+      expression: >-
+        variables.template == null || !has(variables.template.metadata.labels) ||
+        !('app.kubernetes.io/component' in variables.template.metadata.labels) ? '' :
+        variables.template.metadata.labels['app.kubernetes.io/component'] == 'migrate' ? 'database-app' :
+        variables.template.metadata.labels['app.kubernetes.io/component'] == 'api' ? 'database-api' :
+        variables.template.metadata.labels['app.kubernetes.io/component'] == 'ingest' ? 'database-ingest' : ''
     # Whether the request brings an object, whose content is then checked.
     - name: creating
       expression: "request.operation != 'DELETE'"
@@ -161,7 +172,10 @@ spec:
         variables.pod == null ||
         variables.pod.containers.all(c, !has(c.env) || c.env.all(e,
           has(e.valueFrom)
-          ? (e.name in ['PGUSER', 'PGPASSWORD'] && has(e.valueFrom.secretKeyRef))
+          ? (has(e.valueFrom.secretKeyRef) &&
+             ((e.name == 'PGUSER' && e.valueFrom.secretKeyRef.key == 'username') ||
+              (e.name == 'PGPASSWORD' && e.valueFrom.secretKeyRef.key == 'password')) &&
+             e.valueFrom.secretKeyRef.name == variables.roleSecret)
           : ((e.name == 'DATABASE_URL' && e.value ==
                 'postgres://database-rw:5432/swisscoverage?sslmode=verify-full&sslrootcert=/etc/swisscoverage/database/ca.crt') ||
              (e.name == 'SWISSCOVERAGE_SERVER_API_URL' && e.value == 'http://swisscoverage-api:8080') ||
