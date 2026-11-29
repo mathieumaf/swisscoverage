@@ -15,8 +15,8 @@ import (
 const parseUsage = `Usage: swisscoverage parse [-json] <file>
 
 Reads a file of OFCOM's mobile stations and prints the number of stations,
-the counts per operator, kind and technology, and every value the parser did
-not recognise. The file is "-" to read standard input.
+the counts per operator, kind and technology, and every warning: a value the
+parser did not recognise, or a station left out for its position. The file is "-" to read standard input.
 
 Warnings do not change the exit status: the file was read.
 

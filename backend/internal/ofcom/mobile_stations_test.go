@@ -461,6 +461,8 @@ func TestParseMobileStationsInput(t *testing.T) {
 			// Just beyond the bounds.
 			{`[2469999.5, 1200000]`, "2469999.5, 1200000"},
 			{`[2700000, 1310001]`, "2700000, 1310001"},
+			{`[2850001, 1200000]`, "2850001, 1200000"},
+			{`[2700000, 1059999]`, "2700000, 1059999"},
 		} {
 			document := sampleDocument(t)
 			features := document["features"].([]any)

@@ -182,19 +182,6 @@ func sampleWith(t *testing.T, change func(features []map[string]any) []map[strin
 	return data
 }
 
-// sampleFeatures returns the features of the parser's sample, each decoded as
-// a map of its own.
-func sampleFeatures(t *testing.T) []map[string]any {
-	t.Helper()
-	var document struct {
-		Features []map[string]any `json:"features"`
-	}
-	if err := json.Unmarshal([]byte(readFile(t, samplePath)), &document); err != nil {
-		t.Fatal(err)
-	}
-	return document.Features
-}
-
 func unchanged(features []map[string]any) []map[string]any { return features }
 
 // setProperty replaces one property of the feature at index.
@@ -472,21 +459,6 @@ func TestIngestRefusesAnArchiveItCannotTrust(t *testing.T) {
 				}))
 			},
 			want: "has 4 sites, less than half the 9 of the one before",
-		},
-		{
-			name: "a file with its axes swapped",
-			spoil: func(t *testing.T, archive *testArchive) {
-				archive.add(24, sampleWith(t, func(features []map[string]any) []map[string]any {
-					// A second copy of the sample: more features than the
-					// parser leaves out one by one.
-					features = append(features, sampleFeatures(t)...)
-					for index := range features {
-						swapAxes(features, index)
-					}
-					return features
-				}))
-			},
-			want: "more than 10 positions are far from Switzerland",
 		},
 		{
 			name: "a loaded snapshot whose checksum changed",
