@@ -1,0 +1,72 @@
+# A throwaway archive for the daily import, in place of swisscoverage-data:
+# one snapshot, the sample of OFCOM's file the parser's tests read, which
+# deploy/kind/up.sh puts in the ConfigMap `archive` with its index. Served
+# over HTTP, inside the cluster only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: archive
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: archive
+  namespace: archive
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: archive
+  template:
+    metadata:
+      labels:
+        app: archive
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: nginx
+          # The tag is for people, the digest is what runs.
+          image: nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /index.ndjson
+              port: 8080
+          # It writes to its temporary directory only.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: archive
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: archive
+          configMap:
+            name: archive
+            items:
+              - key: index.ndjson
+                path: index.ndjson
+              - key: snapshot
+                path: releases/raw-2026/mobile-stations_2026-11-23.json.gz
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: archive
+  namespace: archive
+spec:
+  selector:
+    app: archive
+  ports:
+    - port: 8080
+      targetPort: 8080

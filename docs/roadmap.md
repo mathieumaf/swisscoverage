@@ -227,14 +227,17 @@ The parser moved to Go, and the repository got its Go toolchain.
   5. The Helm chart's applications: the API and the website, two replicas
      each, the daily import, the Gateway API routes (decision 34) and the
      network policies, proved on that throwaway cluster, in the release of
-     the migrations.
+     the migrations (done).
   6. The cluster at Infomaniak, its operators, and an access for GitHub
      limited to the application's namespace, and whether the origin accepts
      only Cloudflare ([decisions.md](decisions.md), Open).
   7. The deployment workflow, through the protected environment, and an alert
      when the daily import fails.
   8. DNS and Cloudflare, and a `Cache-Control` of the website's own on its
-     pages (decision 32).
+     pages (decision 32). Also the website's scripts and styles during an
+     update: for a few seconds both builds answer, and a page of the new
+     one may ask the old one for a file it lacks, a 404 that Cloudflare
+     must not keep.
   9. The first deployment, a rollback on purpose, and the daily import
      watched for several days.
 

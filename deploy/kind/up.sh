@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Creates the throwaway cluster of deploy/kind/cluster.yaml, if it does not
 # exist, and installs in it what the public one runs: the operators, then
-# the database's release, then the programs' release from the backend image
-# of this working tree, whose migrations run before it. Run from the root of
-# the repository; running it again upgrades both releases.
+# the database's release, then the programs' release from the images of
+# this working tree, whose migrations run before it, with a throwaway
+# object store for the backups and a throwaway archive for the import. Run
+# from the root of the repository; running it again upgrades both
+# releases.
 #
 #   deploy/kind/up.sh
 #
@@ -23,15 +25,44 @@ if ! kind get clusters | grep -qx "$name"; then
 fi
 
 deploy/operators.sh "$context"
+"${kubectl[@]}" apply -f deploy/kind/cluster-setup.yaml >/dev/null
+"${kubectl[@]}" -n cert-manager wait certificate/kind-ca --for=condition=Ready --timeout=5m
 
-# The backend image, built for this machine, as docker compose builds it.
-docker build --quiet -f backend/Dockerfile -t swisscoverage-backend:local . >/dev/null
-kind load docker-image --name "$name" swisscoverage-backend:local
+# The images, built for this machine, as docker compose builds them, and
+# tagged with what they hold: an image that changed replaces the pods of the
+# one before, and one that did not leaves them.
+images=()
+for image in backend web; do
+  docker build --quiet -f "$image/Dockerfile" -t "swisscoverage-$image:local" . >/dev/null
+  id="$(docker image inspect --format '{{.Id}}' "swisscoverage-$image:local")"
+  tag="swisscoverage-$image:${id:7:12}"
+  docker tag "swisscoverage-$image:local" "$tag"
+  kind load docker-image --name "$name" "$tag"
+  images+=(--set "images.$image=$tag")
+done
+
+# The archive: the sample of OFCOM's file, compressed, and its line of the
+# index, which gives its checksum and the number of its features.
+sample=backend/internal/ofcom/testdata/mobile-stations.sample.json
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+gzip -n -c "$sample" >"$work/snapshot"
+jq -c -n \
+  --arg sha256 "$(shasum -a 256 "$sample" | cut -d' ' -f1)" \
+  --argjson sites "$(jq '.features | length' "$sample")" \
+  '{published: "2026-11-23T22:01:35.611529Z", sha256: $sha256, sites: $sites,
+    release: "raw-2026", file: "mobile-stations_2026-11-23.json.gz"}' >"$work/index.ndjson"
+"${kubectl[@]}" apply -f deploy/kind/archive.yaml >/dev/null
+"${kubectl[@]}" -n archive create configmap archive \
+  --from-file=index.ndjson="$work/index.ndjson" --from-file=snapshot="$work/snapshot" \
+  --dry-run=client -o yaml | "${kubectl[@]}" apply -f - >/dev/null
+"${kubectl[@]}" -n archive rollout status deployment/archive --timeout=5m
 
 "${kubectl[@]}" apply -f deploy/kind/object-store.yaml >/dev/null
 "${kubectl[@]}" -n object-store rollout status deployment/rustfs --timeout=5m
 
 "${kubectl[@]}" create namespace "$namespace" --dry-run=client -o yaml | "${kubectl[@]}" apply -f - >/dev/null
+"${kubectl[@]}" apply -f deploy/kind/gateway-policy.yaml >/dev/null
 
 # secret <name> <type> <key=value>...: creates the secret if it is missing,
 # and leaves it alone otherwise, as the setup of the public cluster does.
@@ -66,5 +97,7 @@ for _ in $(seq 60); do roles_ready && break || sleep 2; done
 roles_ready || { echo "CloudNativePG has not created the roles of the import and the API"; exit 1; }
 
 "${helm[@]}" upgrade --install swisscoverage deploy/charts/swisscoverage \
-  --set images.backend=swisscoverage-backend:local --wait --timeout 10m
+  -f deploy/kind/swisscoverage.yaml "${images[@]}" --wait --timeout 10m
+# Helm does not wait for the Gateway's proxy.
+"${kubectl[@]}" -n "$namespace" wait gateway/swisscoverage --for=condition=Programmed --timeout=5m >/dev/null
 "${kubectl[@]}" -n "$namespace" logs job/swisscoverage-migrate

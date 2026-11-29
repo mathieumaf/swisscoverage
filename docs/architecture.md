@@ -76,12 +76,12 @@ a reader sees the day before or the day itself, never a mix.
 
 A typical day:
 
-| When (UTC)          | What happens                                                                                                 | State                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| around 22:00        | OFCOM replaces its file.                                                                                     |                                                      |
-| 04:17, 10:17, 16:17 | The archive copies it, verifies its checksum and commits it. The later runs find it archived and do nothing. | exists                                               |
-| 05:00               | The import loads it: it compares it with the day before and writes the differences.                          | exists as a command; scheduled in roadmap step 6     |
-| afterwards          | The API serves the day's data as soon as the import commits it; the map and the MCP server read it there.    | the API and the map exist; the MCP server is planned |
+| When (UTC)          | What happens                                                                                                                      | State                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| around 22:00        | OFCOM replaces its file.                                                                                                          |                                                      |
+| 04:17, 10:17, 16:17 | The archive copies it, verifies its checksum and commits it. The later runs find it archived and do nothing.                      | exists                                               |
+| 05:30, 11:30, 17:30 | The import loads it: it compares it with the day before and writes the differences. The later runs find it loaded and do nothing. | exists, scheduled by the Helm chart                  |
+| afterwards          | The API serves the day's data as soon as the import commits it; the map and the MCP server read it there.                         | the API and the map exist; the MCP server is planned |
 
 ## Parts
 
@@ -95,7 +95,7 @@ A typical day:
 | API            | `backend/internal/api`, `openapi.json`                                 | exists  | The public, read-only HTTP API and its contract. See [The API](#the-api).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | MCP server     | `backend/internal/mcp`                                                 | planned | Tools for AI assistants. A client of the public API over HTTP, with no access to the database.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Website        | `web/` (TypeScript)                                                    | started | The map and the pages, in four languages, rendered on a server ([decision 24](decisions.md)). A client of the public API over HTTP. It has the map, on the home page of each language, with filters and a search by label and by address, the latter through swisstopo ([decision 27](decisions.md)); the page's address keeps the filters, the open station and the map's position. Each station has a page with its history, a page tells about the site, its data and its sources, and a page documents the API, generated from `openapi.json` ([decision 28](decisions.md)). |
-| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, the two images, `backend/Dockerfile` and `web/Dockerfile`, which CI builds, runs and publishes from `main`, and the Helm charts of the database and of the migrations, which CI installs in a throwaway cluster: these exist. The programs in the charts are planned.                                                                                                                                                                                                                                                                   |
+| Deployment     | `deploy/`                                                              | started | Docker Compose for local work and tests, the two images, `backend/Dockerfile` and `web/Dockerfile`, which CI builds, runs and publishes from `main`, and the Helm charts of the database and of the programs, which CI installs in a throwaway cluster: these exist. The cluster itself is planned.                                                                                                                                                                                                                                                                              |
 
 The `swisscoverage` program has four commands that run in production and two
 that are tools for developers. All exist today except `mcp`. `serve`,
@@ -147,8 +147,8 @@ swisscoverage/
 ├── deploy/
 │   ├── compose.yaml           local work and tests, and the images; exists
 │   ├── operators.sh           the operators the charts need; exists
-│   ├── charts/                the Helm charts: the database, and the programs,
-│   │                          the migrations only for now; exists
+│   ├── charts/                the Helm charts: the database, and the programs;
+│   │                          exists
 │   └── kind/                  a throwaway cluster to install them in; exists
 └── docs/                      exists
 ```
@@ -328,8 +328,8 @@ committed, and CI fails when it is not what the queries produce.
 ## Deployment
 
 The two images exist, and CI publishes them. The Helm charts of the database
-and of the migrations exist, and CI installs them in a throwaway cluster;
-the programs in them, and the cluster itself, are planned. The choices are
+and of the programs exist, and CI installs them in a throwaway cluster;
+the cluster itself is planned. The choices are
 made: the hostnames, the cluster and its nodes,
 the database's instances and backups, what Cloudflare does, the
 certificates and the routing are decisions 29 to 34, and the two Helm
@@ -354,7 +354,7 @@ flowchart TB
     web["web, two replicas<br/>TypeScript"]
     api["api, two replicas<br/>swisscoverage serve"]
     mcp["mcp, two replicas<br/>swisscoverage mcp"]
-    job["import, once a day<br/>swisscoverage ingest"]
+    job["import, three times a day<br/>swisscoverage ingest"]
     migrate["migrations, before a deploy<br/>swisscoverage migrate"]
     pg[("PostgreSQL + PostGIS<br/>CloudNativePG")]
   end
@@ -411,8 +411,16 @@ An arrow goes from the one that calls to the one that answers.
   `database` and `swisscoverage`, so that a rollback of the programs leaves
   the database alone, and the migrations run once the database exists and
   before the programs start, as a hook of the second
-  ([decision 35](decisions.md)). Both charts exist, in `deploy/charts`, the
-  second with the migrations only for now.
+  ([decision 35](decisions.md)). Both charts exist, in `deploy/charts`.
+- **The import** runs three times a day, an hour and a quarter after each
+  run of the archive's workflow, which GitHub may start hours late: a
+  snapshot is loaded the day it is archived, and a run with nothing new
+  changes nothing.
+- **Network policies.** The Gateway's proxies reach the website and the
+  API, the website reaches the API, and the API, the import and the
+  migrations reach the database, which admits them alone. The import also
+  reaches HTTPS, for the archive. Nothing else goes in or out of the
+  programs, so the website could not reach the database even if it tried.
 - **Secrets.** The database passwords are created inside the cluster and stay
   there: CloudNativePG creates the owner's, and whoever sets the cluster up
   the import's and the API's, as secrets that the charts name and do not
@@ -439,7 +447,9 @@ An arrow goes from the one that calls to the one that answers.
   to Cloudflare is lifted ([decision 33](decisions.md)).
 - **Routing.** The chart describes the public hostnames with the Gateway API,
   which Envoy Gateway serves; the class of its `Gateway` is a setting
-  ([decision 34](decisions.md)).
+  ([decision 34](decisions.md)). HTTP redirects to HTTPS, `www` to the
+  website, and the API's hostname serves `/v1` only, so its probes stay
+  inside the cluster.
 - **The website renders its pages** ([decision 24](decisions.md)), so the
   `web` image runs a server, Bun with Astro's standalone server, started by
   `web/server.ts`. It holds no credentials and reaches the API at the address
@@ -449,9 +459,10 @@ An arrow goes from the one that calls to the one that answers.
   (`deploy/compose.yaml`). With the `app` profile, the migrations, the API
   and the website join it from their images, each program with its own role,
   and CI runs them the same way. The charts install in a throwaway cluster,
-  in Docker (`deploy/kind`), with the operators the public one runs and an
-  object store of its own: CI checks there the roles, TLS, the backups, a
-  restore and a failover.
+  in Docker (`deploy/kind`), with the operators the public one runs, an
+  object store and an archive of its own: CI checks there the roles, TLS,
+  the import, the routes, the network policies, the backups, a restore and
+  a failover.
 
 The hostnames ([decision 29](decisions.md)): `swisscoverage.ch` for the
 website, to which `www.swisscoverage.ch` redirects, `api.swisscoverage.ch`

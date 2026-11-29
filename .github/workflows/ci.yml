@@ -226,7 +226,7 @@ jobs:
           if-no-files-found: error
 
   # The charts of deploy/charts, installed with the operators they need in a
-  # throwaway cluster, with the backend image of this commit, then checked:
+  # throwaway cluster, with the images of this commit, then checked:
   # deploy/kind/up.sh and deploy/kind/check.sh, as locally.
   charts:
     name: charts
@@ -251,7 +251,7 @@ jobs:
       - name: Lint the charts
         run: |
           helm lint --strict deploy/charts/database -f deploy/kind/database.yaml
-          helm lint --strict deploy/charts/swisscoverage --set images.backend=swisscoverage-backend:local
+          helm lint --strict deploy/charts/swisscoverage -f deploy/kind/swisscoverage.yaml
 
       - name: Install in a throwaway cluster
         run: deploy/kind/up.sh
@@ -265,11 +265,13 @@ jobs:
           # Every command, even after one that fails.
           set +e
           kubectl --context kind-swisscoverage get nodes,pods -A -o wide
-          kubectl --context kind-swisscoverage -n swisscoverage get clusters,backups,jobs -o wide
+          kubectl --context kind-swisscoverage -n swisscoverage get clusters,backups,jobs,gateways,httproutes,certificates -o wide
           kubectl --context kind-swisscoverage -n swisscoverage describe clusters
           kubectl --context kind-swisscoverage -n swisscoverage logs -l cnpg.io/cluster --all-containers --tail=100 --prefix
           kubectl --context kind-swisscoverage -n cnpg-system logs deployment/cnpg-controller-manager --tail=100
           kubectl --context kind-swisscoverage -n cnpg-system logs deployment/barman-cloud --tail=100
+          kubectl --context kind-swisscoverage -n swisscoverage logs -l app.kubernetes.io/name=swisscoverage --all-containers --tail=50 --prefix
+          kubectl --context kind-swisscoverage -n envoy-gateway-system logs deployment/envoy-gateway --tail=100
 
   # The only check that branch protection requires. It runs even when a job
   # above failed or was cancelled: a job that is skipped counts as passed for

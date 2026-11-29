@@ -1,0 +1,138 @@
+# The public hostnames, through the Gateway API (decision 34): HTTPS for
+# each, the website on its own, the API at the paths of its contract, and
+# redirects for the rest. Only features of the Gateway API itself, no
+# controller's extension.
+{{- $hosts := concat (list .Values.hosts.web .Values.hosts.api) (.Values.hosts.redirects | default list) }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+spec:
+  secretName: {{ .Release.Name }}-tls
+  dnsNames:
+    {{- toYaml $hosts | nindent 4 }}
+  issuerRef:
+    group: cert-manager.io
+    kind: {{ .Values.gateway.issuer.kind }}
+    name: {{ .Values.gateway.issuer.name }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    # A new key at each renewal.
+    rotationPolicy: Always
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+spec:
+  gatewayClassName: {{ .Values.gateway.className }}
+  listeners:
+    # HTTP only redirects to HTTPS, except for the challenges of
+    # cert-manager, whose routes attach here too and match more precisely.
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: {{ .Release.Name }}-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-https-redirect
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Release.Name }}
+      sectionName: http
+  hostnames:
+    {{- toYaml $hosts | nindent 4 }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-web
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Release.Name }}
+      sectionName: https
+  hostnames:
+    - {{ .Values.hosts.web | quote }}
+  rules:
+    - backendRefs:
+        - name: {{ .Release.Name }}-web
+          port: 4321
+---
+# The API's contract is under /v1. Its probes, and anything else, stay
+# inside the cluster.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "swisscoverage.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Release.Name }}
+      sectionName: https
+  hostnames:
+    - {{ .Values.hosts.api | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+      backendRefs:
+        - name: {{ include "swisscoverage.apiService" . }}
+          port: 8080
+      # As long as the API gives a slow client to receive its answer: every
+      # station is several megabytes.
+      timeouts:
+        request: 120s
+{{- with .Values.hosts.redirects }}
+---
+# The other hostnames go to the website's, at the same path.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $.Release.Name }}-redirects
+  labels:
+    {{- include "swisscoverage.labels" $ | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $.Release.Name }}
+      sectionName: https
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            hostname: {{ $.Values.hosts.web | quote }}
+            statusCode: 301
+{{- end }}

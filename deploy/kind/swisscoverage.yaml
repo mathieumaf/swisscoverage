@@ -1,0 +1,31 @@
+# The settings of deploy/charts/swisscoverage in the throwaway cluster of
+# deploy/kind: hostnames under .test, the certificate authority of
+# cluster-setup.yaml, and the archive of archive.yaml. The images are those
+# of this working tree: up.sh builds and loads them, and replaces these
+# tags with ones that name what each holds.
+images:
+  backend: swisscoverage-backend:local
+  web: swisscoverage-web:local
+hosts:
+  web: swisscoverage.test
+  api: api.swisscoverage.test
+  redirects:
+    - www.swisscoverage.test
+gateway:
+  issuer:
+    kind: ClusterIssuer
+    name: kind-ca
+ingest:
+  args:
+    - -index
+    - http://archive.archive.svc:8080/index.ndjson
+    - -releases
+    - http://archive.archive.svc:8080/releases
+  extraEgress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: archive
+      ports:
+        - protocol: TCP
+          port: 8080

@@ -1,0 +1,33 @@
+# What reaches the database's instances. Their own connections out, to the
+# Kubernetes API and to the object store, are left as they are.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "database.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+    # The other instance: replication, and the switch of the primary.
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ .Release.Name }}
+    # CloudNativePG asks each instance its state.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.operatorNamespace }}
+      ports:
+        - protocol: TCP
+          port: 8000
+    - from:
+        - podSelector:
+            {{- toYaml .Values.networkPolicy.clients | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: 5432
