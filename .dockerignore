@@ -18,4 +18,5 @@
 **/*.dump
 **/*.pem
 **/.DS_Store
+**/*-debug.log*
 backend/swisscoverage

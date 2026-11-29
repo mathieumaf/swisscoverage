@@ -2,7 +2,7 @@ import node from "@astrojs/node";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import type { AstroIntegration } from "astro";
-import { defineConfig } from "astro/config";
+import { defineConfig, passthroughImageService } from "astro/config";
 
 // The production build of the server holds every package it uses, so the web
 // image runs it without node_modules, and without the tools that build the
@@ -33,5 +33,8 @@ export default defineConfig({
   },
   // Tailwind CSS styles every page (decision 26).
   vite: { plugins: [tailwindcss()] },
+  // The site transforms no image, and the web image has no sharp, which
+  // Astro's default image service needs.
+  image: { service: passthroughImageService() },
   devToolbar: { enabled: false },
 });
