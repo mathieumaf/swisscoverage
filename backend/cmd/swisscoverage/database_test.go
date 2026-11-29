@@ -182,6 +182,19 @@ func sampleWith(t *testing.T, change func(features []map[string]any) []map[strin
 	return data
 }
 
+// sampleFeatures returns the features of the parser's sample, each decoded as
+// a map of its own.
+func sampleFeatures(t *testing.T) []map[string]any {
+	t.Helper()
+	var document struct {
+		Features []map[string]any `json:"features"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, samplePath)), &document); err != nil {
+		t.Fatal(err)
+	}
+	return document.Features
+}
+
 func unchanged(features []map[string]any) []map[string]any { return features }
 
 // setProperty replaces one property of the feature at index.
@@ -278,6 +291,42 @@ func TestIngestReportsWarningsAndStillLoads(t *testing.T) {
 		WHERE s.name = 'Swisscom BIFO'`)
 	if kind[0][0] != "unknown" {
 		t.Errorf("got kind %q, want the station kept as unknown", kind[0][0])
+	}
+}
+
+// swapAxes swaps east and north in the feature at index, which puts it far
+// from Switzerland.
+func swapAxes(features []map[string]any, index int) {
+	geometry := features[index]["geometry"].(map[string]any)
+	coordinates := geometry["coordinates"].([]any)
+	geometry["coordinates"] = []any{coordinates[1], coordinates[0]}
+}
+
+// A position far from Switzerland would be published there. The station is
+// left out and reported, and the rest of the snapshot loads: the index still
+// counts it among the file's sites.
+func TestIngestLeavesOutAPositionFarFromSwitzerland(t *testing.T) {
+	address := migrated(t)
+	archive := newArchive(t)
+	archive.add(23, sampleWith(t, func(features []map[string]any) []map[string]any {
+		swapAxes(features, 0)
+		return features
+	}))
+
+	stdout, stderr, status := callWith(t, address, archive.arguments()...)
+
+	const want = "2026-10-23T22:01:35Z: 9 sites, 8 appeared, 0 disappeared, 0 changed, 1 warnings\n"
+	if !strings.HasPrefix(stdout, want) || status != 0 {
+		t.Errorf("got status %d and output %q", status, stdout)
+	}
+	const warning = "2026-10-23T22:01:35Z: warning: Swisscom BIFO: the position 1246069, 2676878 " +
+		"is far from Switzerland, the station is left out\n"
+	if stderr != warning {
+		t.Errorf("got stderr:\n%s\nwant:\n%s", stderr, warning)
+	}
+	stored := testdb.Query(t, address, `SELECT count(*) FROM station WHERE name = 'Swisscom BIFO'`)
+	if stored[0][0] != "0" {
+		t.Errorf("got %s rows for the station, want it left out", stored[0][0])
 	}
 }
 
@@ -423,6 +472,21 @@ func TestIngestRefusesAnArchiveItCannotTrust(t *testing.T) {
 				}))
 			},
 			want: "has 4 sites, less than half the 9 of the one before",
+		},
+		{
+			name: "a file with its axes swapped",
+			spoil: func(t *testing.T, archive *testArchive) {
+				archive.add(24, sampleWith(t, func(features []map[string]any) []map[string]any {
+					// A second copy of the sample: more features than the
+					// parser leaves out one by one.
+					features = append(features, sampleFeatures(t)...)
+					for index := range features {
+						swapAxes(features, index)
+					}
+					return features
+				}))
+			},
+			want: "more than 10 positions are far from Switzerland",
 		},
 		{
 			name: "a loaded snapshot whose checksum changed",

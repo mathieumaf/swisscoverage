@@ -421,3 +421,10 @@ How the parser treats what it does not expect:
 - **A feature without a field every station has** (its label, its position, or
   one of the expected properties) also stops the run. That is a change of
   format, not a new label, and it needs a person to look.
+- **A position far from Switzerland** is not stored, since it would be
+  published there. The parser accepts Switzerland's extent in LV95 widened by
+  about 15 km, which keeps the sites OFCOM publishes a few kilometres beyond
+  the border. A station outside is left out, with a warning, and the rest of
+  the file loads. More than ten such stations stop the run: the file probably
+  has its axes swapped or another reference system, and leaving them out would
+  end each of them in the history for good.
