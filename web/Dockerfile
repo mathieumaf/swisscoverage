@@ -27,7 +27,9 @@ COPY --from=build /src/web/dist ./dist
 COPY web/server.ts ./
 # The server listens on every interface of the container, which is not this
 # machine's: the port is published where the one who runs it decides.
-# SWISSCOVERAGE_API_URL, the origin of the API, is given when it runs.
+# SWISSCOVERAGE_API_URL, the origin of the API that browsers call, is given
+# when it runs, and SWISSCOVERAGE_SERVER_API_URL, the one the server calls
+# instead, when it differs.
 ENV NODE_ENV=production ASTRO_TELEMETRY_DISABLED=1 HOST=0.0.0.0 PORT=4321
 USER 65532:65532
 EXPOSE 4321

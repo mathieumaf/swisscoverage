@@ -8,7 +8,7 @@
 # The application, from the images of backend/Dockerfile and web/Dockerfile,
 # joins it with the `app` profile, and the import runs on demand:
 #
-#   docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+#   docker compose -f deploy/compose.yaml --profile app up -d --build --wait --remove-orphans
 #   docker compose -f deploy/compose.yaml run --rm ingest
 #
 # Each program connects with its own role: the migrations as the owner of the

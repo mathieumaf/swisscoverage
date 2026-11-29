@@ -174,12 +174,13 @@ root. Stop `serve` and `bun run dev` first: the containers take the same
 ports.
 
 ```sh
-docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+docker compose -f deploy/compose.yaml --profile app up -d --build --wait --remove-orphans
 docker compose -f deploy/compose.yaml run --rm ingest
 ```
 
 The first applies the migrations, then serves the API and the website from
-their images, on `http://127.0.0.1:8080/v1/` and `http://127.0.0.1:4321/`:
+their images, and removes the containers of services the file no longer has,
+such as a `net` that held these ports before, on `http://127.0.0.1:8080/v1/` and `http://127.0.0.1:4321/`:
 the requests above answer the same. The second runs `ingest` from the image,
 and prints what it prints above. Each program connects with its own role: the
 migrations as the owner of the schema, the import as `swisscoverage_ingest`,
