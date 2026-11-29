@@ -178,7 +178,11 @@ personal data.
    everyone. Decided for the deployment and _unverified_ until it exists:
    Cloudflare limits the requests of each address to `/v1/` with one rate
    limiting rule, and caches no response of the API at first, until
-   measurements say whether it should ([decision 32](../decisions.md)).
+   measurements say whether it should ([decision 32](../decisions.md)). That
+   limit covers only what comes through Cloudflare: while the origin accepts
+   any address, a client that finds the load balancer's address goes around
+   it. The gap is accepted until the origin is restricted to Cloudflare, or
+   the cluster limits requests itself (boundary 7).
 5. **API → database.** Each program connects with a role of its own,
    created and granted by `0004_roles.sql`, and tested in
    `backend/internal/store/roles_test.go`. The API's,
@@ -224,10 +228,13 @@ personal data.
    to come. The API sends `Cache-Control: public` on successful responses,
    which hold public data only, and `no-store` on errors. Decided: Cloudflare
    checks the origin's certificate, from Let's Encrypt, in Full (strict) mode,
-   and the origin keeps serving browsers without Cloudflare
-   ([decisions 32 and 33](../decisions.md)). Still open: whether the origin
-   accepts only Cloudflare's addresses, which depends on what the load
-   balancer shows of the client's address.
+   a certificate browsers trust too, so the origin can serve them directly
+   once any restriction to Cloudflare is lifted ([decisions 32 and
+33](../decisions.md)). Still open, for task 6 of step 6: whether and how
+   the origin accepts only Cloudflare's addresses, through the load
+   balancer's allowed sources if Infomaniak's load balancer applies them, a
+   filter in the cluster if the client's address reaches it, or Cloudflare's
+   authenticated origin pulls ([decisions.md](../decisions.md), Open).
 8. **Archive → import.** The import reads the archive's index and files.
    That repository's workflow pushes to its `main` branch with a write token
    and without review, so the import treats the archive as untrusted input.

@@ -539,11 +539,12 @@ Three facts shaped most choices:
   `mcp.swisscoverage.ch` is kept for the MCP server.
 - **Why.** The API's address then depends on nothing the website does: its
   routes, its redirects or its rewrites. Each hostname can be cached,
-  limited and moved on its own. Clients and the contract name one origin
-  that will not change.
+  limited and moved on its own. Clients get one origin for the API that will
+  not change.
 - **Rejected.** The API under `swisscoverage.ch/api`: one hostname and no
-  cross-origin request from the map, but the API's address would hang on the
-  website's routing, and the two could not be served or cached apart.
+  cross-origin request from the map, but the API would share the website's
+  origin and its routing, and keeping their caches, limits and moves apart
+  would rest on rules by path.
 - **Revisit when.** A reason appears to serve the API from the website's
   origin, such as a browser rule that cross-origin requests break.
 - **Accepted.** 29 November 2026.
@@ -560,8 +561,11 @@ Three facts shaped most choices:
   other serves the website and the API, which run twice each (see
   [architecture.md](architecture.md)). By estimate, two nodes of 4 GB hold
   everything the cluster runs, the database's two instances included
-  (decision 31); the resources the Helm chart requests will confirm it. A failure of the shared control plane stops no workload: it
-  delays deployments and restarts, which the project can afford.
+  (decision 31); the resources the Helm chart requests will confirm it. During
+  an outage of the shared control plane, what runs keeps running; what
+  needs the Kubernetes API waits: deployments, a database failover after a
+  crash, the renewal of a certificate, and moving pods off a failed node.
+  The project can afford that wait.
 - **Cost.** About CHF 27 a month before VAT, from Infomaniak's price list of
   29 November 2026, for a month of 730 hours: two nodes at CHF 0.01043 an
   hour (CHF 15.23), the load balancer at CHF 0.0137 an hour (CHF 10.00), two
@@ -570,8 +574,8 @@ Three facts shaped most choices:
   The load balancer's public IPv4 address may add up to CHF 3.34, the price
   of a reserved one. The control plane has no SLA.
 - **Rejected.** One node, with one database instance: about CHF 8.50 a month
-  less, but each update of the node,
-  which Infomaniak may impose, interrupts the website and the API. A
+  less, but each update of the node, which Infomaniak may impose, interrupts
+  the website and the API. A
   dedicated control plane (Dedicated 4, from CHF 0.04 an hour, about CHF 29
   a month), with a 99.9 % SLA and a highly available etcd: it would double
   the bill for an outage the running site does not feel.
@@ -586,16 +590,17 @@ Three facts shaped most choices:
   object storage, S3-compatible and in Switzerland, through its Barman Cloud
   plugin: a base backup every day and the write-ahead log continuously, kept
   14 days.
-- **Why.** When a node is drained, CloudNativePG switches the primary to the
-  other instance, so the API keeps answering through an update of the
-  cluster. One instance would stop the API a minute or two each time. The
-  backups cost almost nothing and save the hours a reload of the archive
-  takes ([architecture.md](architecture.md)).
+- **Why.** Before a node is drained, CloudNativePG switches the primary to
+  the other instance: the API loses its connections for a few seconds,
+  instead of stopping until the database has moved. With one instance, the
+  drain waits for the database, and the API stops a minute or two each time.
+  The backups cost almost nothing and spare reloading the whole archive,
+  which takes longer as it grows ([architecture.md](architecture.md)).
 - **Cost.** A second volume and the memory of a second PostgreSQL. The
   backups stay with the same provider as the cluster: the archive in
   `swisscoverage-data` remains the copy kept elsewhere.
-- **Rejected.** One instance: cheaper, with an interruption of the API at
-  each update of the cluster. Backups to another provider: a second account
+- **Rejected.** One instance: cheaper, with a longer interruption of the API
+  at each update of the cluster. Backups to another provider: a second account
   and second credentials, for data that can be rebuilt anyway.
 - **Revisit when.** The database holds data that cannot be rebuilt, such as
   speed tests: the backups then need a copy outside Infomaniak.
@@ -605,26 +610,37 @@ Three facts shaped most choices:
 
 - **Decision.** Cloudflare serves the domain's DNS, and proxies each public
   hostname to the cluster's load balancer, without a tunnel. At first it
-  caches what it caches by default on the free plan, the static files such
-  as scripts, styles and fonts, and neither the pages nor the API's
-  responses, which are HTML and JSON. One rate limiting rule, the only one of
-  the free plan, limits each address on the paths under `/v1/`.
-- **Why.** A plain proxy leaves the site reachable without Cloudflare, by
-  pointing the DNS at the load balancer, which decision 16's guardrail
-  requires. Caching the API at the edge is decided with measurements, once
-  the site is online: the API already sends the headers that allow it
-  (decision 23), so it is a Cache Rule to add, not a change to the code. The
-  rate limiting rule is what the threat model asks of step 6 against a
-  client that asks in a loop.
-- **To know.** On the free plan, a rate limiting rule matches on the path
-  only, counts per address over 10 seconds and blocks for 10 seconds. Its
-  threshold is set when the site goes online, from the requests a visitor
-  of the map makes.
+  caches what it caches by default on the free plan: it decides by the
+  extension at the end of the address, so it keeps the static files, such
+  as scripts, styles and fonts, and not the pages nor the API's responses,
+  which have none. A rare station whose label ends like a file name may be
+  kept the 5 minutes its response allows (decision 23). One rate limiting
+  rule, the only one of the free plan, limits each address on the paths
+  under `/v1/`.
+- **Why.** A plain proxy leaves the site reachable without Cloudflare: the
+  DNS then points at the load balancer, and a restriction of the origin to
+  Cloudflare's addresses, if there is one, is lifted (see Open, below). This
+  is what decision 16's guardrail requires. Caching the API at the edge is
+  decided with measurements, once the site is online: the API already sends
+  the headers that allow it (decision 23), so it is a Cache Rule to add, not
+  a change to the code. The rate limiting rule is what the threat model asks
+  of step 6 against a client that asks in a loop.
+- **To know.** On the free plan, a rate limiting rule matches only on the
+  path and on whether a bot is verified, not on the hostname, counts per
+  address over 10 seconds and blocks for 10 seconds. Its threshold is set
+  when the site goes online, from the requests a visitor of the map makes.
+  It limits only what comes through Cloudflare: as long as the origin
+  accepts any address, a client that finds the load balancer's address goes
+  around it. That gap is accepted until the origin is restricted, or the
+  cluster limits requests itself.
 - **Rejected.** A tunnel (`cloudflared` in the cluster): it would save the
   load balancer, CHF 10 a month, and the public address, but the site would
   then answer only through Cloudflare. Caching the API's responses from the
-  first day: without measurements, it would trade a load the cluster carries
-  easily for a cache to understand when something goes wrong.
+  first day: it would spare the database, whose list of every station costs
+  about half a second a request (decision 23), but it adds a cache to
+  understand when something goes wrong, before any traffic shows it is
+  needed. Meanwhile the rate limit and the browsers' own cache cover the
+  API.
 - **Revisit when.** Measurements show that the cluster would gain from the
   cache, or Cloudflare gets in the way of the API's clients.
 - **Accepted.** 29 November 2026.
@@ -637,7 +653,7 @@ Three facts shaped most choices:
   checks that certificate. The origin itself redirects HTTP to HTTPS, except
   for the challenges, and Cloudflare's "Always Use HTTPS" stays off.
 - **Why.** A certificate that browsers trust keeps the origin usable without
-  Cloudflare. HTTP-01 needs no credentials outside the cluster and works with
+  Cloudflare, once any restriction to its addresses is lifted. HTTP-01 needs no credentials outside the cluster and works with
   any DNS provider. Cloudflare's own redirect would send the challenges to
   HTTPS before the origin has a certificate; its documentation says nothing
   of these challenges, so the origin handles the redirect, as it would
@@ -654,13 +670,17 @@ Three facts shaped most choices:
 ### 34. Gateway API, served by Envoy Gateway
 
 - **Decision.** The Helm chart routes the public hostnames with the Gateway
-  API (`Gateway`, `HTTPRoute`), not with `Ingress`. The public cluster
-  serves it with Envoy Gateway, behind the load balancer.
+  API (`Gateway`, `HTTPRoute`), not with `Ingress`. The class of its
+  `Gateway` is a setting, and it uses only features that its controller must
+  support, the redirect from HTTP to HTTPS among them, which is an extended
+  feature of the Gateway API. The public cluster serves it with Envoy
+  Gateway, behind the load balancer, which supports them.
 - **Why.** Infomaniak's cluster comes without any ingress controller. The
   most used one, ingress-nginx, has had no release and no security fix since
   March 2026. Kubernetes recommends the Gateway API in its place, and no
-  longer adds features to `Ingress`; several controllers implement it. The chart's routes then work with any of them, on a
-  managed or a self-managed cluster (decision 14). Envoy Gateway is a CNCF
+  longer adds features to `Ingress`; several controllers implement it. The
+  chart's routes then work with any of them that supports the features it
+  uses, on a managed or a self-managed cluster (decision 14). Envoy Gateway is a CNCF
   project that implements the Gateway API and nothing else, releases often,
   and works with cert-manager for the challenges and the certificates.
 - **Rejected.** ingress-nginx: no longer maintained. Traefik or another
@@ -676,7 +696,7 @@ Three facts shaped most choices:
 Not decided yet. Each has a recommendation and the step of the
 [roadmap](roadmap.md) that settles it.
 
-| Question                                            | Recommendation                                                                                                                                                                                                                                                    | Settled in |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Does the origin accept only Cloudflare's addresses? | Yes, as a setting of the public instance and not of the chart: through the load balancer's allowed sources if it keeps the client's address, otherwise with Cloudflare's authenticated origin pulls. To settle once the cluster exists and shows which one works. | Step 6     |
-| Which source for cantons and municipalities?        | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first.                                                                                                       | Step 9     |
+| Question                                            | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                               | Settled in     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| Does the origin accept only Cloudflare's addresses? | Yes, as a setting of the public instance and not of the chart, which can be lifted without Cloudflare's help, since serving without Cloudflare starts with lifting it. In order of preference: the load balancer's allowed sources, if Infomaniak's load balancer applies them; a filter in the cluster, if the client's address reaches it; Cloudflare's authenticated origin pulls otherwise. To settle once the cluster exists and shows which one works. | Step 6, task 6 |
+| Which source for cantons and municipalities?        | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first.                                                                                                                                                                                                                                                                                                  | Step 9         |

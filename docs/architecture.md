@@ -402,7 +402,8 @@ An arrow goes from the one that calls to the one that answers.
 - **Secrets.** The database passwords are created inside the cluster and stay
   there. GitHub holds only an access limited to the application's namespace.
 - **The database** runs as two instances, a primary and a replica, so that
-  draining a node does not stop the API ([decision 31](decisions.md)).
+  draining a node interrupts the API for a few seconds only, while the
+  primary moves to the other instance ([decision 31](decisions.md)).
 - **Backups.** A base backup every day and the write-ahead log continuously,
   to Infomaniak's object storage in Switzerland, kept 14 days. Today they
   only save time, since everything can be rebuilt from the archive. They
@@ -411,13 +412,15 @@ An arrow goes from the one that calls to the one that answers.
 - **Cloudflare.** It serves DNS and proxies every public hostname: the
   website, the API and the MCP server. It caches the static files at first,
   and limits the requests of each address to the API
-  ([decision 32](decisions.md)). Nothing may depend on it
-  ([decision 16](decisions.md)).
+  ([decision 32](decisions.md)), a limit that covers only what comes through
+  it. Nothing may depend on it ([decision 16](decisions.md)).
 - **TLS.** cert-manager obtains a certificate from Let's Encrypt for each
-  hostname, which Cloudflare checks in Full (strict) mode, so the origin
-  serves browsers without it too ([decision 33](decisions.md)).
+  hostname, which Cloudflare checks in Full (strict) mode. Browsers trust it
+  too, so the origin can serve them without Cloudflare, once any restriction
+  to Cloudflare's addresses is lifted ([decision 33](decisions.md)).
 - **Routing.** The chart describes the public hostnames with the Gateway API,
-  which Envoy Gateway serves ([decision 34](decisions.md)).
+  which Envoy Gateway serves; the class of its `Gateway` is a setting
+  ([decision 34](decisions.md)).
 - **The website renders its pages** ([decision 24](decisions.md)), so the
   `web` image runs a server, Bun with Astro's standalone server, started by
   `web/server.ts`. It holds no credentials and reaches the API at the address
