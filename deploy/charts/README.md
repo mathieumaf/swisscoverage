@@ -57,7 +57,7 @@ backups:
 ```sh
 helm upgrade --install database deploy/charts/database -n swisscoverage \
   -f database.yaml --wait
-kubectl -n swisscoverage wait cluster/database --for=condition=Ready
+kubectl -n swisscoverage wait cluster/database --for=condition=Ready --timeout=10m
 kubectl -n swisscoverage get cluster database \
   -o jsonpath='{.status.managedRolesStatus.byStatus.reconciled}'
 helm upgrade --install swisscoverage deploy/charts/swisscoverage -n swisscoverage \
@@ -89,10 +89,17 @@ database: read CloudNativePG's documentation on major upgrades first.
 The backups of a cluster are under its name in the object store: the
 release's, `database`, unless `backups.serverName` says otherwise.
 CloudNativePG restores only when it creates a cluster, so the cluster
-`database` must be gone first, if it is not already:
-`kubectl -n swisscoverage delete cluster database` deletes it, with its
-volumes. Then `database.yaml` becomes, for this upgrade and every later
-one:
+`database` must be gone first, if it is not already, and its daily backup
+with it, which then takes a first backup of the restored cluster as soon as
+it is created again:
+
+```sh
+kubectl -n swisscoverage delete cluster database
+kubectl -n swisscoverage delete scheduledbackup database-daily
+```
+
+The first deletes the cluster with its volumes. Then `database.yaml`
+becomes, for this upgrade and every later one:
 
 ```yaml
 backups:
@@ -110,6 +117,7 @@ recovery:
 ```sh
 helm upgrade --install database deploy/charts/database -n swisscoverage \
   -f database.yaml --wait
+kubectl -n swisscoverage wait cluster/database --for=condition=Ready --timeout=10m
 ```
 
 That restores up to the last write-ahead log archived, and gives the owner
