@@ -17,7 +17,8 @@ import (
 const serveUsage = `Usage: swisscoverage serve [arguments]
 
 Serves the public API, which only reads from the database. It stops on an
-interrupt, once the requests in progress are answered.
+interrupt, once the requests in progress are answered. GET /livez answers 200
+while the program runs, and GET /readyz while the database answers too.
 
 The address of the database is read from DATABASE_URL. The program's
 connections refuse every write, whatever the role may do.
@@ -81,7 +82,7 @@ func serve(
 
 	logger := slog.New(slog.NewTextHandler(stderr, nil))
 	server := &http.Server{
-		Handler: api.New(database, logger, requestTimeout),
+		Handler: withProbes(api.New(database, logger, requestTimeout), database, logger),
 		// The API reads no request body: headers are all it receives.
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       10 * time.Second,

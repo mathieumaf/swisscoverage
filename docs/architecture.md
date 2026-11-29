@@ -224,6 +224,11 @@ reference for each parameter and field; this is the outline.
 - **Limits on time.** The database stops a statement after 10 seconds, and
   the API a request after 20, with a 503 like any other error. `serve` also
   drops an idle or slow client.
+- **Probes.** Outside `/v1` and outside the contract, `serve` answers the
+  probes of whatever runs it: `GET /livez` with 200 while it runs, and
+  `GET /readyz` with 200 while the database answers too, 503 otherwise,
+  without saying why. Neither is cached. The website answers `GET /livez`
+  the same way, without calling the API, since its pages answer without it.
 
 ## Data model
 
@@ -304,9 +309,12 @@ pages ([decision 26](decisions.md)), and the Manrope font, in
 `@fontsource-variable/manrope`, which the site serves itself so that no
 browser asks another server for it. Its development tools are
 `@astrojs/check` with TypeScript, which check the `.astro` files too, and
-`openapi-typescript`, which generates the types. The server reads one
-setting, `SWISSCOVERAGE_API_URL`, the origin of the API; on this machine it
-defaults to `http://127.0.0.1:8080`.
+`openapi-typescript`, which generates the types. The server reads two
+settings. `SWISSCOVERAGE_API_URL` is the origin of the public API, which
+browsers call and the page about the API shows; on this machine it defaults
+to `http://127.0.0.1:8080`. `SWISSCOVERAGE_SERVER_API_URL`, when it is set,
+is the origin the server itself calls instead, such as the API's address
+inside a cluster; browsers never see it.
 
 Queries live in `backend/internal/store/queries.sql`. `go generate ./...`,
 run in `backend/`, turns them into the code of `internal/store/query` with
@@ -370,10 +378,15 @@ An arrow goes from the one that calls to the one that answers.
   asks a container to stop. CI builds and publishes them for `linux/amd64`.
 - **Replicas.** The website, the API and the MCP server each run twice, so an
   update replaces one while the other answers.
-- **Who touches the database.** The import writes data and the migrations
-  change the schema, each with its own role. The API connects with a role that
-  can only read. The MCP server and the website have no database credentials
-  at all.
+- **Who touches the database.** Each program connects with a role of its
+  own, which exists: the migrations as the owner of the schema, the import
+  as `swisscoverage_ingest`, which adds snapshots, sites and periods and may
+  change only the end of a period, and the API as `swisscoverage_api`, which
+  only reads. The migrations create both roles, unable to log in, where the
+  owner may create roles, and grant them what they need
+  (`0004_roles.sql`). Whoever sets the database up lets them log in, and
+  creates them first where the owner may not. The MCP server and the website
+  have no database credentials at all.
 - **A release.** A merge to `main` builds both images from the same commit,
   runs them, and, once every check has passed, publishes them to `ghcr.io`
   tagged with that commit: this exists. Deployment runs through a protected
@@ -396,12 +409,12 @@ An arrow goes from the one that calls to the one that answers.
 - **The website renders its pages** ([decision 24](decisions.md)), so the
   `web` image runs a server, Bun with Astro's standalone server, started by
   `web/server.ts`. It holds no credentials and reaches the API at the address
-  it is given.
+  it is given: inside the cluster, through `SWISSCOVERAGE_SERVER_API_URL`,
+  while browsers get the public one.
 - **Local and tests.** Docker Compose starts the database
   (`deploy/compose.yaml`). With the `app` profile, the migrations, the API
-  and the website join it from their images, and CI runs them the same way.
-  Until the website's server has an address of its own for the API, the API
-  and the website share one network there, as the containers of a pod do.
+  and the website join it from their images, each program with its own role,
+  and CI runs them the same way.
 
 Recommended hostnames, to confirm when the site goes online:
 `swisscoverage.ch` for the website, `api.swisscoverage.ch` for the API and

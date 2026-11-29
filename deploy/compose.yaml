@@ -8,17 +8,19 @@
 # The application, from the images of backend/Dockerfile and web/Dockerfile,
 # joins it with the `app` profile, and the import runs on demand:
 #
-#   docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+#   docker compose -f deploy/compose.yaml --profile app up -d --build --wait --remove-orphans
 #   docker compose -f deploy/compose.yaml run --rm ingest
 #
-# Every port is published on this machine only.
+# Each program connects with its own role: the migrations as the owner of the
+# schema, the import and the API with the roles the migrations create, which
+# local-roles.sql lets log in. Every port is published on this machine only.
 
 name: swisscoverage
 
 services:
   db:
     # The tag is for people, the digest is what runs.
-    image: postgis/postgis:18-3.6@sha256:4a43e3c3e5d55b9208240fc71db543b79c638766280c625a425bd0a2390989c4
+    image: &postgis postgis/postgis:18-3.6@sha256:4a43e3c3e5d55b9208240fc71db543b79c638766280c625a425bd0a2390989c4
     # The image exists for this architecture only. Docker emulates it on
     # other machines.
     platform: linux/amd64
@@ -51,11 +53,35 @@ services:
       context: ..
       dockerfile: backend/Dockerfile
     command: [migrate]
-    environment: &database
+    environment:
       DATABASE_URL: postgres://swisscoverage:swisscoverage@db:5432/swisscoverage
     depends_on:
       db:
         condition: service_healthy
+
+  # Lets the roles of the import and the API log in, once the migrations
+  # have created them.
+  roles:
+    profiles: [app, ingest]
+    image: *postgis
+    platform: linux/amd64
+    command:
+      [
+        psql,
+        --quiet,
+        --set=ON_ERROR_STOP=1,
+        --host=db,
+        --username=swisscoverage,
+        --dbname=swisscoverage,
+        --file=/local-roles.sql,
+      ]
+    environment:
+      PGPASSWORD: swisscoverage
+    volumes:
+      - ./local-roles.sql:/local-roles.sql:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   # The import, run by hand: it downloads the snapshots of the archive that the
   # database does not hold yet.
@@ -64,40 +90,28 @@ services:
     image: swisscoverage-backend:local
     build: *backend
     command: [ingest]
-    environment: *database
+    environment:
+      DATABASE_URL: postgres://swisscoverage_ingest:swisscoverage_ingest@db:5432/swisscoverage
     depends_on:
-      migrate:
+      roles:
         condition: service_completed_successfully
-
-  # The network of the API and the website, as a pod holds it in Kubernetes.
-  # The website's server and the browsers it serves both reach the API at
-  # SWISSCOVERAGE_API_URL: sharing one network, the server finds the API at
-  # the same address as the browser, 127.0.0.1:8080. The API and the website
-  # can each restart while this container keeps the network and the ports.
-  net:
-    profiles: [app]
-    # The tag is for people, the digest is what runs.
-    image: registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
-    ports:
-      - "127.0.0.1:8080:8080"
-      - "127.0.0.1:4321:4321"
 
   api:
     profiles: [app]
     image: swisscoverage-backend:local
     build: *backend
-    # Every interface of the container's network, which this machine only
-    # reaches, through the ports of `net`.
+    # Every interface of the container, which this machine reaches through
+    # the port below only.
     command: [serve, -listen, ":8080"]
-    environment: *database
-    network_mode: service:net
+    environment:
+      DATABASE_URL: postgres://swisscoverage_api:swisscoverage_api@db:5432/swisscoverage
+    ports:
+      - "127.0.0.1:8080:8080"
     # What Kubernetes gives a container to stop. The API lets the requests in
     # progress finish for up to 15 seconds, the website for up to 20.
     stop_grace_period: 30s
     depends_on:
-      net:
-        condition: service_started
-      migrate:
+      roles:
         condition: service_completed_successfully
 
   web:
@@ -107,12 +121,13 @@ services:
       context: ..
       dockerfile: web/Dockerfile
     environment:
+      # The origin browsers call, and the one the website's server calls.
       SWISSCOVERAGE_API_URL: http://127.0.0.1:8080
-    network_mode: service:net
+      SWISSCOVERAGE_SERVER_API_URL: http://api:8080
+    ports:
+      - "127.0.0.1:4321:4321"
     stop_grace_period: 30s
     depends_on:
-      net:
-        condition: service_started
       api:
         condition: service_started
 

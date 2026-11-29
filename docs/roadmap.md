@@ -214,7 +214,7 @@ The parser moved to Go, and the repository got its Go toolchain.
      `main` (done).
   2. The program ready for a cluster: health endpoints for the probes, one
      database role each for the migrations, the import and the API, and an
-     address of its own for the website's server to reach the API.
+     address of its own for the website's server to reach the API (done).
   3. The open decisions of step 6 settled in [decisions.md](decisions.md):
      hostnames, nodes, Cloudflare's mode and what it caches, TLS, where the
      backups go.

@@ -58,6 +58,11 @@ func open(ctx context.Context, config *pgxpool.Config) (*Store, error) {
 	return &Store{pool: pool}, nil
 }
 
+// Ping checks that the database answers.
+func (s *Store) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
+}
+
 // Close releases the connections.
 func (s *Store) Close() {
 	s.pool.Close()

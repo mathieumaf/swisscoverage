@@ -183,9 +183,14 @@ jobs:
           check() {
             [ "$2" = "$3" ] || { echo "$1 answered $2, expected $3"; exit 1; }
           }
+          # The probes Kubernetes will ask, readiness through the API's role.
+          check /livez "$(get http://127.0.0.1:8080/livez)" 200
+          check /readyz "$(get http://127.0.0.1:8080/readyz)" 200
           check /v1/snapshots "$(get http://127.0.0.1:8080/v1/snapshots)" 200
+          check "the website's /livez" "$(get http://127.0.0.1:4321/livez)" 200
           check /fr/ "$(get http://127.0.0.1:4321/fr/)" 200
-          # The website's server asks the API, which does not know the station.
+          # The website's server asks the API, at its own address, and the
+          # API does not know the station.
           check /fr/stations/1_2_Nothing "$(get http://127.0.0.1:4321/fr/stations/1_2_Nothing)" 404
 
       - name: The program in the image prints the committed contract

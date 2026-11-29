@@ -122,7 +122,10 @@ curl -sS http://127.0.0.1:8080/v1/snapshots
 The first prints about `200 5600000`: every station, as GeoJSON. A search
 names a station's `id`, which reads it back once percent-encoded. A request
 with a parameter that is wrong or unknown answers 422. `serve` only reads:
-its connections refuse every write.
+its connections refuse every write. Its probes, outside `/v1` and outside the
+contract, answer `ok`: `curl -sS http://127.0.0.1:8080/livez` while it runs,
+and `curl -sS http://127.0.0.1:8080/readyz` while the database answers too,
+or 503 when it does not.
 
 To see a change to the website, serve the API as above, then, in `web/`:
 
@@ -132,7 +135,10 @@ bun run dev
 
 It serves the site on `http://127.0.0.1:4321/`, against the API at
 `http://127.0.0.1:8080`; `SWISSCOVERAGE_API_URL` names another origin, such
-as `http://127.0.0.1:8081`. Astro may start it in the background and print
+as `http://127.0.0.1:8081`. That origin is the one browsers call; the site's
+own server calls `SWISSCOVERAGE_SERVER_API_URL` instead when it is set, as a
+cluster gives it the API's address inside the cluster. `/livez` answers `ok`
+while the site's server runs. Astro may start it in the background and print
 how to stop it, `bunx --bun astro dev stop`. In another terminal:
 
 ```sh
@@ -168,15 +174,23 @@ root. Stop `serve` and `bun run dev` first: the containers take the same
 ports.
 
 ```sh
-docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+docker compose -f deploy/compose.yaml --profile app up -d --build --wait --remove-orphans
 docker compose -f deploy/compose.yaml run --rm ingest
 ```
 
 The first applies the migrations, then serves the API and the website from
 their images, on `http://127.0.0.1:8080/v1/` and `http://127.0.0.1:4321/`:
-the requests above answer the same. The second runs `ingest` from the image,
-and prints what it prints above. The containers listen on every interface of
-their own network, and Compose publishes their ports on `127.0.0.1` only.
+the requests above answer the same. It also removes the containers of
+services the file no longer has, such as a `net` that held these ports
+before. The second runs `ingest` from the image,
+and prints what it prints above. Each program connects with its own role: the
+migrations as the owner of the schema, the import as `swisscoverage_ingest`,
+which adds and ends periods and changes nothing else, and the API as
+`swisscoverage_api`, which only reads. The migrations create both roles, and
+`deploy/local-roles.sql` lets them log in, with local passwords. The
+website's server reaches the API at `http://api:8080`, and browsers at
+`http://127.0.0.1:8080`. The containers listen on every interface of their
+own network, and Compose publishes their ports on `127.0.0.1` only.
 `docker compose -f deploy/compose.yaml --profile app stop` stops them, and
 each exits with status 0, as Kubernetes expects of a container it asks to
 stop. `docker run --rm swisscoverage-backend:local openapi` prints the
@@ -190,7 +204,8 @@ passed, the `publish` job of `.github/workflows/ci.yml` pushes them to
 Everything above is safe: the downloads are public, read-only files, what is
 written goes to the working tree, to the local database or to Docker on this
 machine, and `serve` listens on this machine only, like the website, whose
-server calls the API named by `SWISSCOVERAGE_API_URL` and nothing else, and
+server calls the API named by `SWISSCOVERAGE_API_URL`, or by
+`SWISSCOVERAGE_SERVER_API_URL`, and nothing else, and
 like the images, whose ports are published on `127.0.0.1`. The repository holds no credentials
 beyond the ones of that local database, and there is no deployment today, so
 no command touches production.
@@ -215,7 +230,8 @@ Off limits:
   `docker run -p 8080:8080`.
 - Pushing an image to `ghcr.io`, or to any registry, by hand. CI publishes the
   images, from `main` only.
-- Setting `SWISSCOVERAGE_API_URL` to an API you do not run yourself.
+- Setting `SWISSCOVERAGE_API_URL` or `SWISSCOVERAGE_SERVER_API_URL` to an API
+  you do not run yourself.
 
 When a deployment is added, the pull request that adds it must extend this
 section: how to run it against throwaway data, and which commands touch
@@ -253,6 +269,9 @@ Flag a change when:
   edited instead of followed by a new one. Or a new migration removes,
   renames or tightens something the previous version of the program relies
   on: two versions run side by side during an update and after a rollback.
+  Or a migration adds a table or a view without granting the import's and the
+  API's roles what they need of it, or grants the API more than reading, or
+  the import more than adding rows and ending periods.
 - **It rewrites history.** The import changes a period that is already
   recorded for anything but ending it, loads a snapshot out of order, or
   writes a snapshot in more than one transaction.
@@ -268,11 +287,14 @@ Flag a change when:
   goes unvalidated, an error shows the server's internals, or an error is
   sent with a header that lets it be cached.
 - **It lets the API write.** The API reads through
-  `store.OpenReadOnly` and read-only transactions only.
+  `store.OpenReadOnly` and read-only transactions only, as
+  `swisscoverage_api`, a role that can only read.
 - **It trusts what the website receives.** A page renders a string from the
   API or from the request as HTML (`set:html`, `dangerouslySetInnerHTML`),
-  builds the address of an API call from anything but `SWISSCOVERAGE_API_URL`
-  and the paths of the contract, or shows a visitor the details of an error.
+  builds the address of an API call from anything but `SWISSCOVERAGE_API_URL`,
+  `SWISSCOVERAGE_SERVER_API_URL` and the paths of the contract, sends a
+  browser the origin of `SWISSCOVERAGE_SERVER_API_URL`, or shows a visitor the
+  details of an error.
 - **It loosens an image.** A base image without its digest, a final image
   that runs as root or carries a shell, a compiler or development tools it
   does not need, a build with another Go or Bun than the repository's, or a

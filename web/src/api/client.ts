@@ -10,11 +10,15 @@ export const defaultApiUrl = "http://127.0.0.1:8080";
 export const serverTimeoutMs = 5_000;
 export const browserTimeoutMs = 60_000;
 
-// The origin of the API, read from SWISSCOVERAGE_API_URL. It is the only
-// address the server calls: nothing a visitor sends changes it. It must be an
-// http or https origin, without a path, a query or credentials, since the
-// paths of the contract already start with /v1.
-export function apiUrl(value: string | undefined): string {
+// The origin of the API, read from a setting of the server, named by
+// `setting` in the errors: SWISSCOVERAGE_API_URL or
+// SWISSCOVERAGE_SERVER_API_URL (see ./server.ts). Nothing a visitor sends
+// changes it. It must be an http or https origin, without a path, a query or
+// credentials, since the paths of the contract already start with /v1.
+export function apiUrl(
+  value: string | undefined,
+  setting = "SWISSCOVERAGE_API_URL",
+): string {
   if (value === undefined || value === "") {
     return defaultApiUrl;
   }
@@ -22,17 +26,17 @@ export function apiUrl(value: string | undefined): string {
   try {
     url = new URL(value);
   } catch {
-    throw new Error("SWISSCOVERAGE_API_URL is not a URL");
+    throw new Error(`${setting} is not a URL`);
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("SWISSCOVERAGE_API_URL must use http or https");
+    throw new Error(`${setting} must use http or https`);
   }
   if (url.username !== "" || url.password !== "") {
-    throw new Error("SWISSCOVERAGE_API_URL must not contain credentials");
+    throw new Error(`${setting} must not contain credentials`);
   }
   if (url.pathname !== "/" || url.search !== "" || url.hash !== "") {
     throw new Error(
-      "SWISSCOVERAGE_API_URL must be an origin, such as https://api.example.org",
+      `${setting} must be an origin, such as https://api.example.org`,
     );
   }
   return url.origin;

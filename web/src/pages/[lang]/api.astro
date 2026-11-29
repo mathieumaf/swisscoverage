@@ -7,7 +7,7 @@ import {
   segments,
   type TypeName,
 } from "../../api/contract";
-import { serverApiUrl } from "../../api/server";
+import { publicApiUrl } from "../../api/server";
 import { isLocale } from "../../i18n/locales";
 import type { MessageKey } from "../../i18n/messages/en";
 import { translator } from "../../i18n/translate";
@@ -30,7 +30,7 @@ const t = translator(locale);
 // renders, without the examples; the reason goes to the log.
 let origin: string | undefined;
 try {
-  origin = serverApiUrl();
+  origin = publicApiUrl();
 } catch (cause) {
   console.error("SWISSCOVERAGE_API_URL is not usable:", cause);
 }

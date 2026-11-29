@@ -133,7 +133,9 @@ go run ./cmd/swisscoverage serve      # the API, on http://127.0.0.1:8080/v1/
 
 With the API running, `bun run dev` in `web/` serves the website on
 `http://127.0.0.1:4321/`. It calls the API at `http://127.0.0.1:8080`, or at
-the origin given in `SWISSCOVERAGE_API_URL`.
+the origin given in `SWISSCOVERAGE_API_URL`. `SWISSCOVERAGE_SERVER_API_URL`,
+when it is set, is where the site's server calls it instead, while browsers
+keep the first.
 
 ## Data
 

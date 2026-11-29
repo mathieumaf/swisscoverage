@@ -1,5 +1,5 @@
 ---
-import { api, serverApiUrl } from "../../api/server";
+import { api, publicApiUrl } from "../../api/server";
 import { formatDate, formatNumber, isLocale } from "../../i18n/locales";
 import { translate } from "../../i18n/translate";
 import Base from "../../layouts/Base.astro";
@@ -19,7 +19,7 @@ const locale = lang;
 // loaded; the reason goes to the log.
 let browserApiUrl: string | undefined;
 try {
-  browserApiUrl = serverApiUrl();
+  browserApiUrl = publicApiUrl();
 } catch (cause) {
   console.error("SWISSCOVERAGE_API_URL is not usable:", cause);
 }

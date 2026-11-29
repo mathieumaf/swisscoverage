@@ -56,6 +56,8 @@ func TestServeCommand(t *testing.T) {
 		t.Fatal("serve did not start")
 	}
 	for path, status := range map[string]int{
+		"/livez":        http.StatusOK,
+		"/readyz":       http.StatusOK,
 		"/v1/snapshots": http.StatusOK,
 		// Nothing is loaded yet.
 		"/v1/stations": http.StatusServiceUnavailable,
