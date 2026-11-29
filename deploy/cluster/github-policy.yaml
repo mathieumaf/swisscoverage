@@ -234,9 +234,18 @@ spec:
         (object.metadata.name == variables.release &&
          (!has(object.metadata.annotations) ||
           !object.metadata.annotations.exists(k, k.startsWith('cert-manager.io/'))) &&
-         object.spec.listeners.all(l, !has(l.tls) || !has(l.tls.certificateRefs) ||
-           l.tls.certificateRefs.all(r, r.name == 'swisscoverage-tls' && !has(r.__namespace__))))
-      message: GitHub's access keeps one Gateway, swisscoverage, which serves the certificate swisscoverage-tls only.
+         size(object.spec.listeners) == 2 &&
+         object.spec.listeners.all(l,
+           (!has(l.allowedRoutes) || !has(l.allowedRoutes.namespaces) ||
+            !has(l.allowedRoutes.namespaces.from) || l.allowedRoutes.namespaces.from == 'Same') &&
+           !has(l.hostname) &&
+           ((l.name == 'http' && l.protocol == 'HTTP' && l.port == 80 && !has(l.tls)) ||
+            (l.name == 'https' && l.protocol == 'HTTPS' && l.port == 443 && has(l.tls) &&
+             (!has(l.tls.mode) || l.tls.mode == 'Terminate') &&
+             has(l.tls.certificateRefs) && size(l.tls.certificateRefs) == 1 &&
+             l.tls.certificateRefs.all(r, r.name == 'swisscoverage-tls' && !has(r.__namespace__) &&
+               (!has(r.kind) || r.kind == 'Secret') && (!has(r.group) || r.group == ''))))))
+      message: GitHub's access keeps one Gateway, swisscoverage, with HTTP on port 80 and HTTPS on port 443 with the certificate swisscoverage-tls.
     - expression: >-
         request.kind.kind != 'HTTPRoute' || !variables.creating ||
         !has(object.spec.rules) ||

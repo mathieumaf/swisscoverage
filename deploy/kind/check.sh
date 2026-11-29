@@ -312,6 +312,9 @@ as_github create -f <(route https /v1) || fail "GitHub's access cannot route the
 ! as_github patch httproute swisscoverage-redirects --type=json \
   -p '[{"op":"replace","path":"/spec/rules/0/filters/0/requestRedirect/hostname","value":"example.org"}]' ||
   fail "a route of GitHub's access redirects the visitors elsewhere"
+! as_github patch gateway swisscoverage --type=json \
+  -p '[{"op":"replace","path":"/spec/listeners/1/protocol","value":"HTTP"},{"op":"remove","path":"/spec/listeners/1/tls"}]' ||
+  fail "GitHub's access serves port 443 without TLS"
 ! as_github create -f <(printf '%s\n' 'apiVersion: gateway.networking.k8s.io/v1' 'kind: Gateway' \
   'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
   'spec: {gatewayClassName: envoy, listeners: [{name: http, protocol: HTTP, port: 80}]}') ||
