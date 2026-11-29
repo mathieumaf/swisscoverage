@@ -278,21 +278,21 @@ Choices marked "candidate" are confirmed in the roadmap step that introduces
 them. Choices marked "open" are questions listed in
 [decisions.md](decisions.md).
 
-| Role                 | Choice                                                                                 | Notes                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| API, import, MCP     | Go                                                                                     | One static binary. The MCP server may move to another language if Go fits it badly.                            |
-| API description      | OpenAPI 3.1, generated from the Go code                                                | Huma, on the standard library's router ([decision 21](decisions.md)).                                          |
-| MCP server           | The official MCP SDK for Go                                                            | Read-only tools, served to assistants over Streamable HTTP.                                                    |
-| Database             | PostgreSQL with PostGIS                                                                | Spatial queries, history, and the rigorous LV95 to WGS84 transformation.                                       |
-| Database access      | SQL written by hand, typed code generated                                              | `pgx` is the driver and `sqlc` the generator.                                                                  |
-| Migrations           | Versioned SQL files, forward only                                                      | Applied by `migrate`, with a runner of our own. They stay compatible with the previous version of the program. |
-| Website              | TypeScript; Astro with React for the map                                               | Pages rendered on a server, run by Bun ([decision 24](decisions.md)).                                          |
-| Map                  | MapLibre GL                                                                            | OpenFreeMap's Liberty style as the base map ([decision 25](decisions.md)).                                     |
-| Checks               | `gofmt`, `go vet`, `go test` against a real database; Biome; `astro check`, `bun test` | One CI job per part, gathered by the job named `check`, the only required one.                                 |
-| Local work and tests | Docker Compose                                                                         | PostgreSQL 18 with PostGIS 3.6, and, with the `app` profile, the API and the website from their images.        |
-| Production           | Kubernetes, Helm, CloudNativePG                                                        | Meant for a managed cluster in Switzerland; must work on a self-managed one.                                   |
-| In front of the site | Cloudflare                                                                             | DNS and CDN. What it caches is open.                                                                           |
-| Releases             | GitHub Actions, GitHub container registry                                              | Images without a shell, on distroless bases pinned by digest. Deployment waits for the maintainer's approval.  |
+| Role                 | Choice                                                                                 | Notes                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| API, import, MCP     | Go                                                                                     | One static binary. The MCP server may move to another language if Go fits it badly.                                           |
+| API description      | OpenAPI 3.1, generated from the Go code                                                | Huma, on the standard library's router ([decision 21](decisions.md)).                                                         |
+| MCP server           | The official MCP SDK for Go                                                            | Read-only tools, served to assistants over Streamable HTTP.                                                                   |
+| Database             | PostgreSQL with PostGIS                                                                | Spatial queries, history, and the rigorous LV95 to WGS84 transformation.                                                      |
+| Database access      | SQL written by hand, typed code generated                                              | `pgx` is the driver and `sqlc` the generator.                                                                                 |
+| Migrations           | Versioned SQL files, forward only                                                      | Applied by `migrate`, with a runner of our own. They stay compatible with the previous version of the program.                |
+| Website              | TypeScript; Astro with React for the map                                               | Pages rendered on a server, run by Bun ([decision 24](decisions.md)).                                                         |
+| Map                  | MapLibre GL                                                                            | OpenFreeMap's Liberty style as the base map ([decision 25](decisions.md)).                                                    |
+| Checks               | `gofmt`, `go vet`, `go test` against a real database; Biome; `astro check`, `bun test` | One CI job per part, gathered by the job named `check`, the only required one.                                                |
+| Local work and tests | Docker Compose                                                                         | PostgreSQL 18 with PostGIS 3.6, and, with the `app` profile, the API and the website from their images.                       |
+| Production           | Kubernetes, Helm, CloudNativePG, Envoy Gateway, cert-manager                           | Infomaniak's Kubernetes Service in Switzerland, two nodes ([decision 30](decisions.md)); must work on a self-managed cluster. |
+| In front of the site | Cloudflare                                                                             | DNS, proxy, cache of the static files and a rate limit on the API ([decision 32](decisions.md)).                              |
+| Releases             | GitHub Actions, GitHub container registry                                              | Images without a shell, on distroless bases pinned by digest. Deployment waits for the maintainer's approval.                 |
 
 The backend has two dependencies: `pgx`, the PostgreSQL driver, and Huma,
 which describes and validates the API. Everything else, including the command
@@ -325,9 +325,10 @@ committed, and CI fails when it is not what the queries produce.
 ## Deployment
 
 The two images exist, and CI publishes them. The rest is planned, and not
-built yet. The hostnames, the number of nodes and the way
-Cloudflare connects to the cluster are settled when the site goes online; what
-is shown here is the recommendation.
+built yet. Its choices are made: the hostnames, the cluster and its nodes,
+the database's instances and backups, what Cloudflare does, the
+certificates and the routing are decisions 29 to 34 in
+[decisions.md](decisions.md).
 
 ```mermaid
 flowchart TB
@@ -342,8 +343,8 @@ flowchart TB
     data["Archive repository<br/>swisscoverage-data"]
   end
 
-  subgraph k8s["Managed Kubernetes in Switzerland"]
-    ingress["Load balancer and ingress<br/>TLS"]
+  subgraph k8s["Infomaniak Kubernetes Service, Switzerland, two nodes"]
+    ingress["Load balancer and Envoy Gateway<br/>TLS by cert-manager"]
     web["web, two replicas<br/>TypeScript"]
     api["api, two replicas<br/>swisscoverage serve"]
     mcp["mcp, two replicas<br/>swisscoverage mcp"]
@@ -400,12 +401,23 @@ An arrow goes from the one that calls to the one that answers.
   them, so a client never calls an API older than the one it was built for.
 - **Secrets.** The database passwords are created inside the cluster and stay
   there. GitHub holds only an access limited to the application's namespace.
-- **Backups.** Daily, to object storage. Today they only save time, since
-  everything can be rebuilt from the archive. They become essential the day the
-  database holds data that cannot be rebuilt, such as speed tests.
-- **Cloudflare.** It serves DNS and sits in front of every public hostname:
-  the website, the API and the MCP server. Nothing may depend on it
+- **The database** runs as two instances, a primary and a replica, so that
+  draining a node does not stop the API ([decision 31](decisions.md)).
+- **Backups.** A base backup every day and the write-ahead log continuously,
+  to Infomaniak's object storage in Switzerland, kept 14 days. Today they
+  only save time, since everything can be rebuilt from the archive. They
+  become essential the day the database holds data that cannot be rebuilt,
+  such as speed tests.
+- **Cloudflare.** It serves DNS and proxies every public hostname: the
+  website, the API and the MCP server. It caches the static files at first,
+  and limits the requests of each address to the API
+  ([decision 32](decisions.md)). Nothing may depend on it
   ([decision 16](decisions.md)).
+- **TLS.** cert-manager obtains a certificate from Let's Encrypt for each
+  hostname, which Cloudflare checks in Full (strict) mode, so the origin
+  serves browsers without it too ([decision 33](decisions.md)).
+- **Routing.** The chart describes the public hostnames with the Gateway API,
+  which Envoy Gateway serves ([decision 34](decisions.md)).
 - **The website renders its pages** ([decision 24](decisions.md)), so the
   `web` image runs a server, Bun with Astro's standalone server, started by
   `web/server.ts`. It holds no credentials and reaches the API at the address
@@ -416,9 +428,9 @@ An arrow goes from the one that calls to the one that answers.
   and the website join it from their images, each program with its own role,
   and CI runs them the same way.
 
-Recommended hostnames, to confirm when the site goes online:
-`swisscoverage.ch` for the website, `api.swisscoverage.ch` for the API and
-`mcp.swisscoverage.ch` for the MCP server.
+The hostnames ([decision 29](decisions.md)): `swisscoverage.ch` for the
+website, to which `www.swisscoverage.ch` redirects, `api.swisscoverage.ch`
+for the API and `mcp.swisscoverage.ch` for the MCP server.
 
 ## Where a change belongs
 

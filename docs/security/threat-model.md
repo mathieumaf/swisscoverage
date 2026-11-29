@@ -175,8 +175,10 @@ personal data.
    answered by a cache is built in full, a 304 included, and the list of every
    station costs about half a second of the database's time. Without a cache
    in front, a client that asks for it in a loop can make the API slow for
-   everyone. Rate limits and the cache in front are for roadmap step 6, with
-   the deployment.
+   everyone. Decided for the deployment and _unverified_ until it exists:
+   Cloudflare limits the requests of each address to `/v1/` with one rate
+   limiting rule, and caches no response of the API at first, until
+   measurements say whether it should ([decision 32](../decisions.md)).
 5. **API → database.** Each program connects with a role of its own,
    created and granted by `0004_roles.sql`, and tested in
    `backend/internal/store/roles_test.go`. The API's,
@@ -220,7 +222,12 @@ personal data.
    the cluster. Nothing private may ever be sent with a header that allows
    caching, and the cluster should accept traffic only from where it is meant
    to come. The API sends `Cache-Control: public` on successful responses,
-   which hold public data only, and `no-store` on errors.
+   which hold public data only, and `no-store` on errors. Decided: Cloudflare
+   checks the origin's certificate, from Let's Encrypt, in Full (strict) mode,
+   and the origin keeps serving browsers without Cloudflare
+   ([decisions 32 and 33](../decisions.md)). Still open: whether the origin
+   accepts only Cloudflare's addresses, which depends on what the load
+   balancer shows of the client's address.
 8. **Archive → import.** The import reads the archive's index and files.
    That repository's workflow pushes to its `main` branch with a write token
    and without review, so the import treats the archive as untrusted input.

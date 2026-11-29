@@ -217,7 +217,8 @@ The parser moved to Go, and the repository got its Go toolchain.
      address of its own for the website's server to reach the API (done).
   3. The open decisions of step 6 settled in [decisions.md](decisions.md):
      hostnames, nodes, Cloudflare's mode and what it caches, TLS, where the
-     backups go.
+     backups go (done, decisions 29 to 34). Whether the origin accepts only
+     Cloudflare waits for the cluster.
   4. The Helm chart's database: CloudNativePG with PostGIS, its backups, its
      roles, and the migrations before each deployment, installed in CI on a
      throwaway cluster.
