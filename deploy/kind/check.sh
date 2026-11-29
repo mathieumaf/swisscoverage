@@ -281,6 +281,8 @@ as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secret
   fail "a workload of GitHub's access runs a program in a probe"
 ! as_github create -f <(job "          env: [{name: DATABASE_URL, value: 'postgres://database-rw:5432/swisscoverage?sslmode=disable'}]") ||
   fail "a workload of GitHub's access reaches the database without checking its certificate"
+! as_github create -f <(job "" | sed 's/^      containers:/      hostAliases: [{ip: 192.0.2.1, hostnames: [swisscoverage-api]}]\n      containers:/') ||
+  fail "a workload of GitHub's access resolves the API's name elsewhere"
 ! as_github create -f <(job "" | sed 's/args: \[migrate\]/args: [ingest, -index, https:\/\/example.org\/index.ndjson]/') ||
   fail "a workload of GitHub's access imports another archive"
 ! as_github create -f <(job "          env: [{name: BUN_OPTIONS, value: --eval=process.exit(0)}]" "" swisscoverage-web) ||

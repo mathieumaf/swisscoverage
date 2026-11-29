@@ -6,7 +6,10 @@
 # - a workload that runs another image than the project's, or other code
 #   than its image's: a command of its own, containers added to run first,
 #   or a probe or a hook that runs a program; or that runs it otherwise than
-#   the chart: other arguments, another archive, another database address.
+#   the chart: other arguments, another archive, another database address,
+#   or names that resolve elsewhere than the cluster's DNS says. With the
+#   addresses fixed, a looser network policy of the release reaches nothing
+#   the programs would not reach anyway.
 #   These name the releases `database` and `swisscoverage`, as the rest of
 #   deploy/cluster does;
 # - a workload that reads another Secret than the programs need: the
@@ -121,8 +124,10 @@ spec:
             (!has(c.lifecycle.postStart) &&
              (!has(c.lifecycle.preStop) || has(c.lifecycle.preStop.sleep))))) &&
          !has(variables.pod.initContainers) && !has(variables.pod.ephemeralContainers) &&
-         !has(variables.pod.imagePullSecrets))
-      message: A workload of GitHub's access runs its image's own program, and nothing else, with the environment the chart sets, and probes over HTTP to the pod itself.
+         !has(variables.pod.imagePullSecrets) &&
+         !has(variables.pod.hostAliases) && !has(variables.pod.dnsConfig) &&
+         (!has(variables.pod.dnsPolicy) || variables.pod.dnsPolicy == 'ClusterFirst'))
+      message: A workload of GitHub's access runs its image's own program, and nothing else, with the environment the chart sets, the cluster's own names, and probes over HTTP to the pod itself.
     # The arguments and the environment the chart gives, and no other: an
     # import from another archive, or a database at another address or
     # without TLS, would publish what an attacker chose, or send the owner's
