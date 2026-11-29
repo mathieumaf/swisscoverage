@@ -250,7 +250,7 @@ metadata:
 spec:
   template:
     metadata:
-      labels: {app.kubernetes.io/instance: swisscoverage${2:+, $2}}
+      labels: {app.kubernetes.io/instance: swisscoverage, app.kubernetes.io/component: $([[ "${3:-}" == swisscoverage-web ]] && echo web || echo migrate)${2:+, $2}}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -291,6 +291,20 @@ as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secret
   'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
   'spec: {type: LoadBalancer, selector: {app.kubernetes.io/instance: swisscoverage}, ports: [{port: 443}]}') ||
   fail "GitHub's access publishes a Service outside the Gateway"
+route() {
+  printf '%s\n' 'apiVersion: gateway.networking.k8s.io/v1' 'kind: HTTPRoute' \
+    'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
+    "spec: {parentRefs: [{name: swisscoverage, sectionName: $1}], hostnames: [api.swisscoverage.test], rules: [{matches: [{path: {type: PathPrefix, value: $2}}], backendRefs: [{name: swisscoverage-api, port: 8080}]}]}"
+}
+as_github create -f <(route https /v1) || fail "GitHub's access cannot route the API under /v1"
+! as_github create -f <(route http /v1) || fail "a route of GitHub's access serves the API over HTTP"
+! as_github create -f <(route https /readyz) || fail "a route of GitHub's access publishes the API's probes"
+! as_github create -f <(job "" | sed 's/args: \[migrate\]/args: [serve, -listen, ":8080"]/') ||
+  fail "a pod of GitHub's access runs the API under another component's name"
+! as_github create -f <(printf '%s\n' 'apiVersion: v1' 'kind: Service' \
+  'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
+  'spec: {selector: {app.kubernetes.io/instance: swisscoverage, app.kubernetes.io/component: api}, ports: [{port: 8080}]}') ||
+  fail "GitHub's access adds a Service over the API, which a route could publish whole"
 ! as_github patch httproute swisscoverage-redirects --type=json \
   -p '[{"op":"replace","path":"/spec/rules/0/filters/0/requestRedirect/hostname","value":"example.org"}]' ||
   fail "a route of GitHub's access redirects the visitors elsewhere"

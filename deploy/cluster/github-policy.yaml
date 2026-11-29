@@ -103,6 +103,17 @@ spec:
          variables.template.metadata.labels['app.kubernetes.io/instance'] == variables.release &&
          !variables.template.metadata.labels.exists(k, k.startsWith('cnpg.io/')))
       message: The pods of GitHub's access are the release's, and carry none of CloudNativePG's labels.
+    # The component a pod says it is, which the Services and the network
+    # policies select, is the program it runs.
+    - expression: >-
+        variables.template == null ||
+        ('app.kubernetes.io/component' in variables.template.metadata.labels &&
+         variables.pod.containers.all(c,
+           variables.template.metadata.labels['app.kubernetes.io/component'] ==
+           (c.image.startsWith('ghcr.io/mathieumaf/swisscoverage-web') ? 'web' :
+            (has(c.args) && size(c.args) > 0 ?
+              (c.args[0] == 'serve' ? 'api' : c.args[0]) : ''))))
+      message: A pod of GitHub's access carries the component of the program it runs.
     - expression: >-
         variables.pod == null ||
         variables.pod.containers.all(c,
@@ -195,8 +206,11 @@ spec:
         ((!has(object.spec.type) || object.spec.type == 'ClusterIP') &&
          !has(object.spec.externalIPs) &&
          has(object.spec.selector) && 'app.kubernetes.io/instance' in object.spec.selector &&
-         object.spec.selector['app.kubernetes.io/instance'] == variables.release)
-      message: A Service of GitHub's access answers inside the cluster only, for the programs' pods.
+         object.spec.selector['app.kubernetes.io/instance'] == variables.release &&
+         'app.kubernetes.io/component' in object.spec.selector &&
+         object.spec.selector['app.kubernetes.io/component'] in ['api', 'web'] &&
+         object.metadata.name == 'swisscoverage-' + object.spec.selector['app.kubernetes.io/component'])
+      message: GitHub's access keeps two Services, swisscoverage-api and swisscoverage-web, inside the cluster, each for its program's pods.
     - expression: >-
         request.kind.kind != 'Certificate' || !variables.creating ||
         (object.spec.secretName == 'swisscoverage-tls' && !has(object.spec.keystores))
@@ -220,9 +234,23 @@ spec:
              f.requestRedirect.hostname in ['swisscoverage.ch', 'swisscoverage.test']) &&
             !has(f.requestRedirect.port) && !has(f.requestRedirect.path))) &&
           (!has(r.backendRefs) || r.backendRefs.all(b,
-            b.name.startsWith('swisscoverage-') && !has(b.__namespace__) && !has(b.filters) &&
+            b.name in ['swisscoverage-api', 'swisscoverage-web'] && !has(b.__namespace__) && !has(b.filters) &&
             (!has(b.kind) || b.kind == 'Service') && (!has(b.group) || b.group == ''))))
       message: A route of GitHub's access redirects to HTTPS or to the website, or reaches the programs' Services, and nothing else.
+    # A route that reaches a program is served over HTTPS only, and the
+    # API's under /v1 only: its probes stay inside the cluster.
+    - expression: >-
+        request.kind.kind != 'HTTPRoute' || !variables.creating || !has(object.spec.rules) ||
+        ((!object.spec.rules.exists(r, has(r.backendRefs)) ||
+          (has(object.spec.parentRefs) &&
+           object.spec.parentRefs.all(p, has(p.sectionName) && p.sectionName == 'https'))) &&
+         object.spec.rules.all(r, !has(r.backendRefs) ||
+           !r.backendRefs.exists(b, b.name == 'swisscoverage-api') ||
+           (has(r.matches) && size(r.matches) > 0 && r.matches.all(m,
+             has(m.path) && has(m.path.value) &&
+             (!has(m.path.type) || m.path.type in ['PathPrefix', 'Exact']) &&
+             (m.path.value == '/v1' || m.path.value.startsWith('/v1/'))))))
+      message: A route of GitHub's access reaches a program over HTTPS only, and the API under /v1 only.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
