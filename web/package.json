@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "ASTRO_TELEMETRY_DISABLED=1 bun --bun astro dev",
     "build": "ASTRO_TELEMETRY_DISABLED=1 bun --bun astro build",
-    "preview": "bun ./dist/server/entry.mjs",
+    "preview": "bun ./server.ts",
     "check": "ASTRO_TELEMETRY_DISABLED=1 bun --bun astro check",
     "generate": "bun --bun openapi-typescript ../openapi.json --output src/api/schema.ts",
     "test": "bun test"

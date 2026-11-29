@@ -1,0 +1,15 @@
+# What the images are built from, and nothing else: the build context of
+# backend/Dockerfile and web/Dockerfile is the root of the repository. The
+# repository's history, local data and environment files stay out.
+*
+!backend/
+!web/
+!openapi.json
+
+**/node_modules/
+**/dist/
+**/.astro/
+**/.env*
+**/*.local
+**/.DS_Store
+backend/swisscoverage

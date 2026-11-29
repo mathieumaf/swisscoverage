@@ -207,6 +207,30 @@ The parser moved to Go, and the repository got its Go toolchain.
     cluster.
   - The daily import runs there on its own.
   - A deployment and a rollback have each been done once on purpose.
+- **In pull requests.** The step ships as this series, in this order: what
+  can be proved on this machine and in CI first, the cluster, which costs
+  money, once the chart has run on a throwaway one.
+  1. The two images, built and run in CI, and published to `ghcr.io` from
+     `main` (done).
+  2. The program ready for a cluster: health endpoints for the probes, one
+     database role each for the migrations, the import and the API, and an
+     address of its own for the website's server to reach the API.
+  3. The open decisions of step 6 settled in [decisions.md](decisions.md):
+     hostnames, nodes, Cloudflare's mode and what it caches, TLS, where the
+     backups go.
+  4. The Helm chart's database: CloudNativePG with PostGIS, its backups, its
+     roles, and the migrations before each deployment, installed in CI on a
+     throwaway cluster.
+  5. The Helm chart's applications: the API and the website, two replicas
+     each, the daily import, the ingress and the network policies, proved on
+     that throwaway cluster.
+  6. The cluster at Infomaniak, its operators, and an access for GitHub
+     limited to the application's namespace.
+  7. The deployment workflow, through the protected environment, and an alert
+     when the daily import fails.
+  8. DNS and Cloudflare.
+  9. The first deployment, a rollback on purpose, and the daily import
+     watched for several days.
 
 ## Version 0.2: history and assistants
 
