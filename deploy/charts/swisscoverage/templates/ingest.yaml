@@ -76,7 +76,16 @@ spec:
   egress:
     {{- include "swisscoverage.egressDatabase" . | nindent 4 }}
     {{- include "swisscoverage.egressDNS" . | nindent 4 }}
-    - ports:
+    # HTTPS outside the cluster's private ranges, whatever they are: the
+    # archive is on GitHub, whose addresses a network policy cannot name.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+        - ipBlock:
+            cidr: ::/0
+            except: ["fc00::/7", "fe80::/10"]
+      ports:
         - protocol: TCP
           port: 443
     {{- with .Values.ingest.extraEgress }}

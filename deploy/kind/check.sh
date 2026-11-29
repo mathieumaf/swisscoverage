@@ -160,9 +160,12 @@ grep -q 'id="snapshot"' "$work/body" || fail "the home page shows no snapshot"
 pass "the website answers over HTTPS, and renders a station with what the API says"
 
 # An identifier may hold a slash, as %2F: it reaches the API and the
-# website as it was sent, and each answers that it knows no such station,
-# rather than the Gateway redirecting to another path.
-[[ "$(https api.swisscoverage.test '/v1/stations/1_2_A%2FB')" == "404 " ]] ||
+# website as it was sent, rather than the Gateway redirecting to another
+# path, or passing on two segments, which the API's routes do not know.
+# The API says it knows no station with that identifier, and the website,
+# behind the same listener, answers its page for a missing one.
+[[ "$(https api.swisscoverage.test '/v1/stations/1_2_A%2FB')" == "404 " ]] &&
+  grep -q 'no station has this identifier' "$work/body" ||
   fail "the Gateway changes an identifier that holds a slash, for the API"
 [[ "$(https swisscoverage.test '/fr/stations/1_2_A%2FB')" == "404 " ]] ||
   fail "the Gateway changes an identifier that holds a slash, for the website"
@@ -199,8 +202,10 @@ probe web "$program=web" swisscoverage-api 8080 || fail "the website cannot reac
 ! probe web "$program=web" database-rw 5432 || fail "the website reaches the database"
 ! probe other check=other database-rw 5432 || fail "any pod reaches the database"
 ! probe other check=other swisscoverage-api 8080 || fail "any pod reaches the API"
+probe ingest "$program=ingest" github.com 443 || fail "the import cannot reach GitHub over HTTPS"
+! probe ingest "$program=ingest" kubernetes.default.svc 443 || fail "the import reaches the cluster's own addresses"
 "${kubectl[@]}" get networkpolicy swisscoverage-migrate >/dev/null || fail "the migrations have no network policy"
-pass "the database admits the API, not the website nor any other pod; the API admits the website only"
+pass "the database admits the API, not the website nor any other pod; the API admits the website only; the import reaches HTTPS outside the cluster only"
 
 # The base backup that the release asks for once installed runs on its own.
 archiving() {

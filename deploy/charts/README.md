@@ -126,7 +126,7 @@ database: read CloudNativePG's documentation on major upgrades first.
 - **Network policies.** The Gateway's proxies reach the website and the
   API; the website reaches the API; the API, the import and the migrations
   reach the database, which admits them and nothing else of the namespace;
-  the import also reaches HTTPS anywhere, for the archive. Every program
+  the import also reaches HTTPS outside the private ranges, for the archive. Every program
   reaches the cluster's DNS. Nothing else goes in or out of the programs.
 
 ## Restoring from the backups

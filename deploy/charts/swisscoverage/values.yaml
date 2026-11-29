@@ -75,7 +75,7 @@ ingest:
   # archive.
   args: []
   # Rules added to what the import may reach: the database, DNS, and HTTPS
-  # anywhere, for the archive on GitHub.
+  # outside the private ranges of addresses, for the archive on GitHub.
   extraEgress: []
   resources:
     requests:
