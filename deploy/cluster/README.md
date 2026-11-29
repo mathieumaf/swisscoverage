@@ -52,7 +52,8 @@ kubectl --context infomaniak-swisscoverage -n swisscoverage get cluster database
 ```
 
 The last command lists `swisscoverage_ingest` and `swisscoverage_api` once
-CloudNativePG has created both roles, which the first migrations need.
+CloudNativePG has created both roles, which the first migrations need: run
+it again until it names both, before going on.
 
 And the programs, with GitHub's access and the images that CI published
 from a commit of `main`. Until the hostnames point at the cluster (task 8
@@ -60,8 +61,9 @@ of step 6), Let's Encrypt cannot check them, so the certificate is the
 self-signed one:
 
 ```sh
-(umask 077 && deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage > <file>)
-HELM_DRIVER=configmap helm --kubeconfig <that file> -n swisscoverage \
+github="$(mktemp)" && trap 'rm -f "$github"' EXIT
+deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage >"$github"
+HELM_DRIVER=configmap helm --kubeconfig "$github" -n swisscoverage \
   upgrade --install swisscoverage deploy/charts/swisscoverage \
   --set images.backend=ghcr.io/mathieumaf/swisscoverage-backend:<commit> \
   --set images.web=ghcr.io/mathieumaf/swisscoverage-web:<commit> \
@@ -71,7 +73,8 @@ kubectl --context infomaniak-swisscoverage -n swisscoverage \
   wait gateway/swisscoverage --for=condition=Programmed --timeout=10m
 ```
 
-The file holds GitHub's token: delete it once done.
+`mktemp` makes a new file that only its owner reads, and the shell deletes
+it when it exits: it holds GitHub's token.
 
 `kubectl --context infomaniak-swisscoverage -n swisscoverage get gateway swisscoverage`
 then shows the load balancer's address, where the site answers with

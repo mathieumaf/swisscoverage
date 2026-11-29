@@ -237,8 +237,8 @@ as_github() {
   [[ "$output" == *"denied request"* ]] || fail "asking as GitHub's access failed otherwise: $output"
   return 1
 }
-# job <container lines>: a Job of the backend image, labelled as the
-# release's, which meets the namespace's security level.
+# job <container lines> [<pod labels>]: a Job of the backend image,
+# labelled as the release's, which meets the namespace's security level.
 job() {
   cat <<JOB
 apiVersion: batch/v1
@@ -248,6 +248,8 @@ metadata:
   labels: {app.kubernetes.io/instance: swisscoverage}
 spec:
   template:
+    metadata:
+      labels: {app.kubernetes.io/instance: swisscoverage${2:+, $2}}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -271,6 +273,20 @@ as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secret
 ! as_github patch service database-rw -p '{"metadata":{"annotations":{"check":"github"}}}' ||
   fail "GitHub's access changes the database's service"
 ! as_github delete networkpolicy database || fail "GitHub's access removes the database's network policy"
+! as_github create -f <(job "" "cnpg.io/cluster: database") ||
+  fail "a workload of GitHub's access passes for one of the database's instances"
+! as_github create -f <(job "          readinessProbe: {exec: {command: [/swisscoverage, openapi]}}") ||
+  fail "a workload of GitHub's access runs a program in a probe"
+! as_github create service loadbalancer check-github --tcp=443:8080 ||
+  fail "GitHub's access publishes a Service outside the Gateway"
+! as_github create -f <(printf '%s\n' 'apiVersion: cert-manager.io/v1' 'kind: Certificate' \
+  'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
+  'spec: {secretName: database-ca, dnsNames: [check.test], issuerRef: {kind: ClusterIssuer, name: kind-ca}}') ||
+  fail "a certificate of GitHub's access writes into the database's authority"
+! as_github create -f <(printf '%s\n' 'apiVersion: policy/v1' 'kind: PodDisruptionBudget' \
+  'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
+  'spec: {minAvailable: 2, selector: {matchLabels: {cnpg.io/cluster: database}}}') ||
+  fail "a disruption budget of GitHub's access holds the database's instances"
 pass "GitHub's access installs the programs; it and its workloads read no other secret, and leave the database alone"
 
 # The public cluster's own setup is valid against the operators' resources,
@@ -283,7 +299,7 @@ pass "the public cluster's GatewayClass and issuers are valid"
 # it meets the namespace's security level otherwise.
 if output="$("${kubectl[@]}" run check-root --restart=Never --dry-run=server \
   --image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3 \
-  --overrides='{"spec":{"securityContext":{"runAsUser":0,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"check-root","image":"ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' 2>&1)"; then
+  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":0,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"check-root","image":"ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' 2>&1)"; then
   fail "the namespace admits a pod that runs as root"
 fi
 [[ "$output" == *PodSecurity* && "$output" == *runAsUser=0* ]] || fail "a pod that runs as root was refused for another reason: $output"

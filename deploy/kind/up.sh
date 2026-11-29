@@ -30,12 +30,15 @@ deploy/operators.sh "$context"
 
 # The images, built for this machine, as docker compose builds them, and
 # tagged with what they hold: an image that changed replaces the pods of the
-# one before, and one that did not leaves them.
+# one before, and one that did not leaves them. They take the name of the
+# published images, the only ones GitHub's access may run
+# (deploy/cluster/github-policy.yaml), with a tag the registry never holds:
+# kind loads them, and nothing pushes them.
 images=()
 for image in backend web; do
   docker build --quiet -f "$image/Dockerfile" -t "swisscoverage-$image:local" . >/dev/null
   id="$(docker image inspect --format '{{.Id}}' "swisscoverage-$image:local")"
-  tag="swisscoverage-$image:${id:7:12}"
+  tag="ghcr.io/mathieumaf/swisscoverage-$image:kind-${id:7:12}"
   docker tag "swisscoverage-$image:local" "$tag"
   kind load docker-image --name "$name" "$tag"
   images+=(--set "images.$image=$tag")

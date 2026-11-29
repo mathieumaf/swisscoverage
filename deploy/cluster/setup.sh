@@ -42,7 +42,8 @@ if ! exists database-backups; then
   # inside ${...:?...} as the start of a quotation.
   key="${2:?the secret database-backups does not exist: give the files with the key and the secret of the object store}"
   secret="${3:?give the file with the secret of the object store}"
-  [[ -s "$key" && -s "$secret" ]] || { echo "the files of the key and the secret must exist and hold them" >&2; exit 1; }
+  [[ -n "$(tr -d '\r\n' <"$key")" && -n "$(tr -d '\r\n' <"$secret")" ]] ||
+    { echo "the files of the key and the secret must hold them" >&2; exit 1; }
   # Without the line break an editor may have left: it would sign every
   # request to the store wrong.
   "${kubectl[@]}" -n "$namespace" create secret generic database-backups \

@@ -1,17 +1,21 @@
 # What GitHub's access may put in the namespace, beyond what its Role lets
 # it touch. Whoever creates a workload can have it read any Secret of its
-# namespace, mounted or in its environment, and print it in a log; and the
-# database's release lives in the same namespace. So Kubernetes refuses,
-# from that account only:
+# namespace, and the database's release lives in the same namespace. So
+# Kubernetes refuses, from that account only:
 #
-# - a workload that runs another image than the project's, replaces its
-#   command, adds containers to run first, or names a service account;
+# - a workload that runs another image than the project's, or other code
+#   than its image's: a command of its own, containers added to run first,
+#   or a probe or a hook that runs a program;
 # - a workload that reads another Secret than the programs need: the
 #   passwords of the owner, the import and the API, and the database's
 #   certificate authority, its public certificate alone;
-# - a change to a Service, a network policy, a workload or a ConfigMap that
-#   is not the release `swisscoverage`'s or Helm's: the database's stay out
-#   of its reach.
+# - a workload whose pods are not the release's, or carry CloudNativePG's
+#   labels, which the database's Services and network policy trust;
+# - a Service that publishes more than inside the cluster, a disruption
+#   budget, a certificate, a Gateway or a route that reaches beyond the
+#   release's own;
+# - a change to any object that is not the release `swisscoverage`'s, or,
+#   for a ConfigMap, Helm's records: the database's stay out of its reach.
 #
 # The account remains the schema's owner through the migrations it runs,
 # which deploying them requires.
@@ -42,16 +46,33 @@ spec:
         apiVersions: ["*"]
         operations: [CREATE, UPDATE, DELETE]
         resources: [networkpolicies]
+      - apiGroups: [policy]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [poddisruptionbudgets]
+      - apiGroups: [cert-manager.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [certificates]
+      - apiGroups: [gateway.networking.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [gateways, httproutes]
   matchConditions:
     - name: github-deploy
       expression: request.userInfo.username == 'system:serviceaccount:swisscoverage:github-deploy'
   variables:
-    # The pod a workload would run, or null.
-    - name: pod
+    # The pod a workload would run, with its labels, or null.
+    - name: template
       expression: >-
         request.operation == 'DELETE' ? null :
-        request.kind.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec :
-        request.kind.kind in ['Deployment', 'Job'] ? object.spec.template.spec : null
+        request.kind.kind == 'CronJob' ? object.spec.jobTemplate.spec.template :
+        request.kind.kind in ['Deployment', 'Job'] ? object.spec.template : null
+    - name: pod
+      expression: "variables.template == null ? null : variables.template.spec"
+    # The release's name, which its objects carry as app.kubernetes.io/instance.
+    - name: release
+      expression: "'swisscoverage'"
     # Whether the object, as it is and as it was, belongs to the release
     # swisscoverage, or, for a ConfigMap, to Helm's records.
     - name: ours
@@ -59,32 +80,43 @@ spec:
         request.kind.kind == 'ConfigMap'
         ? ((request.operation == 'DELETE' || (has(object.metadata.labels) && 'owner' in object.metadata.labels && object.metadata.labels['owner'] == 'helm'))
           && (request.operation == 'CREATE' || (has(oldObject.metadata.labels) && 'owner' in oldObject.metadata.labels && oldObject.metadata.labels['owner'] == 'helm')))
-        : ((request.operation == 'DELETE' || (has(object.metadata.labels) && 'app.kubernetes.io/instance' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/instance'] == 'swisscoverage'))
-          && (request.operation == 'CREATE' || (has(oldObject.metadata.labels) && 'app.kubernetes.io/instance' in oldObject.metadata.labels && oldObject.metadata.labels['app.kubernetes.io/instance'] == 'swisscoverage')))
+        : ((request.operation == 'DELETE' || (has(object.metadata.labels) && 'app.kubernetes.io/instance' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/instance'] == variables.release))
+          && (request.operation == 'CREATE' || (has(oldObject.metadata.labels) && 'app.kubernetes.io/instance' in oldObject.metadata.labels && oldObject.metadata.labels['app.kubernetes.io/instance'] == variables.release)))
+    # Whether the request brings an object, whose content is then checked.
+    - name: creating
+      expression: "request.operation != 'DELETE'"
   validations:
     - expression: variables.ours
       message: GitHub's access changes only the objects of the release swisscoverage, and Helm's records.
+
+    # Workloads.
     - expression: >-
-        request.kind.kind != 'NetworkPolicy' || request.operation == 'DELETE' ||
-        (has(object.spec.podSelector.matchLabels) &&
-         'app.kubernetes.io/instance' in object.spec.podSelector.matchLabels &&
-         object.spec.podSelector.matchLabels['app.kubernetes.io/instance'] == 'swisscoverage')
-      message: A network policy of GitHub's access selects the programs' pods only.
+        variables.template == null ||
+        (has(variables.template.metadata.labels) &&
+         'app.kubernetes.io/instance' in variables.template.metadata.labels &&
+         variables.template.metadata.labels['app.kubernetes.io/instance'] == variables.release &&
+         !variables.template.metadata.labels.exists(k, k.startsWith('cnpg.io/')))
+      message: The pods of GitHub's access are the release's, and carry none of CloudNativePG's labels.
     - expression: >-
         variables.pod == null ||
         variables.pod.containers.all(c,
           c.image.startsWith('ghcr.io/mathieumaf/swisscoverage-backend:') ||
           c.image.startsWith('ghcr.io/mathieumaf/swisscoverage-backend@') ||
           c.image.startsWith('ghcr.io/mathieumaf/swisscoverage-web:') ||
-          c.image.startsWith('ghcr.io/mathieumaf/swisscoverage-web@') ||
-          c.image.startsWith('swisscoverage-backend:') ||
-          c.image.startsWith('swisscoverage-web:'))
+          c.image.startsWith('ghcr.io/mathieumaf/swisscoverage-web@'))
       message: A workload of GitHub's access runs the project's images only.
     - expression: >-
         variables.pod == null ||
-        (variables.pod.containers.all(c, !has(c.command) && !has(c.envFrom)) &&
-         !has(variables.pod.initContainers) && !has(variables.pod.ephemeralContainers))
-      message: A workload of GitHub's access keeps its image's command, and adds no container.
+        (variables.pod.containers.all(c, !has(c.command) && !has(c.envFrom) &&
+           (!has(c.livenessProbe) || !has(c.livenessProbe.exec)) &&
+           (!has(c.readinessProbe) || !has(c.readinessProbe.exec)) &&
+           (!has(c.startupProbe) || !has(c.startupProbe.exec)) &&
+           (!has(c.lifecycle) ||
+            ((!has(c.lifecycle.postStart) || !has(c.lifecycle.postStart.exec)) &&
+             (!has(c.lifecycle.preStop) || !has(c.lifecycle.preStop.exec))))) &&
+         !has(variables.pod.initContainers) && !has(variables.pod.ephemeralContainers) &&
+         !has(variables.pod.imagePullSecrets))
+      message: A workload of GitHub's access runs its image's own program, and nothing else.
     - expression: >-
         variables.pod == null ||
         variables.pod.containers.all(c, !has(c.env) || c.env.all(e,
@@ -95,7 +127,8 @@ spec:
         variables.pod == null || !has(variables.pod.volumes) ||
         variables.pod.volumes.all(v, has(v.emptyDir) ||
           (has(v.secret) && v.secret.secretName == 'database-ca' &&
-           has(v.secret.items) && v.secret.items.all(i, i.key == 'ca.crt')))
+           has(v.secret.items) && size(v.secret.items) > 0 &&
+           v.secret.items.all(i, i.key == 'ca.crt')))
       message: A workload of GitHub's access mounts the database's certificate authority, its certificate alone, and empty directories.
     - expression: >-
         variables.pod == null ||
@@ -103,6 +136,44 @@ spec:
          (!has(variables.pod.serviceAccount) || variables.pod.serviceAccount == 'default') &&
          has(variables.pod.automountServiceAccountToken) && !variables.pod.automountServiceAccountToken)
       message: A workload of GitHub's access runs without a service account's token.
+
+    # What selects or reaches pods, and publishes them.
+    - expression: >-
+        request.kind.kind != 'NetworkPolicy' || !variables.creating ||
+        (has(object.spec.podSelector.matchLabels) &&
+         'app.kubernetes.io/instance' in object.spec.podSelector.matchLabels &&
+         object.spec.podSelector.matchLabels['app.kubernetes.io/instance'] == variables.release)
+      message: A network policy of GitHub's access selects the programs' pods only.
+    - expression: >-
+        request.kind.kind != 'PodDisruptionBudget' || !variables.creating ||
+        (has(object.spec.selector) && has(object.spec.selector.matchLabels) &&
+         'app.kubernetes.io/instance' in object.spec.selector.matchLabels &&
+         object.spec.selector.matchLabels['app.kubernetes.io/instance'] == variables.release)
+      message: A disruption budget of GitHub's access selects the programs' pods only.
+    - expression: >-
+        request.kind.kind != 'Service' || !variables.creating ||
+        ((!has(object.spec.type) || object.spec.type == 'ClusterIP') &&
+         !has(object.spec.externalIPs) &&
+         has(object.spec.selector) && 'app.kubernetes.io/instance' in object.spec.selector &&
+         object.spec.selector['app.kubernetes.io/instance'] == variables.release)
+      message: A Service of GitHub's access answers inside the cluster only, for the programs' pods.
+    - expression: >-
+        request.kind.kind != 'Certificate' || !variables.creating ||
+        object.spec.secretName == 'swisscoverage-tls'
+      message: A certificate of GitHub's access goes into the secret swisscoverage-tls only.
+    - expression: >-
+        request.kind.kind != 'Gateway' || !variables.creating ||
+        ((!has(object.metadata.annotations) ||
+          !object.metadata.annotations.exists(k, k.startsWith('cert-manager.io/'))) &&
+         object.spec.listeners.all(l, !has(l.tls) || !has(l.tls.certificateRefs) ||
+           l.tls.certificateRefs.all(r, r.name == 'swisscoverage-tls' && !has(r.__namespace__))))
+      message: A Gateway of GitHub's access serves the certificate swisscoverage-tls only.
+    - expression: >-
+        request.kind.kind != 'HTTPRoute' || !variables.creating ||
+        !has(object.spec.rules) ||
+        object.spec.rules.all(r, !has(r.backendRefs) ||
+          r.backendRefs.all(b, b.name.startsWith('swisscoverage-') && !has(b.__namespace__)))
+      message: A route of GitHub's access reaches the programs' Services only.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
