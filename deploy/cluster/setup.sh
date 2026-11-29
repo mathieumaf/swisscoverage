@@ -20,7 +20,7 @@ namespace=swisscoverage
 deploy/operators.sh "$context"
 "${kubectl[@]}" apply -f deploy/cluster/public.yaml
 
-for manifest in namespace gateway-policy github-access; do
+for manifest in namespace gateway-policy github-access github-policy; do
   "${kubectl[@]}" apply -f "deploy/cluster/$manifest.yaml"
 done
 
@@ -42,8 +42,12 @@ if ! exists database-backups; then
   # inside ${...:?...} as the start of a quotation.
   key="${2:?the secret database-backups does not exist: give the files with the key and the secret of the object store}"
   secret="${3:?give the file with the secret of the object store}"
+  [[ -s "$key" && -s "$secret" ]] || { echo "the files of the key and the secret must exist and hold them" >&2; exit 1; }
+  # Without the line break an editor may have left: it would sign every
+  # request to the store wrong.
   "${kubectl[@]}" -n "$namespace" create secret generic database-backups \
-    --from-file=ACCESS_KEY_ID="$key" --from-file=ACCESS_SECRET_KEY="$secret"
+    --from-file=ACCESS_KEY_ID=<(tr -d '\r\n' <"$key") \
+    --from-file=ACCESS_SECRET_KEY=<(tr -d '\r\n' <"$secret")
 fi
 
 echo "The cluster of $context is set up. deploy/cluster/README.md says what comes next."

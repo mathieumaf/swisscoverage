@@ -63,7 +63,7 @@ jq -c -n \
 
 # The namespace, the Gateway's settings and GitHub's access, as in the
 # public cluster.
-for manifest in namespace gateway-policy github-access; do
+for manifest in namespace gateway-policy github-access github-policy; do
   "${kubectl[@]}" apply -f "deploy/cluster/$manifest.yaml" >/dev/null
 done
 
@@ -100,7 +100,7 @@ for _ in $(seq 60); do roles_ready && break || sleep 2; done
 roles_ready || { echo "CloudNativePG has not created the roles of the import and the API"; exit 1; }
 
 # The programs, installed as GitHub's deployment workflow installs them:
-# with its access, which reads no secret, and Helm's records in ConfigMaps.
+# with its access, whose Role reads no Secret, and Helm's records in ConfigMaps.
 deploy/cluster/github-kubeconfig.sh "$context" >"$work/github.yaml"
 chmod 600 "$work/github.yaml"
 HELM_DRIVER=configmap helm --kubeconfig "$work/github.yaml" --namespace "$namespace" \

@@ -35,6 +35,10 @@ spec:
               topologyKey: kubernetes.io/hostname
               whenUnsatisfiable: DoNotSchedule
               nodeTaintsPolicy: Honor
+              # While one node is drained, the second proxy waits for it,
+              # instead of joining the first on the other node, where it
+              # would stay once the drained node is back.
+              minDomains: 2
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: envoy

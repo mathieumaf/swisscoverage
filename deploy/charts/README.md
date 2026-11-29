@@ -29,12 +29,11 @@ them is done on purpose, with `kubectl`.
   ([decision 33](../../docs/decisions.md)), whose solver attaches its routes
   to the Gateway `swisscoverage`, on its listener `http`. cert-manager
   acts on such a solver only with its Gateway API support enabled, which
-  the manifest of `deploy/operators.sh` leaves off: the setup of the public
-  cluster turns it on.
+  `deploy/operators.sh` turns on.
 - Envoy Gateway's settings for that Gateway, which the chart does not hold
   since they are not the Gateway API's: a `ClientTrafficPolicy` that keeps
   escaped slashes as they come, as
-  [`deploy/kind/gateway-policy.yaml`](../kind/gateway-policy.yaml) does. A
+  [`deploy/cluster/gateway-policy.yaml`](../cluster/gateway-policy.yaml) does. A
   station's identifier may hold a slash, as `%2F`, which Envoy otherwise
   turns into a slash and redirects.
 - A network plugin that enforces network policies.
@@ -78,11 +77,20 @@ helm upgrade --install database deploy/charts/database -n swisscoverage \
 kubectl -n swisscoverage wait cluster/database --for=condition=Ready --timeout=10m
 kubectl -n swisscoverage get cluster database \
   -o jsonpath='{.status.managedRolesStatus.byStatus.reconciled}'
-helm upgrade --install swisscoverage deploy/charts/swisscoverage -n swisscoverage \
+HELM_DRIVER=configmap helm upgrade --install swisscoverage deploy/charts/swisscoverage -n swisscoverage \
   --set images.backend=ghcr.io/mathieumaf/swisscoverage-backend:<commit> \
   --set images.web=ghcr.io/mathieumaf/swisscoverage-web:<commit> --wait
 kubectl -n swisscoverage wait gateway/swisscoverage --for=condition=Programmed --timeout=5m
 ```
+
+Helm keeps the records of the release `swisscoverage` in ConfigMaps, as
+GitHub's access, whose Role reads no Secret, requires: every `helm` command on
+that release says `HELM_DRIVER=configmap`, or it finds no release, and
+would install a second one beside it. The release `database` keeps its
+records in Secrets, as Helm does by default, and only the maintainer's
+access touches it. A throwaway cluster made before the records moved
+holds the programs' release in Secrets: `kind delete cluster --name
+swisscoverage` and `deploy/kind/up.sh` start it again.
 
 Install the database first: the migrations of the second release connect to
 it, as its owner, over TLS checked against the cluster's own authority. The
@@ -92,7 +100,8 @@ once the third command lists both, `swisscoverage_ingest` and
 `swisscoverage_api`, as `deploy/kind/up.sh` does. Each upgrade of `swisscoverage` runs the migrations
 of its image first, in the job `swisscoverage-migrate`, whose logs stay
 until the next upgrade; when they fail, Helm stops, and nothing else of the
-release changes. `helm rollback swisscoverage` runs none: the schema stays
+release changes. `HELM_DRIVER=configmap helm rollback swisscoverage` runs
+none: the schema stays
 compatible with the previous version of the program.
 
 A new PostGIS image, in `image`, or new `parameters`, restart the replica

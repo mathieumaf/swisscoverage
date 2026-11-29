@@ -214,8 +214,10 @@ probe ingest "$program=ingest" github.com 443 || fail "the import cannot reach G
 "${kubectl[@]}" get networkpolicy swisscoverage-migrate >/dev/null || fail "the migrations have no network policy"
 pass "the database admits the API, not the website nor any other pod; the API admits the website only; the import reaches GitHub"
 
-# GitHub's access installs the programs, as up.sh did with it, and may not
-# read a secret, change the database, nor act in another namespace.
+# GitHub's access installs the programs, as up.sh did with it. Its Role
+# reads no Secret, changes no database resource, and acts nowhere else; and
+# the workloads it creates may not read the namespace's other Secrets, nor
+# run anything but the project's images (deploy/cluster/github-policy.yaml).
 github=system:serviceaccount:swisscoverage:github-deploy
 can() { kubectl --context "$context" auth can-i --as="$github" "$@" >/dev/null 2>&1; }
 can patch deployments -n "$namespace" || fail "GitHub's access cannot upgrade the programs"
@@ -225,7 +227,51 @@ can patch deployments -n "$namespace" || fail "GitHub's access cannot upgrade th
 ! can patch deployments -n kube-system || fail "GitHub's access acts in another namespace"
 [[ "$(kubectl --context "$context" -n "$namespace" get configmaps -l owner=helm,name=swisscoverage -o name | wc -l)" -ge 1 ]] ||
   fail "Helm's records of the programs are not in ConfigMaps"
-pass "GitHub's access installs the programs, and reads no secret nor changes the database"
+# as_github <description> <kubectl arguments>: what the account asks, tried
+# without being done. Prints the refusal, or nothing when it is allowed.
+as_github() {
+  local output
+  if output="$(kubectl --context "$context" -n "$namespace" --as="$github" "$@" --dry-run=server 2>&1)"; then
+    return 0
+  fi
+  [[ "$output" == *"denied request"* ]] || fail "asking as GitHub's access failed otherwise: $output"
+  return 1
+}
+# job <container lines>: a Job of the backend image, labelled as the
+# release's, which meets the namespace's security level.
+job() {
+  cat <<JOB
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: check-github
+  labels: {app.kubernetes.io/instance: swisscoverage}
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: check
+          image: $(jsonpath deployment/swisscoverage-api '.spec.template.spec.containers[0].image')
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+$1
+JOB
+}
+as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secretKeyRef: {name: database-api, key: password}}}]") ||
+  fail "GitHub's access cannot run the programs with their passwords"
+! as_github create -f <(job "          env: [{name: KEY, valueFrom: {secretKeyRef: {name: database-backups, key: ACCESS_SECRET_KEY}}}]") ||
+  fail "a workload of GitHub's access reads the backups' key"
+! as_github create -f <(job "          volumeMounts: [{name: s, mountPath: /s}]
+      volumes: [{name: s, secret: {secretName: database-ca}}]") ||
+  fail "a workload of GitHub's access mounts the private key of the database's authority"
+! as_github create -f <(job "          command: [/swisscoverage, openapi]") ||
+  fail "a workload of GitHub's access replaces its command"
+! as_github patch service database-rw -p '{"metadata":{"annotations":{"check":"github"}}}' ||
+  fail "GitHub's access changes the database's service"
+! as_github delete networkpolicy database || fail "GitHub's access removes the database's network policy"
+pass "GitHub's access installs the programs; it and its workloads read no other secret, and leave the database alone"
 
 # The public cluster's own setup is valid against the operators' resources,
 # though it is not applied here.
@@ -233,12 +279,14 @@ kubectl --context "$context" apply --dry-run=server --validate=strict -f deploy/
   fail "deploy/cluster/public.yaml is not valid"
 pass "the public cluster's GatewayClass and issuers are valid"
 
-# A pod that runs as root is refused in the namespace.
-if "${kubectl[@]}" run check-root --restart=Never --dry-run=server \
+# A pod that runs as root is refused in the namespace, and for that alone:
+# it meets the namespace's security level otherwise.
+if output="$("${kubectl[@]}" run check-root --restart=Never --dry-run=server \
   --image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3 \
-  --overrides='{"spec":{"securityContext":{"runAsUser":0}}}' >/dev/null 2>&1; then
+  --overrides='{"spec":{"securityContext":{"runAsUser":0,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"check-root","image":"ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' 2>&1)"; then
   fail "the namespace admits a pod that runs as root"
 fi
+[[ "$output" == *PodSecurity* && "$output" == *runAsUser=0* ]] || fail "a pod that runs as root was refused for another reason: $output"
 pass "the namespace refuses a pod that runs as root"
 
 # The base backup that the release asks for once installed runs on its own.

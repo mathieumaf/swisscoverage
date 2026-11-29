@@ -1,10 +1,11 @@
 # The access GitHub's deployment workflow gets: a service account of the
 # application's namespace, which may install and upgrade the release
-# `swisscoverage` there, and nothing else. It reads no secret: Helm keeps
-# that release's records in ConfigMaps (HELM_DRIVER=configmap), and the
-# chart creates no Secret, so the passwords of the namespace stay out of
-# its reach. It cannot touch the database's release, the cluster's
-# operators, nor any other namespace.
+# `swisscoverage` there, and nothing else. Its Role gives it no Secret:
+# Helm keeps that release's records in ConfigMaps (HELM_DRIVER=configmap),
+# and the chart creates no Secret. It cannot touch the database's
+# resources, the cluster's operators, nor any other namespace. The
+# workloads it creates could still read the namespace's Secrets, which
+# github-policy.yaml prevents: they read only what the programs need.
 apiVersion: v1
 kind: ServiceAccount
 metadata:

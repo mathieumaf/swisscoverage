@@ -436,8 +436,11 @@ An arrow goes from the one that calls to the one that answers.
   there: CloudNativePG creates the owner's, and whoever sets the cluster up
   the import's and the API's, as secrets that the charts name and do not
   create. GitHub holds only an access limited to the application's namespace,
-  which upgrades the release `swisscoverage`, keeps Helm's records in
-  ConfigMaps, and reads no Secret.
+  which upgrades the release `swisscoverage` and keeps Helm's records in
+  ConfigMaps. Its Role reads no Secret, and an admission policy lets its
+  workloads run the project's images only, read the Secrets the programs
+  need and no other, and leave the database's resources alone. Through
+  the migrations, it remains the schema's owner.
 - **The database** runs as two instances, a primary and a replica, so that
   draining a node interrupts the API for about half a minute only, while
   the primary moves to the other instance ([decision 31](decisions.md)),

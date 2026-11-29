@@ -255,9 +255,12 @@ the current task, and the throwaway cluster ran the same first. Then:
 
 - Reading what runs is allowed: `get`, `describe`, `logs`, `events`,
   `auth can-i`, `helm status` and `helm history`, for anything but Secrets.
-- Changing it goes through `deploy/cluster/setup.sh`, `helm upgrade` of one
-  of the two releases with the values of `deploy/cluster`, or the deployment
-  workflow once it exists.
+- Changing it goes through `deploy/cluster/setup.sh`; `helm upgrade` of the
+  release `database` with `deploy/cluster/database.yaml`, with the
+  maintainer's access; `HELM_DRIVER=configmap helm upgrade` of the release
+  `swisscoverage`, with GitHub's access, which
+  `deploy/cluster/github-kubeconfig.sh` writes to a file only its owner
+  reads, deleted once done; or the deployment workflow once it exists.
 
 Everything above is safe: the downloads are public, read-only files, what is
 written goes to the working tree, to the local database or to Docker on this
@@ -297,8 +300,10 @@ Off limits:
   `kubectl` against any cluster but the throwaway one, `kind-swisscoverage`,
   and the public one, `infomaniak-swisscoverage`, as above. The charts
   change a database and the operators change a whole cluster.
-- On the public cluster, even approved: reading a Secret, or printing a
-  kubeconfig or a token where it would be kept; `helm uninstall`,
+- On the public cluster, even approved: reading or printing a Secret's
+  content, other than through `deploy/cluster/setup.sh` and
+  `deploy/cluster/github-kubeconfig.sh`; keeping a kubeconfig or a token
+  anywhere but a file only its owner reads, deleted once done; `helm uninstall`,
   `helm rollback` of the release `database`, deleting the namespace, the
   `Cluster`, a volume or a backup; and creating the cluster's resources
   outside `deploy/cluster` and the charts.

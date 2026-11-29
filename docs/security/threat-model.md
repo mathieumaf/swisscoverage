@@ -89,8 +89,10 @@ into a map, a public API and an MCP server.
   database and HTTPS, for the archive.
   CI installs both charts, with the operators of `deploy/operators.sh`,
   each manifest checked against its checksum, in a throwaway cluster on the
-  runner (`deploy/kind`), and checks these promises there. No public
-  cluster exists yet.
+  runner (`deploy/kind`), and checks these promises there.
+- The public cluster, at Infomaniak (`deploy/cluster`), runs both releases
+  behind its load balancer's address. No hostname points at it yet, and
+  nothing deploys to it on its own yet: the maintainer does, by hand.
 - The daily archive, in a separate repository,
   [`mathieumaf/swisscoverage-data`](https://github.com/mathieumaf/swisscoverage-data).
   A scheduled workflow there downloads OFCOM's file, commits it in a
@@ -103,15 +105,14 @@ into a map, a public API and an MCP server.
 list is an assumption until the code exists, and is marked _unverified_ below.
 
 - The rest of the backend: `mcp`, the MCP server, as another command of the
-  same program. `serve`, `ingest` and `migrate` exist, and are not deployed
-  anywhere yet.
+  same program.
 - The MCP server. Like the website, it is a client of the public API over
   HTTP and has no access to the database.
-- The charts above, installed on the public cluster.
 - Cloudflare in front of every public hostname, for DNS and as a CDN.
 
-Nothing is deployed. There are no users, accounts, credentials or stored
-personal data.
+The public cluster runs, and its load balancer's address answers anyone,
+with a certificate no browser trusts until the hostnames point at it. There
+are no users, accounts or stored personal data.
 
 ## Assets
 
@@ -171,8 +172,8 @@ personal data.
    same run built and ran, passed as an artifact; a pull request's run never
    saves one. Who may push to `main` is branch protection's (boundary 2).
 4. **Internet → API.** Requests cross into SQL queries. Enforced today in
-   `backend/internal/api` and the `serve` command, and not yet exposed to the
-   internet, since nothing is deployed:
+   `backend/internal/api` and the `serve` command, and exposed to the
+   internet at the public cluster's address:
    - every parameter is validated against the types the contract comes from:
      ranges, vocabularies, lengths, and the pairs that go together, such as a
      point's latitude and longitude. NaN and infinities are refused. An
@@ -307,8 +308,15 @@ personal data.
   images, which the `publish` job does, and anything against the public
   cluster: with its administrator kubeconfig, which the maintainer keeps
   and which `AGENTS.md` limits, and with GitHub's access, which may upgrade
-  the release `swisscoverage` and nothing else: it reads no Secret, cannot
-  change the database, grant rights, or act outside the namespace. The
+  the release `swisscoverage` and nothing else. Its Role reads no Secret,
+  changes no resource of the database, grants no right, and acts in no other
+  namespace. A workload can read any Secret of its namespace, which holds
+  the database's too: an admission policy (`deploy/cluster/github-policy.yaml`)
+  lets the account's workloads run the project's images only, with their
+  own command, read the passwords of the owner, the import and the API and
+  the authority's certificate, and nothing else, such as the backups' key
+  or the authority's private key. Through the migrations it runs, the
+  account remains the schema's owner, as deploying them requires. The
   Kubernetes API of the cluster answers on the internet, protected by those
   credentials: Infomaniak can limit it to a list of addresses, which
   GitHub's runners, whose addresses vary, would not pass. Whether to limit
@@ -338,7 +346,8 @@ personal data.
   self-hosted OpenFreeMap removes the third party, if that becomes needed.
 - **Images without signature or provenance.** A tag on `ghcr.io` can be
   replaced by whoever can write the packages: the maintainer and the
-  `publish` job. Accepted while nothing deploys them; the deployment will
+  `publish` job. Accepted while the maintainer deploys them by hand, from
+  the commit they were built from; the deployment workflow will
   name each image by its digest, which the summary of `publish` lists. A
   package that the registry creates is private until the maintainer makes it
   public, a setting that does not show in a diff.

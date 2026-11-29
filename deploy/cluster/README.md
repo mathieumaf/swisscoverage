@@ -13,7 +13,8 @@ namespace, Gateway settings and GitHub access, to prove them first.
 | `public.yaml`          | The `GatewayClass` of the Gateway, behind Infomaniak's load balancer, with two proxies; the issuers of Let's Encrypt, and a self-signed one. |
 | `namespace.yaml`       | The namespace `swisscoverage`, which refuses any pod below Kubernetes' restricted security level.                                            |
 | `gateway-policy.yaml`  | Envoy Gateway's settings for the Gateway: escaped slashes kept as they come.                                                                 |
-| `github-access.yaml`   | GitHub's access: a service account that may upgrade the release `swisscoverage`, and reads no secret.                                        |
+| `github-access.yaml`   | GitHub's access: a service account that may upgrade the release `swisscoverage`, and whose Role reads no Secret.                             |
+| `github-policy.yaml`   | What that access may run: the project's images, with the Secrets the programs need, and none of the database's resources.                    |
 | `github-kubeconfig.sh` | Prints the kubeconfig of that access, for GitHub's protected environment.                                                                    |
 | `database.yaml`        | The values of the release `database`: the backups in Infomaniak's object storage in Geneva.                                                  |
 
@@ -46,7 +47,12 @@ helm --kube-context infomaniak-swisscoverage -n swisscoverage \
   upgrade --install database deploy/charts/database -f deploy/cluster/database.yaml --wait
 kubectl --context infomaniak-swisscoverage -n swisscoverage \
   wait cluster/database --for=condition=Ready --timeout=10m
+kubectl --context infomaniak-swisscoverage -n swisscoverage get cluster database \
+  -o jsonpath='{.status.managedRolesStatus.byStatus.reconciled}'
 ```
+
+The last command lists `swisscoverage_ingest` and `swisscoverage_api` once
+CloudNativePG has created both roles, which the first migrations need.
 
 And the programs, with GitHub's access and the images that CI published
 from a commit of `main`. Until the hostnames point at the cluster (task 8
@@ -54,14 +60,18 @@ of step 6), Let's Encrypt cannot check them, so the certificate is the
 self-signed one:
 
 ```sh
-deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage > <file only you read>
+(umask 077 && deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage > <file>)
 HELM_DRIVER=configmap helm --kubeconfig <that file> -n swisscoverage \
   upgrade --install swisscoverage deploy/charts/swisscoverage \
   --set images.backend=ghcr.io/mathieumaf/swisscoverage-backend:<commit> \
   --set images.web=ghcr.io/mathieumaf/swisscoverage-web:<commit> \
   --set images.pullPolicy=Always \
   --set gateway.issuer.name=self-signed --wait
+kubectl --context infomaniak-swisscoverage -n swisscoverage \
+  wait gateway/swisscoverage --for=condition=Programmed --timeout=10m
 ```
+
+The file holds GitHub's token: delete it once done.
 
 `kubectl --context infomaniak-swisscoverage -n swisscoverage get gateway swisscoverage`
 then shows the load balancer's address, where the site answers with
@@ -101,7 +111,8 @@ Set up on 29 November 2026, in Geneva's Data Center 3, with Kubernetes
 Once the hostnames point at Cloudflare and Cloudflare proxies them (task 8
 of step 6), the Gateway's Service accepts Cloudflare's addresses alone
 ([decision 36](../../docs/decisions.md)): their list, from
-`https://www.cloudflare.com/ips-v4` and `https://www.cloudflare.com/ips-v6`,
-goes under `envoyService.loadBalancerSourceRanges` in `public.yaml`, which
-`kubectl apply` puts in place. To serve without Cloudflare, remove it and
-apply the file again.
+`https://www.cloudflare.com/ips-v4`, goes under
+`envoyService.loadBalancerSourceRanges` in `public.yaml`, which
+`kubectl apply` puts in place. The load balancer has an IPv4 address only,
+so Cloudflare's IPv6 ranges have no place there. To serve without
+Cloudflare, remove the list and apply the file again.

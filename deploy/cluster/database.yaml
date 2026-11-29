@@ -5,12 +5,14 @@
 # What an instance uses, measured on the cluster: about 220 MiB, the archive
 # loaded. Each node of 4 GB leaves 2.4 GiB to the pods, and one node must
 # hold the primary while the other is drained (decision 30).
+# The memory requested is the memory allowed, as the chart's default, so
+# that the database is the last to go when a node runs short.
 resources:
   requests:
     cpu: 250m
     memory: 512Mi
   limits:
-    memory: 1Gi
+    memory: 512Mi
 parameters:
   shared_buffers: 128MB
 
