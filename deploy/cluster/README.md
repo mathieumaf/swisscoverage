@@ -61,6 +61,7 @@ of step 6), Let's Encrypt cannot check them, so the certificate is the
 self-signed one:
 
 ```sh
+(
 github="$(mktemp)" && trap 'rm -f "$github"' EXIT
 deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage >"$github"
 HELM_DRIVER=configmap helm --kubeconfig "$github" -n swisscoverage \
@@ -69,12 +70,13 @@ HELM_DRIVER=configmap helm --kubeconfig "$github" -n swisscoverage \
   --set images.web=ghcr.io/mathieumaf/swisscoverage-web:<commit> \
   --set images.pullPolicy=Always \
   --set gateway.issuer.name=self-signed --wait
+)
 kubectl --context infomaniak-swisscoverage -n swisscoverage \
   wait gateway/swisscoverage --for=condition=Programmed --timeout=10m
 ```
 
-`mktemp` makes a new file that only its owner reads, and the shell deletes
-it when it exits: it holds GitHub's token.
+`mktemp` makes a new file that only its owner reads, and the subshell
+deletes it when the upgrade ends: it holds GitHub's token.
 
 `kubectl --context infomaniak-swisscoverage -n swisscoverage get gateway swisscoverage`
 then shows the load balancer's address, where the site answers with

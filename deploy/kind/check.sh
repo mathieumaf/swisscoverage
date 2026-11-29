@@ -237,8 +237,9 @@ as_github() {
   [[ "$output" == *"denied request"* ]] || fail "asking as GitHub's access failed otherwise: $output"
   return 1
 }
-# job <container lines> [<pod labels>]: a Job of the backend image,
-# labelled as the release's, which meets the namespace's security level.
+# job <container lines> [<pod labels>] [<deployment>]: a Job of the image
+# of the API, or of another deployment, labelled as the release's, which
+# meets the namespace's security level.
 job() {
   cat <<JOB
 apiVersion: batch/v1
@@ -256,7 +257,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: check
-          image: $(jsonpath deployment/swisscoverage-api '.spec.template.spec.containers[0].image')
+          image: $(jsonpath "deployment/${3:-swisscoverage-api}" '.spec.template.spec.containers[0].image')
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
 $1
 JOB
@@ -277,8 +278,16 @@ as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secret
   fail "a workload of GitHub's access passes for one of the database's instances"
 ! as_github create -f <(job "          readinessProbe: {exec: {command: [/swisscoverage, openapi]}}") ||
   fail "a workload of GitHub's access runs a program in a probe"
-! as_github create service loadbalancer check-github --tcp=443:8080 ||
+! as_github create -f <(job "          env: [{name: BUN_OPTIONS, value: --eval=process.exit(0)}]" "" swisscoverage-web) ||
+  fail "a workload of GitHub's access runs code its image did not ship"
+! as_github create -f <(printf '%s\n' 'apiVersion: v1' 'kind: Service' \
+  'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
+  'spec: {type: LoadBalancer, selector: {app.kubernetes.io/instance: swisscoverage}, ports: [{port: 443}]}') ||
   fail "GitHub's access publishes a Service outside the Gateway"
+! as_github create -f <(printf '%s\n' 'apiVersion: gateway.networking.k8s.io/v1' 'kind: Gateway' \
+  'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
+  'spec: {gatewayClassName: envoy, listeners: [{name: http, protocol: HTTP, port: 80}]}') ||
+  fail "GitHub's access adds a Gateway, with a load balancer of its own"
 ! as_github create -f <(printf '%s\n' 'apiVersion: cert-manager.io/v1' 'kind: Certificate' \
   'metadata: {name: check-github, labels: {app.kubernetes.io/instance: swisscoverage}}' \
   'spec: {secretName: database-ca, dnsNames: [check.test], issuerRef: {kind: ClusterIssuer, name: kind-ca}}') ||
