@@ -77,7 +77,7 @@ services:
   net:
     profiles: [app]
     # The tag is for people, the digest is what runs.
-    image: registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+    image: registry.k8s.io/pause:3.10.2@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:4321:4321"
