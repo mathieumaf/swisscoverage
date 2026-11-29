@@ -127,7 +127,9 @@ func ingest(
 		if err != nil {
 			return fmt.Errorf("the snapshot published at %s: %w", published, err)
 		}
-		sites := len(parsed.Stations)
+		// The index counts the features of the file, the stations the parser
+		// leaves out for their position included.
+		sites := parsed.Features
 		if sites != snapshot.Sites {
 			return fmt.Errorf("the snapshot published at %s has %d sites, and the index says %d",
 				published, sites, snapshot.Sites)

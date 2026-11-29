@@ -159,12 +159,17 @@ type MobileStation struct {
 
 // MobileStations is what one snapshot of the dataset contains.
 type MobileStations struct {
-	// Stations holds every feature of the file, in the file's order.
+	// Features is the number of features in the file: the stations returned
+	// and the ones left out because their position is far from Switzerland.
+	Features int `json:"features"`
+	// Stations holds the features of the file, in the file's order, except
+	// those whose position is far from Switzerland.
 	Stations []MobileStation `json:"stations"`
 	// Warnings lists the values the parser did not recognise. The station is
 	// still returned, with the field set to unknown, nil or an empty list,
 	// so one new upstream label never blocks an import. Callers decide
-	// whether warnings should fail their run.
+	// whether warnings should fail their run. A station whose position is far
+	// from Switzerland is the exception: it is left out, with a warning.
 	Warnings []string `json:"warnings"`
 }
 
@@ -181,6 +186,26 @@ func formatErrorf(format string, args ...any) error {
 }
 
 const expectedCRS = "EPSG:2056"
+
+// The positions the parser accepts, in LV95: Switzerland's extent, from
+// Chancy to Val Müstair and from Chiasso to Bargen, widened by about 15 km on
+// each side. OFCOM publishes sites beyond the border, a few kilometres from
+// it, such as those of foreign operators: they are within. A position with
+// east and north swapped, in another unit or in another reference system is
+// hundreds of kilometres away, and stored, it would be published there.
+const (
+	minEast  = 2_470_000
+	maxEast  = 2_850_000
+	minNorth = 1_060_000
+	maxNorth = 1_310_000
+)
+
+// maxFarStations is how many stations may lie outside those bounds before the
+// whole file is refused. A few are mistakes in their own records, and leaving
+// them out keeps the rest of the file. Many are a mistake in the file, such as
+// swapped axes: leaving them out would end each of them in the history, for
+// good, and as many would appear again once the file is fixed.
+const maxFarStations = 10
 
 var operators = map[string]Operator{
 	"Swisscom": OperatorSwisscom,
@@ -226,10 +251,11 @@ var (
 
 // ParseMobileStations parses a whole snapshot of the dataset.
 //
-// It returns a *FormatError when data is not a FeatureCollection in LV95 or
-// when a feature lacks a field every station has. Coordinates read in the
-// wrong reference system would be silently wrong, so that case stops the run
-// instead of adding warnings.
+// It returns a *FormatError when data is not a FeatureCollection in LV95, when
+// a feature lacks a field every station has, or when more than
+// maxFarStations positions are far from Switzerland. Coordinates read in the
+// wrong reference system, or with their axes swapped, would be silently
+// wrong, so those cases stop the run instead of adding warnings.
 func ParseMobileStations(data []byte) (MobileStations, error) {
 	// Keys are matched exactly, as GeoJSON spells them: decoding into a map
 	// does not fold case the way decoding into a struct would.
@@ -258,13 +284,28 @@ func ParseMobileStations(data []byte) (MobileStations, error) {
 	}
 
 	parsed := MobileStations{
+		Features: len(features),
 		Stations: make([]MobileStation, 0, len(features)),
 		Warnings: []string{},
 	}
+	far := 0
 	for index, feature := range features {
 		station, err := parseFeature(feature, index, &parsed.Warnings)
 		if err != nil {
 			return MobileStations{}, err
+		}
+		if !nearSwitzerland(station.LV95) {
+			far++
+			if far > maxFarStations {
+				return MobileStations{}, formatErrorf(
+					"more than %d positions are far from Switzerland in %s, such as %s at %s: "+
+						"the file may have its axes swapped or another reference system",
+					maxFarStations, expectedCRS, station.Name, formatPosition(station.LV95))
+			}
+			parsed.Warnings = append(parsed.Warnings, fmt.Sprintf(
+				"%s: the position %s is far from Switzerland, the station is left out",
+				station.Name, formatPosition(station.LV95)))
+			continue
 		}
 		parsed.Stations = append(parsed.Stations, station)
 	}
@@ -467,6 +508,19 @@ func readPosition(value any, where string) (LV95, error) {
 		}
 	}
 	return LV95{}, formatErrorf("%s has no point geometry", where)
+}
+
+// nearSwitzerland reports whether a position is within the bounds the parser
+// accepts.
+func nearSwitzerland(position LV95) bool {
+	return position.East >= minEast && position.East <= maxEast &&
+		position.North >= minNorth && position.North <= maxNorth
+}
+
+// formatPosition writes a position as east, north, the way it is published.
+func formatPosition(position LV95) string {
+	return strconv.FormatFloat(position.East, 'f', -1, 64) + ", " +
+		strconv.FormatFloat(position.North, 'f', -1, 64)
 }
 
 func readCRS(value any) (string, bool) {

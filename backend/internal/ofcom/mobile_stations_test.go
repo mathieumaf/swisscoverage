@@ -372,6 +372,7 @@ func TestParseMobileStationsInput(t *testing.T) {
 		document := sampleDocument(t)
 		document["features"] = []any{}
 		wantEqual(t, parse(t, encode(t, document)), MobileStations{
+			Features: 0,
 			Stations: []MobileStation{},
 			Warnings: []string{},
 		})
@@ -426,6 +427,96 @@ func TestParseMobileStationsInput(t *testing.T) {
 			feature["geometry"].(map[string]any)["coordinates"] = []any{2676878.25, 1246069.5, 431}
 		})
 		wantEqual(t, parse(t, data).Stations[0].LV95, LV95{East: 2676878.25, North: 1246069.5})
+	})
+
+	t.Run("keeps a position beyond the border, near Switzerland", func(t *testing.T) {
+		// Each corner of the bounds, and a real site on Reichenau, in
+		// Germany, about 1.5 km from the border.
+		for _, position := range []LV95{
+			{East: 2_470_000, North: 1_060_000},
+			{East: 2_850_000, North: 1_310_000},
+			{East: 2_722_481, North: 1_283_373},
+		} {
+			result := parse(t, firstFeatureWith(t, func(feature map[string]any) {
+				feature["geometry"].(map[string]any)["coordinates"] = []any{position.East, position.North}
+			}))
+
+			wantEqual(t, result.Features, 1)
+			wantEqual(t, len(result.Stations), 1)
+			wantEqual(t, result.Stations[0].LV95, position)
+			wantEqual(t, result.Warnings, []string{})
+		}
+	})
+
+	t.Run("leaves out a position far from Switzerland, with a warning", func(t *testing.T) {
+		for _, test := range []struct {
+			coordinates string
+			printed     string
+		}{
+			// East and north swapped: 58.38° N, 15.50° W once converted.
+			{`[1246069, 2676878]`, "1246069, 2676878"},
+			{`[1e300, -1e300]`, "1" + strings.Repeat("0", 300) + ", -1" + strings.Repeat("0", 300)},
+			// In WGS84 under an LV95 header.
+			{`[8.54, 47.37]`, "8.54, 47.37"},
+			// Just beyond the bounds.
+			{`[2469999.5, 1200000]`, "2469999.5, 1200000"},
+			{`[2700000, 1310001]`, "2700000, 1310001"},
+			{`[2850001, 1200000]`, "2850001, 1200000"},
+			{`[2700000, 1059999]`, "2700000, 1059999"},
+		} {
+			document := sampleDocument(t)
+			features := document["features"].([]any)
+			features[0].(map[string]any)["geometry"] = map[string]any{
+				"type":        "Point",
+				"coordinates": json.RawMessage(test.coordinates),
+			}
+			result := parse(t, encode(t, document))
+
+			wantEqual(t, result.Features, len(features))
+			wantEqual(t, len(result.Stations), len(features)-1)
+			for _, station := range result.Stations {
+				if station.Name == "Swisscom BIFO" {
+					t.Errorf("%s: got the station, want it left out", test.coordinates)
+				}
+			}
+			wantEqual(t, result.Warnings, []string{
+				"Swisscom BIFO: the position " + test.printed +
+					" is far from Switzerland, the station is left out",
+			})
+		}
+	})
+
+	t.Run("refuses a file with more than a few positions far from Switzerland", func(t *testing.T) {
+		// The sample, repeated, with east and north swapped in the first
+		// far features.
+		withFar := func(far int) []byte {
+			document := sampleDocument(t)
+			sample := document["features"].([]any)
+			var features []any
+			for index := range 2 * len(sample) {
+				var feature map[string]any
+				if err := json.Unmarshal(encode(t, sample[index%len(sample)]), &feature); err != nil {
+					t.Fatal(err)
+				}
+				if index < far {
+					geometry := feature["geometry"].(map[string]any)
+					coordinates := geometry["coordinates"].([]any)
+					geometry["coordinates"] = []any{coordinates[1], coordinates[0]}
+				}
+				features = append(features, feature)
+			}
+			document["features"] = features
+			return encode(t, document)
+		}
+
+		result := parse(t, withFar(maxFarStations))
+		wantEqual(t, result.Features, 18)
+		wantEqual(t, len(result.Stations), 18-maxFarStations)
+		wantEqual(t, len(result.Warnings), maxFarStations)
+
+		wantFormatError(t, withFar(maxFarStations+1),
+			"more than 10 positions are far from Switzerland in EPSG:2056, such as Salt TI_3787A at ")
+		wantFormatError(t, withFar(18), "the file may have its axes swapped or another reference system")
 	})
 
 	t.Run("reports a technology list that runs over several lines", func(t *testing.T) {

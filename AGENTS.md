@@ -66,7 +66,9 @@ It prints about `23000 stations, 0 warnings`, then the counts per operator,
 kind and technology, and exits 0. It exits with an error when the download
 fails or the file is not the dataset. Warnings do not change the exit status:
 read the first line. A warning means the file contains a label the parser does
-not know: add it, with a sample taken from that file.
+not know: add it, with a sample taken from that file. A warning that a position
+is far from Switzerland is not a label: the station is left out, and a person
+checks the file.
 
 To show that a parser change alters nothing else, save that file once, run
 `swisscoverage parse -json <file>` before and after the change, and compare the
