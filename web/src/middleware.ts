@@ -15,14 +15,9 @@ export const onRequest = defineMiddleware(async (_context, next) => {
   if (response.headers.has("Cache-Control")) {
     return response;
   }
-  const cacheControl = response.status < 400 ? "no-cache" : "no-store";
-  try {
-    response.headers.set("Cache-Control", cacheControl);
-    return response;
-  } catch {
-    // The headers of a response made by Response.redirect cannot change.
-    const copy = new Response(response.body, response);
-    copy.headers.set("Cache-Control", cacheControl);
-    return copy;
-  }
+  response.headers.set(
+    "Cache-Control",
+    response.status < 400 ? "no-cache" : "no-store",
+  );
+  return response;
 });

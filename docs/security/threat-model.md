@@ -91,8 +91,13 @@ into a map, a public API and an MCP server.
   each manifest checked against its checksum, in a throwaway cluster on the
   runner (`deploy/kind`), and checks these promises there.
 - The public cluster, at Infomaniak (`deploy/cluster`), runs both releases
-  behind its load balancer's address. No hostname points at it yet, and
-  nothing deploys to it on its own yet: the maintainer does, by hand.
+  behind its load balancer, which accepts Cloudflare's addresses alone and
+  serves a certificate from Let's Encrypt. The workflow Deploy deploys to
+  it, once the maintainer approves.
+- Cloudflare in front of every public hostname, for DNS and as a proxy:
+  it checks the origin's certificate in Full (strict) mode, keeps the
+  static files, follows the `Cache-Control` of the website and the API, and
+  limits the requests of each address to the API.
 - The daily archive, in a separate repository,
   [`mathieumaf/swisscoverage-data`](https://github.com/mathieumaf/swisscoverage-data).
   A scheduled workflow there downloads OFCOM's file, commits it in a
@@ -108,11 +113,9 @@ list is an assumption until the code exists, and is marked _unverified_ below.
   same program.
 - The MCP server. Like the website, it is a client of the public API over
   HTTP and has no access to the database.
-- Cloudflare in front of every public hostname, for DNS and as a CDN.
 
-The public cluster runs, and its load balancer's address answers anyone,
-with a certificate no browser trusts until the hostnames point at it. There
-are no users, accounts or stored personal data.
+The public site answers on its hostnames, through Cloudflare. There are no
+users, accounts or stored personal data.
 
 ## Assets
 
@@ -248,17 +251,18 @@ are no users, accounts or stored personal data.
    the migrations, so this holds only if each deployment gets its own
    credentials and network access, and if the MCP package cannot import the
    database code.
-7. **Internet → Cloudflare → cluster.** _Unverified._ Cloudflare will
-   terminate visitors' TLS and forward requests to the cluster. It then sees
-   all visitor traffic, and a response it caches is served without reaching
-   the cluster. Nothing private may ever be sent with a header that allows
-   caching, and the cluster should accept traffic only from where it is meant
-   to come. The API sends `Cache-Control: public` on successful responses,
-   which hold public data only, and `no-store` on errors. Decided: Cloudflare
-   checks the origin's certificate, from Let's Encrypt, in Full (strict) mode,
-   a certificate browsers trust too, so the origin can serve them directly
-   once any restriction to Cloudflare is lifted
-   ([decisions 32 and 33](../decisions.md)). Decided and tried: the origin
+7. **Internet → Cloudflare → cluster.** Cloudflare terminates visitors'
+   TLS and forwards requests to the cluster. It sees all visitor traffic,
+   and a response it caches is served without reaching the cluster.
+   Nothing private may ever be sent with a header that allows caching, and
+   the cluster accepts traffic only from where it is meant to come. The API
+   sends `Cache-Control: public` on successful responses, which hold public
+   data only, and `no-store` on errors; the website sends `no-cache` on its
+   pages and `no-store` on its errors (`web/src/middleware.ts`). Cloudflare
+   checks the origin's certificate, from Let's Encrypt, in Full (strict)
+   mode, a certificate browsers trust too, so the origin can serve them
+   directly once any restriction to Cloudflare is lifted
+   ([decisions 32 and 33](../decisions.md)). The origin
    accepts only Cloudflare's addresses, through the allowed sources of
    Infomaniak's load balancer, which applies them; lifting it needs
    nothing from Cloudflare ([decision 36](../decisions.md)). The client's
@@ -364,7 +368,7 @@ are no users, accounts or stored personal data.
   maintainer and `publish` can write the packages. A
   package that the registry creates is private until the maintainer makes it
   public, a setting that does not show in a diff.
-- **A third party in front of the site.** _Unverified._ Putting Cloudflare in
+- **A third party in front of the site.** Putting Cloudflare in
   front means trusting it with visitor traffic and with the availability of
   the site. Accepted because the data is public; to be reconsidered if the
   project ever handles personal data.

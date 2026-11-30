@@ -86,6 +86,12 @@ summary of the deployment names it. A commit older than the one running
 goes the other way: the website first, then the API. The migrations of
 the older image leave the newer schema alone.
 
+The website's errors are never kept, so that Cloudflare does not keep a
+404 for a script that one build lacks while both answer, during an update.
+Images built before 30 November 2026 send no such header: after the first
+deployment that replaces them, or a rollback to one of them, purge
+Cloudflare's cache (Caching, Configuration, Purge Everything).
+
 The environment `production` holds GitHub's access, as the secret
 `KUBECONFIG`, which only a run of `main` reads, once approved. Its token
 does not expire. To replace it, as after a leak, the maintainer deletes
