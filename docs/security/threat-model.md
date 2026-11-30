@@ -357,9 +357,11 @@ are no users, accounts or stored personal data.
   self-hosted OpenFreeMap removes the third party, if that becomes needed.
 - **Images without signature or provenance.** A tag on `ghcr.io` can be
   replaced by whoever can write the packages: the maintainer and the
-  `publish` job. Accepted while the maintainer deploys them by hand, from
-  the commit they were built from; the deployment workflow will
-  name each image by its digest, which the summary of `publish` lists. A
+  `publish` job. The workflow Deploy names each image by the digest its
+  commit's tag has when the run starts, which the summary of `publish`
+  lists and the summary of Deploy shows, but checks no signature: a tag
+  replaced before then is what it deploys. Accepted while only the
+  maintainer and `publish` can write the packages. A
   package that the registry creates is private until the maintainer makes it
   public, a setting that does not show in a diff.
 - **A third party in front of the site.** _Unverified._ Putting Cloudflare in

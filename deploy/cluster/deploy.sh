@@ -41,28 +41,27 @@ upgrade() {
   "${helm[@]}" upgrade --install "$release" "$chart" ${extra[@]+"${extra[@]}"} \
     --set "images.backend=$1" --set "images.web=$2" --wait --timeout 10m
   "${kubectl[@]}" logs job/swisscoverage-migrate
-  deployed_backend="$1" deployed_web="$2"
 }
 
-# The images that run now, when the release exists; an error here stops
-# the deployment rather than changing both images at once. The first step
-# changes one of them.
-deployed_backend="" deployed_web=""
-if [[ -n "$("${helm[@]}" list --all --filter "^$release\$" --short)" ]]; then
-  values="$("${helm[@]}" get values "$release" --all --output json)"
-  current_backend="$(jq -r .images.backend <<<"$values")"
-  current_web="$(jq -r .images.web <<<"$values")"
-  if [[ "$direction" == forward && "$backend" != "$current_backend" ]]; then
-    upgrade "$backend" "$current_web"
-  elif [[ "$direction" == back && "$web" != "$current_web" ]]; then
-    upgrade "$current_backend" "$web"
-  fi
-fi
+# running <program>: the image of the program's Deployment, empty when it
+# does not exist. Not Helm's values: its latest revision may be an upgrade
+# that failed before it changed anything, such as at the migrations.
+running() {
+  "${kubectl[@]}" get deployment "$release-$1" --ignore-not-found \
+    -o "jsonpath={.spec.template.spec.containers[?(@.name==\"$1\")].image}"
+}
+running_backend="$(running api)"
+running_web="$(running web)"
 
-# The other image, or the chart and its values when neither image changed.
-if [[ "$backend" != "$deployed_backend" || "$web" != "$deployed_web" ]]; then
-  upgrade "$backend" "$web"
+# The image that goes first, with the other as it runs. Helm waits for
+# every pod of the release, those it did not change included, so the
+# second step starts once the first image is ready.
+if [[ "$direction" == forward && -n "$running_web" && "$web" != "$running_web" ]]; then
+  upgrade "$backend" "$running_web"
+elif [[ "$direction" == back && -n "$running_backend" && "$backend" != "$running_backend" ]]; then
+  upgrade "$running_backend" "$web"
 fi
+upgrade "$backend" "$web"
 
 # Helm does not wait for the Gateway's proxies.
 "${kubectl[@]}" wait gateway/swisscoverage --for=condition=Programmed --timeout=5m

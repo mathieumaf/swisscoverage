@@ -24,12 +24,20 @@ concurrency:
 permissions:
   contents: read
 
+# Named, so that a step stops when any command of a pipeline fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   deploy:
     name: deploy
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Two upgrades, each with up to 10 minutes of migrations and 10 of
+    # waiting for the pods, then the Gateway: a run stopped in the middle
+    # would leave the release pending.
+    timeout-minutes: 50
     environment: production
     steps:
       # The whole history of main, to tell a rollback from a deployment.
@@ -80,14 +88,11 @@ jobs:
           printf '%s\n' "$GITHUB_KUBECONFIG" > "$kubeconfig"
 
           # Back when the commit is older than the one that runs, which the
-          # tag of the backend's image names.
-          export HELM_DRIVER=configmap
-          helm=(helm --kubeconfig "$kubeconfig" --namespace swisscoverage)
-          running=""
-          if [[ -n "$("${helm[@]}" list --all --filter '^swisscoverage$' --short)" ]]; then
-            running="$("${helm[@]}" get values swisscoverage --all --output json | jq -r .images.backend)"
-            running="$(sed -nE 's/^[^:]+:([0-9a-f]{40})(@.*)?$/\1/p' <<<"$running")"
-          fi
+          # tag of the API's image names.
+          running="$(kubectl --kubeconfig "$kubeconfig" --namespace swisscoverage \
+            get deployment swisscoverage-api --ignore-not-found \
+            -o 'jsonpath={.spec.template.spec.containers[?(@.name=="api")].image}')"
+          running="$(sed -nE 's/^[^:]+:([0-9a-f]{40})(@.*)?$/\1/p' <<<"$running")"
           direction=forward
           if [[ -n "$running" && "$running" != "$COMMIT" ]] &&
             git merge-base --is-ancestor "$COMMIT" "$running" 2>/dev/null; then

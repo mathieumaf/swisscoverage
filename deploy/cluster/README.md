@@ -117,7 +117,7 @@ hostname answers.
 To find what failed, as the maintainer:
 
 ```sh
-kubectl --context infomaniak-swisscoverage -n swisscoverage get cronjob/swisscoverage-ingest jobs
+kubectl --context infomaniak-swisscoverage -n swisscoverage get cronjob,jobs
 kubectl --context infomaniak-swisscoverage -n swisscoverage logs job/<the latest swisscoverage-ingest job>
 ```
 
