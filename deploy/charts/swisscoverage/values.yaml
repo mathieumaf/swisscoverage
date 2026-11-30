@@ -47,6 +47,15 @@ networkPolicy:
     matchLabels:
       app.kubernetes.io/name: envoy
       app.kubernetes.io/component: proxy
+  # The cluster's DNS, which every program asks. Its label differs between
+  # clusters: kube-dns where kubeadm set it up, as in kind, and coredns at
+  # Infomaniak.
+  dnsNamespace: kube-system
+  dnsPods:
+    matchExpressions:
+      - key: k8s-app
+        operator: In
+        values: [kube-dns, coredns]
 
 api:
   replicas: 2

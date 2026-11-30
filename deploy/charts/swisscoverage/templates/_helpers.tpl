@@ -84,10 +84,9 @@ app.kubernetes.io/component: {{ .component }}
 - to:
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: kube-system
+          kubernetes.io/metadata.name: {{ .Values.networkPolicy.dnsNamespace }}
       podSelector:
-        matchLabels:
-          k8s-app: kube-dns
+        {{- toYaml .Values.networkPolicy.dnsPods | nindent 8 }}
   ports:
     - protocol: UDP
       port: 53

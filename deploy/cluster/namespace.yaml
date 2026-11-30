@@ -1,0 +1,11 @@
+# The application's namespace, in the public cluster and in the throwaway
+# one alike. Kubernetes refuses there any pod that does not meet its
+# restricted security level: one that runs as root, may gain privileges,
+# or keeps capabilities, whoever creates it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: swisscoverage
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

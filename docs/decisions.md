@@ -561,7 +561,12 @@ Three facts shaped most choices:
   other serves the website and the API, which run twice each (see
   [architecture.md](architecture.md)). By estimate, two nodes of 4 GB hold
   everything the cluster runs, the database's two instances included
-  (decision 31); the resources the Helm chart requests will confirm it. During
+  (decision 31). Measured on the cluster, on 29 November 2026: each node
+  of 4 GB leaves 2.4 GiB to the pods, and those of the project use about
+  1 GiB on each, the archive loaded. They fit once the database and the
+  Gateway's proxies request what they use (`deploy/cluster`), and a drain
+  of a node, tried on purpose, left the other holding the primary, the
+  API, the website and the proxies. During
   an outage of the shared control plane, what runs keeps running; what
   needs the Kubernetes API waits: deployments, a database failover after a
   crash, the renewal of a certificate, and moving pods off a failed node.
@@ -579,8 +584,10 @@ Three facts shaped most choices:
   dedicated control plane (Dedicated 4, from CHF 0.04 an hour, about CHF 29
   a month), with a 99.9 % SLA and a highly available etcd: it would double
   the bill for an outage the running site does not feel.
-- **Revisit when.** The load needs more, a control plane outage gets in the
-  way of a deployment that matters, or the prices change.
+- **Revisit when.** The load needs more, such as when the MCP server joins:
+  nodes of 8 GB, or a third node of 4 GB, are the next step. Or a control
+  plane outage gets in the way of a deployment that matters, or the prices
+  change.
 - **Accepted.** 29 November 2026.
 
 ### 31. Two database instances, backed up to object storage in Switzerland
@@ -591,8 +598,9 @@ Three facts shaped most choices:
   plugin: a base backup every day and the write-ahead log continuously, kept
   14 days.
 - **Why.** Before a node is drained, CloudNativePG switches the primary to
-  the other instance: the API loses its connections for a few seconds,
-  instead of stopping until the database has moved. With one instance,
+  the other instance: the API loses its connections for about half a
+  minute, measured by draining a node on 29 November 2026, instead of
+  stopping until the database has moved. With one instance,
   CloudNativePG's disruption budget blocks the drain until someone declares
   the maintenance by hand, or the provider forces it, and the API stops while
   the database moves: a minute or two by estimate, after a wait that has no
@@ -625,7 +633,7 @@ Three facts shaped most choices:
   of the free plan, limits each address on the paths under `/v1/`.
 - **Why.** A plain proxy leaves the site reachable without Cloudflare: the
   DNS then points at the load balancer, and a restriction of the origin to
-  Cloudflare, if there is one, is lifted (see Open, below). This
+  Cloudflare, if there is one, is lifted (decision 36). This
   is what decision 16's guardrail requires. Caching the API at the edge is
   decided with measurements, once the site is online: the API already sends
   the headers that allow it (decision 23), so it is a Cache Rule to add, not
@@ -728,12 +736,40 @@ Three facts shaped most choices:
   back part of it.
 - **Accepted.** 29 November 2026.
 
+### 36. The origin accepts only Cloudflare, through the load balancer's allowed sources
+
+- **Decision.** Once Cloudflare proxies the public hostnames (step 6, task
+  8), Infomaniak's load balancer accepts connections from Cloudflare's
+  published address ranges only, which `deploy/cluster/public.yaml` lists
+  as the allowed sources of the Gateway's Service
+  (`loadBalancerSourceRanges`). Until then, it accepts any address. Serving
+  without Cloudflare starts with removing that list and applying the file
+  again, which needs nothing from Cloudflare.
+- **Why.** Tried on the cluster on 29 November 2026: with a range that
+  leaves this machine out, the load balancer stopped answering it within
+  20 seconds; with its address alone, it answered again; without the list,
+  every address. The filter then stands in front of the cluster, at no
+  cost. The other two ways the Open table listed fall away: the load
+  balancer does not pass on the client's address (Envoy sees the load
+  balancer's own), so a filter in the cluster could not tell Cloudflare
+  apart; and Cloudflare's authenticated origin pulls would tie serving to
+  a client certificate of Cloudflare's. Restricted, the origin also closes
+  the gap of decision 32: no client goes around the rate limit by calling
+  the load balancer directly.
+- **Cost.** Cloudflare's ranges change rarely, and the list must follow
+  them: an address it adds is refused until the list has it.
+- **Rejected.** A filter in the cluster, on the client's address: that
+  address does not reach the cluster. Authenticated origin pulls: a
+  dependency on Cloudflare to serve at all, which decision 16 rules out.
+- **Revisit when.** Cloudflare changes its ranges, or the project serves
+  without Cloudflare.
+- **Accepted.** 29 November 2026.
+
 ## Open
 
 Not decided yet. Each has a recommendation and the step of the
 [roadmap](roadmap.md) that settles it.
 
-| Question                                     | Recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                               | Settled in     |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| Does the origin accept only Cloudflare?      | Yes, as a setting of the public instance and not of the chart, which can be lifted without Cloudflare's help, since serving without Cloudflare starts with lifting it. In order of preference: the load balancer's allowed sources, if Infomaniak's load balancer applies them; a filter in the cluster, if the client's address reaches it; Cloudflare's authenticated origin pulls otherwise. To settle once the cluster exists and shows which one works. | Step 6, task 6 |
-| Which source for cantons and municipalities? | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first.                                                                                                                                                                                                                                                                                                  | Step 9         |
+| Question                                     | Recommendation                                                                                                                                              | Settled in |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Which source for cantons and municipalities? | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first. | Step 9     |

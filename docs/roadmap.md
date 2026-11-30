@@ -220,7 +220,8 @@ The parser moved to Go, and the repository got its Go toolchain.
   3. The open decisions of step 6 settled in [decisions.md](decisions.md):
      hostnames, nodes, Cloudflare's mode and what it caches, TLS, where the
      backups go (done, decisions 29 to 34). Whether the origin accepts only
-     Cloudflare is settled in number 6, once the cluster exists.
+     Cloudflare is settled in number 6, once the cluster exists (decision
+     36).
   4. The Helm chart's database: CloudNativePG with PostGIS, its backups, its
      roles, and the migrations before each deployment, installed in CI on a
      throwaway cluster (done: two releases, decision 35).
@@ -230,7 +231,7 @@ The parser moved to Go, and the repository got its Go toolchain.
      the migrations (done).
   6. The cluster at Infomaniak, its operators, and an access for GitHub
      limited to the application's namespace, and whether the origin accepts
-     only Cloudflare ([decisions.md](decisions.md), Open).
+     only Cloudflare (done: decision 36, applied with number 8).
   7. The deployment workflow, through the protected environment, and an alert
      when the daily import fails.
   8. DNS and Cloudflare, and a `Cache-Control` of the website's own on its

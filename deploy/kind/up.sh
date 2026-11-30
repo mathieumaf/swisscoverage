@@ -30,12 +30,15 @@ deploy/operators.sh "$context"
 
 # The images, built for this machine, as docker compose builds them, and
 # tagged with what they hold: an image that changed replaces the pods of the
-# one before, and one that did not leaves them.
+# one before, and one that did not leaves them. They take the name of the
+# published images, the only ones GitHub's access may run
+# (deploy/cluster/github-policy.yaml), with a tag the registry never holds:
+# kind loads them, and nothing pushes them.
 images=()
 for image in backend web; do
   docker build --quiet -f "$image/Dockerfile" -t "swisscoverage-$image:local" . >/dev/null
   id="$(docker image inspect --format '{{.Id}}' "swisscoverage-$image:local")"
-  tag="swisscoverage-$image:${id:7:12}"
+  tag="ghcr.io/mathieumaf/swisscoverage-$image:kind-${id:7:12}"
   docker tag "swisscoverage-$image:local" "$tag"
   kind load docker-image --name "$name" "$tag"
   images+=(--set "images.$image=$tag")
@@ -61,8 +64,11 @@ jq -c -n \
 "${kubectl[@]}" apply -f deploy/kind/object-store.yaml >/dev/null
 "${kubectl[@]}" -n object-store rollout status deployment/rustfs --timeout=5m
 
-"${kubectl[@]}" create namespace "$namespace" --dry-run=client -o yaml | "${kubectl[@]}" apply -f - >/dev/null
-"${kubectl[@]}" apply -f deploy/kind/gateway-policy.yaml >/dev/null
+# The namespace, the Gateway's settings and GitHub's access, as in the
+# public cluster.
+for manifest in namespace gateway-policy github-access github-policy; do
+  "${kubectl[@]}" apply -f "deploy/cluster/$manifest.yaml" >/dev/null
+done
 
 # secret <name> <type> <key=value>...: creates the secret if it is missing,
 # and leaves it alone otherwise, as the setup of the public cluster does.
@@ -96,7 +102,12 @@ roles_ready() {
 for _ in $(seq 60); do roles_ready && break || sleep 2; done
 roles_ready || { echo "CloudNativePG has not created the roles of the import and the API"; exit 1; }
 
-"${helm[@]}" upgrade --install swisscoverage deploy/charts/swisscoverage \
+# The programs, installed as GitHub's deployment workflow installs them:
+# with its access, whose Role reads no Secret, and Helm's records in ConfigMaps.
+deploy/cluster/github-kubeconfig.sh "$context" >"$work/github.yaml"
+chmod 600 "$work/github.yaml"
+HELM_DRIVER=configmap helm --kubeconfig "$work/github.yaml" --namespace "$namespace" \
+  upgrade --install swisscoverage deploy/charts/swisscoverage \
   -f deploy/kind/swisscoverage.yaml "${images[@]}" --wait --timeout 10m
 # Helm does not wait for the Gateway's proxy.
 "${kubectl[@]}" -n "$namespace" wait gateway/swisscoverage --for=condition=Programmed --timeout=5m >/dev/null

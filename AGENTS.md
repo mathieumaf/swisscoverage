@@ -14,7 +14,8 @@ history. The backend and the website each ship in an image,
 The Helm charts of `deploy/charts` run the database with CloudNativePG, and
 the programs: the migrations before each upgrade, the API, the website, the
 daily import, their routes through the Gateway API and their network
-policies; CI installs them in a throwaway cluster.
+policies; CI installs them in a throwaway cluster, and the public cluster,
+at Infomaniak, runs them, set up from `deploy/cluster`.
 The MCP server is planned.
 
 - `docs/architecture.md`: read before adding a module, a command or a
@@ -243,6 +244,24 @@ few minutes. CI runs
 both in the `charts` job. `kind delete cluster --name swisscoverage` throws
 the cluster away, with everything in it.
 
+The public cluster, at Infomaniak, is set up from `deploy/cluster`, which
+its `README.md` describes. Its kubeconfig gives full administrator rights:
+it stays on the maintainer's machine, in
+`~/.kube/swisscoverage-infomaniak.yaml`, under the context
+`infomaniak-swisscoverage`, and never enters the repository, a command
+line, a log or a message. A command runs against that context only when
+the maintainer has approved that command, or the script it is part of, in
+the current task, and the throwaway cluster ran the same first. Then:
+
+- Reading what runs is allowed: `get`, `describe`, `logs`, `events`,
+  `auth can-i`, `helm status` and `helm history`, for anything but Secrets.
+- Changing it goes through `deploy/cluster/setup.sh`; `helm upgrade` of the
+  release `database` with `deploy/cluster/database.yaml`, with the
+  maintainer's access; `HELM_DRIVER=configmap helm upgrade` of the release
+  `swisscoverage`, with GitHub's access, which
+  `deploy/cluster/github-kubeconfig.sh` writes to a file only its owner
+  reads, deleted once done; or the deployment workflow once it exists.
+
 Everything above is safe: the downloads are public, read-only files, what is
 written goes to the working tree, to the local database or to Docker on this
 machine, and `serve` listens on this machine only, like the website, whose
@@ -252,8 +271,8 @@ like the images, whose ports are published on `127.0.0.1`, and like the
 throwaway cluster, whose API answers on `127.0.0.1` and which every command
 of `deploy/kind` names by its context, `kind-swisscoverage`. The repository
 holds no credentials beyond the ones of that local database and that
-throwaway cluster, and there is no deployment today, so no command touches
-production.
+throwaway cluster. Only the commands against the public cluster's context,
+above, touch production.
 
 Off limits:
 
@@ -277,9 +296,17 @@ Off limits:
   images, from `main` only.
 - Setting `SWISSCOVERAGE_API_URL` or `SWISSCOVERAGE_SERVER_API_URL` to an API
   you do not run yourself.
-- Running `deploy/operators.sh`, `helm` or `kubectl` against any cluster but
-  the throwaway one, `kind-swisscoverage`. The charts change a database and
-  the operators change a whole cluster.
+- Running `deploy/operators.sh`, `deploy/cluster/setup.sh`, `helm` or
+  `kubectl` against any cluster but the throwaway one, `kind-swisscoverage`,
+  and the public one, `infomaniak-swisscoverage`, as above. The charts
+  change a database and the operators change a whole cluster.
+- On the public cluster, even approved: reading or printing a Secret's
+  content, other than through `deploy/cluster/setup.sh` and
+  `deploy/cluster/github-kubeconfig.sh`; keeping a kubeconfig or a token
+  anywhere but a file only its owner reads, deleted once done; `helm uninstall`,
+  `helm rollback` of the release `database`, deleting the namespace, the
+  `Cluster`, a volume or a backup; and creating the cluster's resources
+  outside `deploy/cluster` and the charts.
 
 When a deployment is added, the pull request that adds it must extend this
 section: how to run it against throwaway data, and which commands touch

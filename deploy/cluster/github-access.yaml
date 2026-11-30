@@ -1,0 +1,79 @@
+# The access GitHub's deployment workflow gets: a service account of the
+# application's namespace, which may install and upgrade the release
+# `swisscoverage` there, and nothing else. Its Role gives it no Secret:
+# Helm keeps that release's records in ConfigMaps (HELM_DRIVER=configmap),
+# and the chart creates no Secret. It cannot touch the database's
+# resources, the cluster's operators, nor any other namespace. The
+# workloads it creates could still read the namespace's Secrets, which
+# github-policy.yaml prevents: they read only what the programs need.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: github-deploy
+  namespace: swisscoverage
+automountServiceAccountToken: false
+---
+# Its token, which the maintainer copies once into GitHub's protected
+# environment, and which deleting this Secret revokes.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: github-deploy-token
+  namespace: swisscoverage
+  annotations:
+    kubernetes.io/service-account.name: github-deploy
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: github-deploy
+  namespace: swisscoverage
+rules:
+  # Helm's records of the release.
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # What the chart deploys.
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, httproutes]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # What Helm watches while it waits, and the migrations' logs.
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-deploy
+  namespace: swisscoverage
+subjects:
+  - kind: ServiceAccount
+    name: github-deploy
+    namespace: swisscoverage
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: github-deploy
