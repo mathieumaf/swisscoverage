@@ -27,10 +27,11 @@ in the same pull request, and in particular:
 | Step 3: the public API, read-only, served by the `serve` command, and its contract in `openapi.json`                                                    |
 | Step 4: the website, with the map of every station, its filters and search, a page per station with its history, in four languages                      |
 | Step 5: the API's documentation, a page of the website in four languages generated from `openapi.json`, with examples that run as they are              |
+| Step 6: online at `swisscoverage.ch` and `api.swisscoverage.ch`, through Cloudflare, from a cluster at Infomaniak, deployed by GitHub after approval    |
 | Daily archive of OFCOM's file, running since 23 November 2026 (`swisscoverage-data`), with an index of its snapshots                                    |
 | Architecture and decisions written down                                                                                                                 |
 
-Next: [step 6](#step-6-going-online), going online.
+Next: [step 7](#step-7-mcp-server), the MCP server.
 
 Waiting on someone else: a Freedom of Information request for OFCOM's detailed
 antenna database was filed on 24 November 2026. Version 1.0 depends on the
@@ -195,7 +196,7 @@ The parser moved to Go, and the repository got its Go toolchain.
   repository, listed Swisscom's stations within 500 m of a point in Geneva
   with `curl`, then read the nearest one's history.
 
-### Step 6. Going online
+### Step 6. Going online (done)
 
 - **Adds.** The two images and their build in CI; the Helm chart, checked in
   CI; the cluster; the database with backups; DNS at Cloudflare; the protected
@@ -243,7 +244,16 @@ The parser moved to Go, and the repository got its Go toolchain.
      Let's Encrypt and the schedule of the alert (done: the site answers
      through Cloudflare, and the origin accepts Cloudflare alone).
   9. The first deployment, a rollback on purpose, and the daily import
-     watched for several days.
+     watched for several days (done: deployed and rolled back on 30
+     November 2026; the import is watched by the alert of number 7).
+- **Proved.** On 30 November 2026, the workflow Deploy, approved by the
+  maintainer, deployed `9d31232` over the images of `81969d5`, the API
+  first, in 54 seconds; rolled back to `4d193e7`, the website first, in 46
+  seconds; and deployed `9d31232` again, in 51 seconds. Through Cloudflare,
+  2,504 requests, half to the website and half to the API, during those 25
+  minutes, all answered 200. The import had run on its own three times that day: the
+  first loaded the snapshot of 29 November, the next two had nothing to
+  load.
 
 ## Version 0.2: history and assistants
 

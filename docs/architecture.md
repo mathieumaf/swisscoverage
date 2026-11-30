@@ -333,8 +333,8 @@ The two images exist, and CI publishes them. The Helm charts of the database
 and of the programs exist, and CI installs them in a throwaway cluster. The
 public cluster exists, at Infomaniak, set up from `deploy/cluster`, and runs
 both releases; the public hostnames point at it, through Cloudflare. The
-workflow Deploy deploys to it, once the maintainer approves; it has not run
-yet. The choices are
+workflow Deploy deploys to it, once the maintainer approves: it first did
+on 30 November 2026, with a rollback on purpose. The choices are
 made: the hostnames, the cluster and its nodes,
 the database's instances and backups, what Cloudflare does, the
 certificates and the routing are decisions 29 to 34, and the two Helm
