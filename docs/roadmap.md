@@ -30,7 +30,8 @@ in the same pull request, and in particular:
 | Daily archive of OFCOM's file, running since 23 November 2026 (`swisscoverage-data`), with an index of its snapshots                                    |
 | Architecture and decisions written down                                                                                                                 |
 
-Next: [step 6](#step-6-going-online), going online.
+Next: the end of [step 6](#step-6-going-online), going online: the site
+answers, and the daily import is watched for several days.
 
 Waiting on someone else: a Freedom of Information request for OFCOM's detailed
 antenna database was filed on 24 November 2026. Version 1.0 depends on the
@@ -243,7 +244,16 @@ The parser moved to Go, and the repository got its Go toolchain.
      Let's Encrypt and the schedule of the alert (done: the site answers
      through Cloudflare, and the origin accepts Cloudflare alone).
   9. The first deployment, a rollback on purpose, and the daily import
-     watched for several days.
+     watched for several days (deployed and rolled back on 30 November
+     2026; the import is watched by the alert of number 7, from that day).
+- **Proved.** On 30 November 2026, the workflow Deploy, approved by the
+  maintainer, deployed `9d31232` over the images of `81969d5`, the API
+  first, in 54 seconds; rolled back to `4d193e7`, the website first, in 46
+  seconds; and deployed `9d31232` again, in 51 seconds. Through Cloudflare,
+  2,504 requests, half to the website and half to the API, from 20:28 to
+  20:53 UTC, before, during and after the three runs, all answered 200. The import had run on its own three times that day: the
+  first loaded the snapshot of 29 November, the next two had nothing to
+  load.
 
 ## Version 0.2: history and assistants
 

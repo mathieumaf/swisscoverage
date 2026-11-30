@@ -3,10 +3,12 @@
 An open map of mobile network antennas in Switzerland, with a public API and an
 MCP server over the same data.
 
-> **Status: early development.** Nothing is deployed yet. The repository holds
-> the foundations: the parser for the official dataset, the database and the
+> **Status: early development.** The map is online at
+> [swisscoverage.ch](https://swisscoverage.ch), and the API at
+> [api.swisscoverage.ch](https://api.swisscoverage.ch/v1/snapshots). The
+> repository holds the parser for the official dataset, the database and the
 > import that loads the daily archive into it, the public API that serves it,
-> the map of every station, the architecture and the plan.
+> the map of every station, their deployment, the architecture and the plan.
 > Follow the [roadmap](docs/roadmap.md) to see what comes next.
 
 ## Why
@@ -63,7 +65,7 @@ the project stands.
 - **PostgreSQL with PostGIS** for the spatial queries and the history.
 - **Kubernetes** in production, described by a Helm chart anyone can reuse.
 
-Most of this is planned, not built. Today the repository holds:
+The MCP server is planned. Today the repository holds:
 
 ```
 backend/     The `swisscoverage` program, in Go: the parser for the OFCOM
@@ -73,7 +75,9 @@ web/         The website, in TypeScript with Astro: the map of every
              station and a page for each, with its history, and the
              API's documentation, in French, German, Italian and English
 deploy/      Docker Compose with the database, for local work and tests,
-             and the API and the website from their images
+             and the API and the website from their images; the Helm
+             charts, a throwaway cluster to try them, and the public
+             cluster's setup
 docs/        Architecture, decisions, roadmap, data sources, security
 openapi.json The API's contract, generated from the code
 ```
