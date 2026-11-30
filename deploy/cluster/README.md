@@ -158,7 +158,7 @@ Set up on 29 November 2026, in Geneva's Data Center 3, with Kubernetes
 - **Deployments.** On 30 November 2026, the workflow Deploy deployed
   `9d31232`, the API first, in 54 seconds; rolled back to `4d193e7`, the
   website first, in 46 seconds; and deployed `9d31232` again, in 51
-  seconds, each run counted from its approval. The migrations had nothing
+  seconds: the durations of each run's job, which starts once approved. The migrations had nothing
   to do. Through Cloudflare, a request to the website and one to the API
   about every second, 2,504 in all, answered 200 throughout.
 
