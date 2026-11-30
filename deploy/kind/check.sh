@@ -419,4 +419,42 @@ api_serves() { [[ "$(https api.swisscoverage.test /v1/snapshots)" == "200 " ]]; 
 wait_for 60 "the API does not answer through the Gateway after the failover" api_serves
 pass "the API answers through the Gateway after the failover"
 
+# A deployment, as the workflow Deploy makes one with deploy/cluster/deploy.sh
+# and GitHub's access: to other images, the API's goes first, and back to
+# the earlier ones, the website's goes first. The other images are the same
+# ones under another tag, which is enough to replace every pod.
+images_at() {
+  HELM_DRIVER=configmap "${helm[@]}" get values swisscoverage --all --output json ${1:+--revision "$1"} |
+    jq -r '"\(.images.backend) \(.images.web)"'
+}
+read -r backend web <<<"$(images_at)"
+next_backend="${backend%%:*}:kind-next" next_web="${web%%:*}:kind-next"
+for pair in "$backend $next_backend" "$web $next_web"; do
+  read -r from to <<<"$pair"
+  docker tag "$from" "$to"
+  kind load docker-image --name swisscoverage "$to" >/dev/null
+done
+deploy/cluster/github-kubeconfig.sh "$context" >"$work/github.yaml"
+chmod 600 "$work/github.yaml"
+# deploy <forward|back> <backend image> <web image>: prints the images of
+# each revision it made.
+deploy() {
+  local before revision
+  before="$(HELM_DRIVER=configmap "${helm[@]}" history swisscoverage --output json | jq 'map(.revision) | max')"
+  deploy/cluster/deploy.sh "$work/github.yaml" "$@" deploy/charts/swisscoverage \
+    -f deploy/kind/swisscoverage.yaml >"$work/deploy.log" 2>&1 ||
+    fail "deploy/cluster/deploy.sh $1 failed: $(cat "$work/deploy.log")"
+  for revision in $(HELM_DRIVER=configmap "${helm[@]}" history swisscoverage --output json |
+    jq --argjson before "$before" '.[] | select(.revision > $before) | .revision'); do
+    images_at "$revision"
+  done
+}
+[[ "$(deploy forward "$next_backend" "$next_web")" == "$next_backend $web"$'\n'"$next_backend $next_web" ]] ||
+  fail "a deployment did not change the API's image first, then the website's"
+pass "a deployment changes the API's image first, then the website's"
+[[ "$(deploy back "$backend" "$web")" == "$next_backend $web"$'\n'"$backend $web" ]] ||
+  fail "a return to earlier images did not change the website's first, then the API's"
+wait_for 60 "the API does not answer through the Gateway after the return" api_serves
+pass "a return to earlier images changes the website's first, then the API's, and the API answers"
+
 echo "Every check passed."

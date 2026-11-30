@@ -1,0 +1,108 @@
+name: Deploy
+
+# Deploys the programs of a commit of main to the public cluster: the
+# images that CI published from it, by their digest, with the chart of that
+# commit and the settings of deploy/cluster/swisscoverage.yaml on main. It
+# starts by hand, and waits for the maintainer's approval in the protected
+# environment `production`, which holds GitHub's access to the cluster
+# (decision 15). An earlier commit is a rollback: the website goes back
+# first, then the API. deploy/cluster/README.md says how to run it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "The full hash of a commit of main whose images CI published. Empty: the latest commit of main."
+        required: false
+        type: string
+
+# One deployment at a time, and none cancelled once started.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      # The whole history of main, to tell a rollback from a deployment.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+
+      # A commit of main, whose images exist: only `publish` pushes them,
+      # once every check passed. They are deployed by their digest, which
+      # the registry cannot move.
+      - name: The commit and its images
+        env:
+          INPUT: ${{ inputs.commit }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          commit="${INPUT:-$(git rev-parse HEAD)}"
+          if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$commit" HEAD; then
+            echo "Give the full hash of a commit of main."
+            exit 1
+          fi
+          for image in backend web; do
+            name="ghcr.io/${OWNER,,}/swisscoverage-$image:$commit"
+            if ! digest="$(docker buildx imagetools inspect "$name" --format '{{json .Manifest}}' | jq -re .digest)"; then
+              echo "$name is not published: CI publishes the images of a commit of main once every check passed."
+              exit 1
+            fi
+            echo "${image^^}=$name@$digest" >> "$GITHUB_ENV"
+          done
+          echo "COMMIT=$commit" >> "$GITHUB_ENV"
+          # The chart of that commit.
+          mkdir "$RUNNER_TEMP/chart"
+          git archive "$commit" deploy/charts/swisscoverage | tar -x -C "$RUNNER_TEMP/chart"
+
+      # GitHub's access exists only in this step, in a file only the runner's
+      # user reads, deleted when the step ends.
+      - name: Deploy
+        env:
+          GITHUB_KUBECONFIG: ${{ secrets.KUBECONFIG }}
+        run: |
+          umask 077
+          kubeconfig="$RUNNER_TEMP/kubeconfig"
+          trap 'rm -f "$kubeconfig"' EXIT
+          printf '%s\n' "$GITHUB_KUBECONFIG" > "$kubeconfig"
+
+          # Back when the commit is older than the one that runs, which the
+          # tag of the backend's image names.
+          export HELM_DRIVER=configmap
+          helm=(helm --kubeconfig "$kubeconfig" --namespace swisscoverage)
+          running=""
+          if [[ -n "$("${helm[@]}" list --all --filter '^swisscoverage$' --short)" ]]; then
+            running="$("${helm[@]}" get values swisscoverage --all --output json | jq -r .images.backend)"
+            running="$(sed -nE 's/^[^:]+:([0-9a-f]{40})(@.*)?$/\1/p' <<<"$running")"
+          fi
+          direction=forward
+          if [[ -n "$running" && "$running" != "$COMMIT" ]] &&
+            git merge-base --is-ancestor "$COMMIT" "$running" 2>/dev/null; then
+            direction=back
+          fi
+          echo "Running: ${running:-unknown}. Deploying $COMMIT, $direction."
+
+          deploy/cluster/deploy.sh "$kubeconfig" "$direction" "$BACKEND" "$WEB" \
+            "$RUNNER_TEMP/chart/deploy/charts/swisscoverage" -f deploy/cluster/swisscoverage.yaml
+
+          {
+            echo "Deployed \`$COMMIT\` ($direction), after \`${running:-unknown}\`."
+            echo
+            echo "| Image | Reference |"
+            echo "| ----- | --------- |"
+            echo "| backend | \`$BACKEND\` |"
+            echo "| web | \`$WEB\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

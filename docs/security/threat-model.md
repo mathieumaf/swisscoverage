@@ -116,13 +116,13 @@ are no users, accounts or stored personal data.
 
 ## Assets
 
-| Asset                         | Why it matters                                                                                                                                                                                                |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                                                                                                                                |
-| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                                                                                                                                |
-| The repository and its CI     | Whoever controls them controls what is built and published                                                                                                                                                    |
-| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images. The cluster's administrator kubeconfig, on the maintainer's machine only, and GitHub's access, limited to upgrading the programs in their namespace |
-| Availability of the API       | _Unverified._ Others will build on it                                                                                                                                                                         |
+| Asset                         | Why it matters                                                                                                                                                                                                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                                                                                                                                                                           |
+| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                                                                                                                                                                           |
+| The repository and its CI     | Whoever controls them controls what is built and published                                                                                                                                                                                               |
+| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images. The cluster's administrator kubeconfig, on the maintainer's machine only, and GitHub's access, limited to upgrading the programs in their namespace, in the protected environment `production` |
+| Availability of the API       | _Unverified._ Others will build on it                                                                                                                                                                                                                    |
 
 ## Actors
 
@@ -320,11 +320,16 @@ are no users, accounts or stored personal data.
   account remains the schema's owner, as deploying them requires, and it
   decides how many pods run and what they request: it can take the site
   down, as any deployment can, which the protected environment of the
-  deployment workflow guards. Its pods cannot preempt the database's. The
-  Kubernetes API of the cluster answers on the internet, protected by those
-  credentials: Infomaniak can limit it to a list of addresses, which
-  GitHub's runners, whose addresses vary, would not pass. Whether to limit
-  it is decided with the deployment workflow (task 7 of step 6).
+  deployment workflow guards. Its pods cannot preempt the database's. That
+  access is the secret `KUBECONFIG` of the environment `production`, which
+  only a run of the workflow Deploy on `main` reads, once the maintainer
+  has approved it, and only in its step that deploys, where it is written
+  to a file the runner's user alone reads and deleted when the step ends.
+  The workflow deploys images by their digest, from a commit of `main` that
+  CI published, so a tag moved in the registry changes nothing that runs.
+  The Kubernetes API of the cluster answers on the internet, protected by
+  those credentials ([decision 37](../decisions.md)): GitHub's runners,
+  whose addresses vary, would not pass a list of addresses.
 
 ## Accepted risks and exclusions
 

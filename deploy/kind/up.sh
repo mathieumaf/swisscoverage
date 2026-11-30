@@ -41,7 +41,7 @@ for image in backend web; do
   tag="ghcr.io/mathieumaf/swisscoverage-$image:kind-${id:7:12}"
   docker tag "swisscoverage-$image:local" "$tag"
   kind load docker-image --name "$name" "$tag"
-  images+=(--set "images.$image=$tag")
+  images+=("$tag")
 done
 
 # The archive: the sample of OFCOM's file, compressed, and its line of the
@@ -102,13 +102,11 @@ roles_ready() {
 for _ in $(seq 60); do roles_ready && break || sleep 2; done
 roles_ready || { echo "CloudNativePG has not created the roles of the import and the API"; exit 1; }
 
-# The programs, installed as GitHub's deployment workflow installs them:
-# with its access, whose Role reads no Secret, and Helm's records in ConfigMaps.
+# The programs, installed as GitHub's deployment workflow installs them,
+# with deploy/cluster/deploy.sh: with its access, whose Role reads no
+# Secret, and Helm's records in ConfigMaps. It ends with the log of the
+# migrations.
 deploy/cluster/github-kubeconfig.sh "$context" >"$work/github.yaml"
 chmod 600 "$work/github.yaml"
-HELM_DRIVER=configmap helm --kubeconfig "$work/github.yaml" --namespace "$namespace" \
-  upgrade --install swisscoverage deploy/charts/swisscoverage \
-  -f deploy/kind/swisscoverage.yaml "${images[@]}" --wait --timeout 10m
-# Helm does not wait for the Gateway's proxy.
-"${kubectl[@]}" -n "$namespace" wait gateway/swisscoverage --for=condition=Programmed --timeout=5m >/dev/null
-"${kubectl[@]}" -n "$namespace" logs job/swisscoverage-migrate
+deploy/cluster/deploy.sh "$work/github.yaml" forward "${images[0]}" "${images[1]}" \
+  deploy/charts/swisscoverage -f deploy/kind/swisscoverage.yaml
