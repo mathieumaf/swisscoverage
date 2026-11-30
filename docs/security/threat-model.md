@@ -317,7 +317,10 @@ are no users, accounts or stored personal data.
   and the database's address with TLS checked. They read the passwords of
   the owner, the import and the API and the authority's certificate, and
   nothing else, such as the backups' key or the authority's private key. Through the migrations it runs, the
-  account remains the schema's owner, as deploying them requires. The
+  account remains the schema's owner, as deploying them requires, and it
+  decides how many pods run and what they request: it can take the site
+  down, as any deployment can, which the protected environment of the
+  deployment workflow guards. Its pods cannot preempt the database's. The
   Kubernetes API of the cluster answers on the internet, protected by those
   credentials: Infomaniak can limit it to a list of addresses, which
   GitHub's runners, whose addresses vary, would not pass. Whether to limit

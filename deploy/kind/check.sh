@@ -279,6 +279,8 @@ as_github create -f <(job "          env: [{name: PGPASSWORD, valueFrom: {secret
 ! as_github patch service database-rw -p '{"metadata":{"annotations":{"check":"github"}}}' ||
   fail "GitHub's access changes the database's service"
 ! as_github delete networkpolicy database || fail "GitHub's access removes the database's network policy"
+! as_github create -f <(job "" | sed 's/^      containers:/      priorityClassName: system-cluster-critical\n      containers:/') ||
+  fail "a workload of GitHub's access may evict the database's pods"
 ! as_github create -f <(job "" "cnpg.io/cluster: database") ||
   fail "a workload of GitHub's access passes for one of the database's instances"
 ! as_github create -f <(job "          readinessProbe: {exec: {command: [/swisscoverage, openapi]}}") ||

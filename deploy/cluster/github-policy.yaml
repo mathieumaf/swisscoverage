@@ -11,7 +11,10 @@
 #   addresses fixed, a looser network policy of the release reaches nothing
 #   the programs would not reach anyway.
 #   These name the releases `database` and `swisscoverage`, as the rest of
-#   deploy/cluster does;
+#   deploy/cluster does; or with a priority that would evict the database's
+#   pods to make room. How many pods it runs, and what they request, is
+#   what deploying the programs decides: the protected environment of the
+#   deployment workflow guards that, as it guards scaling them to zero;
 # - a workload that reads another Secret than the programs need: the
 #   passwords of the owner, the import and the API, and the database's
 #   certificate authority, its public certificate alone;
@@ -148,6 +151,8 @@ spec:
          !has(variables.pod.initContainers) && !has(variables.pod.ephemeralContainers) &&
          !has(variables.pod.imagePullSecrets) &&
          !has(variables.pod.hostAliases) && !has(variables.pod.dnsConfig) &&
+         !has(variables.pod.priorityClassName) && !has(variables.pod.priority) &&
+         (!has(variables.pod.preemptionPolicy) || variables.pod.preemptionPolicy == 'Never') &&
          (!has(variables.pod.dnsPolicy) || variables.pod.dnsPolicy == 'ClusterFirst'))
       message: A workload of GitHub's access runs its image's own program, and nothing else, with the environment the chart sets, the cluster's own names, and probes over HTTP to the pod itself.
     # The arguments and the environment the chart gives, and no other: an
