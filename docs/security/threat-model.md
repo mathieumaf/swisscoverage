@@ -195,16 +195,15 @@ are no users, accounts or stored personal data.
    answered by a cache is built in full, a 304 included, and the list of every
    station costs about half a second of the database's time. Without a cache
    in front, a client that asks for it in a loop can make the API slow for
-   everyone. Decided for the deployment and _unverified_ until it exists:
-   Cloudflare limits the requests of each address to `/v1/` with one rate
-   limiting rule, and caches no response of the API at first, until
+   everyone. Cloudflare limits the requests of each address to `/v1/` with
+   one rate limiting rule, 30 in 10 seconds, tried on 30 November 2026:
+   past it, the API answered 429 for about 15 seconds, and the website
+   went on answering. It caches no response of the API at first, until
    measurements say whether it should, except the rare station whose label
    ends like a file name, which Cloudflare may keep the 5 minutes its
    response allows ([decision 32](../decisions.md)). That
-   limit covers only what comes through Cloudflare: while the origin accepts
-   any address, a client that finds the load balancer's address goes around
-   it. The gap is accepted until the origin is restricted to Cloudflare, or
-   the cluster limits requests itself (boundary 7).
+   limit covers only what comes through Cloudflare, which is everything:
+   the origin accepts Cloudflare alone (boundary 7).
 5. **API → database.** Each program connects with a role of its own,
    created and granted by `0004_roles.sql`, and tested in
    `backend/internal/store/roles_test.go`. The API's,
@@ -258,12 +257,10 @@ are no users, accounts or stored personal data.
    once any restriction to Cloudflare is lifted
    ([decisions 32 and 33](../decisions.md)). Decided and tried: the origin
    accepts only Cloudflare's addresses, through the allowed sources of
-   Infomaniak's load balancer, which applies them; the list goes in with
-   the DNS, in task 8 of step 6, and lifting it needs nothing from
-   Cloudflare ([decision 36](../decisions.md)). Until then the load
-   balancer's address answers anyone, over HTTPS with a certificate no
-   browser trusts. The client's address does not reach the cluster: the
-   load balancer replaces it with its own.
+   Infomaniak's load balancer, which applies them; lifting it needs
+   nothing from Cloudflare ([decision 36](../decisions.md)). The client's
+   address does not reach the cluster: the load balancer replaces it with
+   its own.
 8. **Archive → import.** The import reads the archive's index and files.
    That repository's workflow pushes to its `main` branch with a write token
    and without review, so the import treats the archive as untrusted input.

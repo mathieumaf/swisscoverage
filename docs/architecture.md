@@ -332,9 +332,9 @@ committed, and CI fails when it is not what the queries produce.
 The two images exist, and CI publishes them. The Helm charts of the database
 and of the programs exist, and CI installs them in a throwaway cluster. The
 public cluster exists, at Infomaniak, set up from `deploy/cluster`, and runs
-both releases; the hostnames do not point at it yet. The workflow Deploy
-deploys to it, once the maintainer approves; it has not run yet. The
-choices are
+both releases; the public hostnames point at it, through Cloudflare. The
+workflow Deploy deploys to it, once the maintainer approves; it has not run
+yet. The choices are
 made: the hostnames, the cluster and its nodes,
 the database's instances and backups, what Cloudflare does, the
 certificates and the routing are decisions 29 to 34, and the two Helm
@@ -428,8 +428,7 @@ An arrow goes from the one that calls to the one that answers.
   changes nothing. The workflow "Import is current" checks from outside,
   45 minutes after each run, that the public API serves what the archive
   held when it started, and fails otherwise, which e-mails the maintainer
-  ([decision 38](decisions.md)). It exists, and runs on a schedule once the
-  API's hostname answers.
+  ([decision 38](decisions.md)). It exists.
 - **Network policies.** The Gateway's proxies reach the website and the
   API, the website reaches the API, and the API, the import and the
   migrations reach the database, which admits them alone. The import also
@@ -439,8 +438,8 @@ An arrow goes from the one that calls to the one that answers.
   Center 3, Kubernetes 1.37, two nodes of 4 GB, which leave 2.4 GiB each
   to the pods ([decision 30](decisions.md)). Cilium enforces the network
   policies. The backups go to Data Center 4, another building. The load
-  balancer applies a list of allowed sources, which will hold Cloudflare's
-  addresses alone, and does not pass on the client's address
+  balancer accepts Cloudflare's addresses alone, as its list of allowed
+  sources, and does not pass on the client's address
   ([decision 36](decisions.md)).
 - **Secrets.** The database passwords are created inside the cluster and stay
   there: CloudNativePG creates the owner's, and whoever sets the cluster up
@@ -468,9 +467,10 @@ An arrow goes from the one that calls to the one that answers.
   with a setting (`deploy/charts/README.md`).
 - **Cloudflare.** It serves DNS and proxies every public hostname: the
   website, the API and the MCP server. It caches the static files at first,
-  and limits the requests of each address to the API
-  ([decision 32](decisions.md)), a limit that covers only what comes through
-  it. Nothing may depend on it ([decision 16](decisions.md)).
+  follows the `Cache-Control` of the website's pages, which are asked again
+  each time, and of its errors, never kept, and limits the requests of each
+  address to the API ([decision 32](decisions.md)). Nothing may depend on
+  it ([decision 16](decisions.md)).
 - **TLS.** cert-manager obtains a certificate from Let's Encrypt for each
   hostname, which Cloudflare checks in Full (strict) mode. Browsers trust it
   too, so the origin can serve them without Cloudflare, once any restriction

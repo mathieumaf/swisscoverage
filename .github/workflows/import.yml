@@ -6,12 +6,12 @@ name: Import is current
 # scheduled run, to whoever last changed the schedule below. It needs no
 # access to the cluster.
 #
-# It runs by hand until api.swisscoverage.ch answers, through Cloudflare
-# (task 8 of step 6), which adds its schedule: three times a day, 45
-# minutes after each run of the import (deploy/charts/swisscoverage,
-# ingest.schedule).
+# Three times a day, 45 minutes after each run of the import
+# (deploy/charts/swisscoverage, ingest.schedule), and by hand.
 
 on:
+  schedule:
+    - cron: "15 6,12,18 * * *"
   workflow_dispatch:
 
 permissions:
