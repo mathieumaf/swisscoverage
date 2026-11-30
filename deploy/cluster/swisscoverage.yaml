@@ -4,7 +4,6 @@
 
 gateway:
   issuer:
-    # Until the hostnames point at the cluster, through Cloudflare (task 8
-    # of step 6), Let's Encrypt cannot check them: the certificate is
-    # self-signed. Then this becomes letsencrypt.
-    name: self-signed
+    # Let's Encrypt, which checks each hostname over HTTP, through
+    # Cloudflare (decision 33).
+    name: letsencrypt

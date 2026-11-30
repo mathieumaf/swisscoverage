@@ -91,8 +91,13 @@ into a map, a public API and an MCP server.
   each manifest checked against its checksum, in a throwaway cluster on the
   runner (`deploy/kind`), and checks these promises there.
 - The public cluster, at Infomaniak (`deploy/cluster`), runs both releases
-  behind its load balancer's address. No hostname points at it yet, and
-  nothing deploys to it on its own yet: the maintainer does, by hand.
+  behind its load balancer, which accepts Cloudflare's addresses alone and
+  serves a certificate from Let's Encrypt. The workflow Deploy deploys to
+  it, once the maintainer approves.
+- Cloudflare in front of every public hostname, for DNS and as a proxy:
+  it checks the origin's certificate in Full (strict) mode, keeps the
+  static files, follows the `Cache-Control` of the website and the API, and
+  limits the requests of each address to the API.
 - The daily archive, in a separate repository,
   [`mathieumaf/swisscoverage-data`](https://github.com/mathieumaf/swisscoverage-data).
   A scheduled workflow there downloads OFCOM's file, commits it in a
@@ -108,11 +113,9 @@ list is an assumption until the code exists, and is marked _unverified_ below.
   same program.
 - The MCP server. Like the website, it is a client of the public API over
   HTTP and has no access to the database.
-- Cloudflare in front of every public hostname, for DNS and as a CDN.
 
-The public cluster runs, and its load balancer's address answers anyone,
-with a certificate no browser trusts until the hostnames point at it. There
-are no users, accounts or stored personal data.
+The public site answers on its hostnames, through Cloudflare. There are no
+users, accounts or stored personal data.
 
 ## Assets
 
@@ -126,8 +129,8 @@ are no users, accounts or stored personal data.
 
 ## Actors
 
-- **Anonymous internet users.** Will reach the public API, the MCP server and
-  the map. Untrusted.
+- **Anonymous internet users.** Reach the public API and the map, and will
+  reach the MCP server. Untrusted.
 - **Contributors.** Open pull requests from forks. Their code and fixtures are
   untrusted until reviewed and merged.
 - **The maintainer.** Merges, releases and deploys. Trusted.
@@ -195,16 +198,18 @@ are no users, accounts or stored personal data.
    answered by a cache is built in full, a 304 included, and the list of every
    station costs about half a second of the database's time. Without a cache
    in front, a client that asks for it in a loop can make the API slow for
-   everyone. Decided for the deployment and _unverified_ until it exists:
-   Cloudflare limits the requests of each address to `/v1/` with one rate
-   limiting rule, and caches no response of the API at first, until
+   everyone. Cloudflare limits the requests of each address to `/v1/` with
+   one rate limiting rule, 30 in 10 seconds, tried on 30 November 2026:
+   past it, the API answered 429 for about 15 seconds, and the website
+   went on answering. It caches no response of the API at first, until
    measurements say whether it should, except the rare station whose label
    ends like a file name, which Cloudflare may keep the 5 minutes its
    response allows ([decision 32](../decisions.md)). That
-   limit covers only what comes through Cloudflare: while the origin accepts
-   any address, a client that finds the load balancer's address goes around
-   it. The gap is accepted until the origin is restricted to Cloudflare, or
-   the cluster limits requests itself (boundary 7).
+   limit covers only what comes through this domain at Cloudflare. The
+   origin accepts Cloudflare alone (boundary 7), but any of Cloudflare's
+   customers can point a domain of theirs at the origin's address, and
+   pass without this limit: accepted, as decision 36 rejects tying the
+   origin to Cloudflare's client certificates.
 5. **API → database.** Each program connects with a role of its own,
    created and granted by `0004_roles.sql`, and tested in
    `backend/internal/store/roles_test.go`. The API's,
@@ -246,24 +251,23 @@ are no users, accounts or stored personal data.
    the migrations, so this holds only if each deployment gets its own
    credentials and network access, and if the MCP package cannot import the
    database code.
-7. **Internet → Cloudflare → cluster.** _Unverified._ Cloudflare will
-   terminate visitors' TLS and forward requests to the cluster. It then sees
-   all visitor traffic, and a response it caches is served without reaching
-   the cluster. Nothing private may ever be sent with a header that allows
-   caching, and the cluster should accept traffic only from where it is meant
-   to come. The API sends `Cache-Control: public` on successful responses,
-   which hold public data only, and `no-store` on errors. Decided: Cloudflare
-   checks the origin's certificate, from Let's Encrypt, in Full (strict) mode,
-   a certificate browsers trust too, so the origin can serve them directly
-   once any restriction to Cloudflare is lifted
-   ([decisions 32 and 33](../decisions.md)). Decided and tried: the origin
+7. **Internet → Cloudflare → cluster.** Cloudflare terminates visitors'
+   TLS and forwards requests to the cluster. It sees all visitor traffic,
+   and a response it caches is served without reaching the cluster.
+   Nothing private may ever be sent with a header that allows caching, and
+   the cluster accepts traffic only from where it is meant to come. The API
+   sends `Cache-Control: public` on successful responses, which hold public
+   data only, and `no-store` on errors; the website sends `no-cache` on its
+   pages and `no-store` on its errors (`web/src/middleware.ts`). Cloudflare
+   checks the origin's certificate, from Let's Encrypt, in Full (strict)
+   mode, a certificate browsers trust too, so the origin can serve them
+   directly once any restriction to Cloudflare is lifted
+   ([decisions 32 and 33](../decisions.md)). The origin
    accepts only Cloudflare's addresses, through the allowed sources of
-   Infomaniak's load balancer, which applies them; the list goes in with
-   the DNS, in task 8 of step 6, and lifting it needs nothing from
-   Cloudflare ([decision 36](../decisions.md)). Until then the load
-   balancer's address answers anyone, over HTTPS with a certificate no
-   browser trusts. The client's address does not reach the cluster: the
-   load balancer replaces it with its own.
+   Infomaniak's load balancer, which applies them; lifting it needs
+   nothing from Cloudflare ([decision 36](../decisions.md)). The client's
+   address does not reach the cluster: the load balancer replaces it with
+   its own.
 8. **Archive → import.** The import reads the archive's index and files.
    That repository's workflow pushes to its `main` branch with a write token
    and without review, so the import treats the archive as untrusted input.
@@ -364,7 +368,7 @@ are no users, accounts or stored personal data.
   maintainer and `publish` can write the packages. A
   package that the registry creates is private until the maintainer makes it
   public, a setting that does not show in a diff.
-- **A third party in front of the site.** _Unverified._ Putting Cloudflare in
+- **A third party in front of the site.** Putting Cloudflare in
   front means trusting it with visitor traffic and with the availability of
   the site. Accepted because the data is public; to be reconsidered if the
   project ever handles personal data.

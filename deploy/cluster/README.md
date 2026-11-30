@@ -7,19 +7,19 @@ cluster has around the charts of [`deploy/charts`](../charts), and how to
 set it up. The throwaway cluster of [`deploy/kind`](../kind) uses the same
 namespace, Gateway settings and GitHub access, to prove them first.
 
-| File                   | What it holds                                                                                                                                |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup.sh`             | Installs what follows, and creates the secrets the charts name.                                                                              |
-| `public.yaml`          | The `GatewayClass` of the Gateway, behind Infomaniak's load balancer, with two proxies; the issuers of Let's Encrypt, and a self-signed one. |
-| `namespace.yaml`       | The namespace `swisscoverage`, which refuses any pod below Kubernetes' restricted security level.                                            |
-| `gateway-policy.yaml`  | Envoy Gateway's settings for the Gateway: escaped slashes kept as they come.                                                                 |
-| `github-access.yaml`   | GitHub's access: a service account that may upgrade the release `swisscoverage`, and whose Role reads no Secret.                             |
-| `github-policy.yaml`   | What that access may run: the project's images, with the Secrets the programs need, and none of the database's resources.                    |
-| `github-kubeconfig.sh` | Prints the kubeconfig of that access, for GitHub's protected environment.                                                                    |
-| `database.yaml`        | The values of the release `database`: the backups in Infomaniak's object storage in Geneva.                                                  |
-| `swisscoverage.yaml`   | The values of the release `swisscoverage`, which every deployment gives it: the issuer of its certificate.                                   |
-| `deploy.sh`            | Deploys the release `swisscoverage` with GitHub's access, one image at a time, as the workflow Deploy does.                                  |
-| `check-import.sh`      | Checks that the public API serves what the archive held at the last run of the import, as the workflow "Import is current" does.             |
+| File                   | What it holds                                                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup.sh`             | Installs what follows, and creates the secrets the charts name.                                                                                                              |
+| `public.yaml`          | The `GatewayClass` of the Gateway, behind Infomaniak's load balancer, which accepts Cloudflare alone, with two proxies; the issuers of Let's Encrypt, and a self-signed one. |
+| `namespace.yaml`       | The namespace `swisscoverage`, which refuses any pod below Kubernetes' restricted security level.                                                                            |
+| `gateway-policy.yaml`  | Envoy Gateway's settings for the Gateway: escaped slashes kept as they come.                                                                                                 |
+| `github-access.yaml`   | GitHub's access: a service account that may upgrade the release `swisscoverage`, and whose Role reads no Secret.                                                             |
+| `github-policy.yaml`   | What that access may run: the project's images, with the Secrets the programs need, and none of the database's resources.                                                    |
+| `github-kubeconfig.sh` | Prints the kubeconfig of that access, for GitHub's protected environment.                                                                                                    |
+| `database.yaml`        | The values of the release `database`: the backups in Infomaniak's object storage in Geneva.                                                                                  |
+| `swisscoverage.yaml`   | The values of the release `swisscoverage`, which every deployment gives it: the issuer of its certificate.                                                                   |
+| `deploy.sh`            | Deploys the release `swisscoverage` with GitHub's access, one image at a time, as the workflow Deploy does.                                                                  |
+| `check-import.sh`      | Checks that the public API serves what the archive held at the last run of the import, as the workflow "Import is current" does.                                             |
 
 ## Access
 
@@ -86,6 +86,12 @@ summary of the deployment names it. A commit older than the one running
 goes the other way: the website first, then the API. The migrations of
 the older image leave the newer schema alone.
 
+The website's errors are never kept, so that Cloudflare does not keep a
+404 for a script that one build lacks while both answer, during an update.
+A website image without `web/src/middleware.ts` sends no such header:
+after the first deployment that replaces one, or a rollback to one, purge
+Cloudflare's cache (Caching, Configuration, Purge Everything).
+
 The environment `production` holds GitHub's access, as the secret
 `KUBECONFIG`, which only a run of `main` reads, once approved. Its token
 does not expire. To replace it, as after a leak, the maintainer deletes
@@ -98,10 +104,10 @@ deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage |
   gh secret set KUBECONFIG --env production --repo mathieumaf/swisscoverage
 ```
 
-Until the hostnames point at the cluster (task 8 of step 6), the site
-answers at the load balancer's address, which
+The site answers on its hostnames, through Cloudflare. The load balancer's
+address, which
 `kubectl --context infomaniak-swisscoverage -n swisscoverage get gateway swisscoverage`
-shows: `curl -k --resolve swisscoverage.ch:443:<address> https://swisscoverage.ch/fr/`.
+shows, answers Cloudflare alone.
 
 ## Watching the import
 
@@ -111,8 +117,8 @@ the API does not serve the newest snapshot the archive held at the last
 run of the import ([decision 38](../../docs/decisions.md)). GitHub
 e-mails a failed run to whoever started it, and, for a scheduled run, to
 whoever last changed its schedule, as long as their notifications for
-Actions are on. Its schedule starts with task 8 of step 6, once that
-hostname answers.
+Actions are on. It runs at 06:15, 12:15 and 18:15 UTC, 45 minutes after
+each run of the import.
 
 To find what failed, as the maintainer:
 
@@ -152,11 +158,29 @@ Set up on 29 November 2026, in Geneva's Data Center 3, with Kubernetes
 
 ## Accepting only Cloudflare
 
-Once the hostnames point at Cloudflare and Cloudflare proxies them (task 8
-of step 6), the Gateway's Service accepts Cloudflare's addresses alone
-([decision 36](../../docs/decisions.md)): their list, from
-`https://www.cloudflare.com/ips-v4`, goes under
-`envoyService.loadBalancerSourceRanges` in `public.yaml`, which
-`kubectl apply` puts in place. The load balancer has an IPv4 address only,
-so Cloudflare's IPv6 ranges have no place there. To serve without
-Cloudflare, remove the list and apply the file again.
+Cloudflare proxies the hostnames, and the Gateway's Service accepts
+Cloudflare's addresses alone ([decision 36](../../docs/decisions.md)):
+their list, from `https://www.cloudflare.com/ips-v4`, is under
+`envoyService.loadBalancerSourceRanges` in `public.yaml`, which `setup.sh`
+applies. The load balancer has an IPv4 address only, so Cloudflare's IPv6
+ranges have no place there. When Cloudflare changes its list, the file
+follows, and `setup.sh` runs again. To serve without Cloudflare, remove
+the list, run `setup.sh` again, and point the DNS at the load balancer.
+
+## Cloudflare
+
+The domain's DNS and its proxy are set in Cloudflare's dashboard, not in
+this repository ([decisions 32 and 33](../../docs/decisions.md)). On 30
+November 2026, on the free plan:
+
+| Where                               | What                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| DNS                                 | `A` records for `swisscoverage.ch`, `www` and `api` to the load balancer's address, proxied                              |
+| DNS                                 | `TXT` `v=spf1 -all` and, on `_dmarc`, `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`: the domain sends no e-mail       |
+| SSL/TLS                             | Full (strict); minimum TLS 1.2; Always Use HTTPS off, since the origin redirects; Certificate Transparency Monitoring on |
+| Caching, Browser Cache TTL          | Respect Existing Headers                                                                                                 |
+| Security, Email Address Obfuscation | Off: it rewrites the pages                                                                                               |
+| Security rules, rate limiting       | `API per address`: URI path starts with `/v1/`, 30 requests in 10 seconds per address, blocked 10 seconds                |
+
+Rocket Loader and the other features that rewrite pages stay off, and no
+AI crawler is blocked.

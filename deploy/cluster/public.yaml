@@ -15,6 +15,26 @@ spec:
       # A load balancer of Infomaniak's, with its public address.
       envoyService:
         type: LoadBalancer
+        # Cloudflare's addresses alone (decision 36), as
+        # https://www.cloudflare.com/ips-v4 listed them on 30 November 2026.
+        # The load balancer has no IPv6 address, so their IPv6 ranges have
+        # no place here. Without this list, any address is served.
+        loadBalancerSourceRanges:
+          - 173.245.48.0/20
+          - 103.21.244.0/22
+          - 103.22.200.0/22
+          - 103.31.4.0/22
+          - 141.101.64.0/18
+          - 108.162.192.0/18
+          - 190.93.240.0/20
+          - 188.114.96.0/20
+          - 197.234.240.0/22
+          - 198.41.128.0/17
+          - 162.158.0.0/15
+          - 104.16.0.0/13
+          - 104.24.0.0/14
+          - 172.64.0.0/13
+          - 131.0.72.0/22
       # Two proxies, one on each node, so that a drain keeps one answering.
       # Required, not preferred: a preference let both start on one node. A
       # node being drained does not count, so the drain is not blocked.
@@ -102,9 +122,10 @@ spec:
                 namespace: swisscoverage
                 sectionName: http
 ---
-# A certificate no browser trusts, for the time the hostnames do not point
-# at the cluster yet and Let's Encrypt cannot check them: it lets the site
-# be tried over HTTPS at the load balancer's address, with curl -k.
+# A certificate no browser trusts, for a time the hostnames do not point
+# at the cluster and Let's Encrypt cannot check them, as before they did:
+# it lets the site be tried over HTTPS at the load balancer's address, with
+# curl -k.
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:

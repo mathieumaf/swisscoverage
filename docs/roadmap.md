@@ -240,7 +240,8 @@ The parser moved to Go, and the repository got its Go toolchain.
      update: for a few seconds both builds answer, and a page of the new
      one may ask the old one for a file it lacks, a 404 that Cloudflare
      must not keep. And, once the hostnames answer, the certificates of
-     Let's Encrypt and the schedule of the alert.
+     Let's Encrypt and the schedule of the alert (done: the site answers
+     through Cloudflare, and the origin accepts Cloudflare alone).
   9. The first deployment, a rollback on purpose, and the daily import
      watched for several days.
 

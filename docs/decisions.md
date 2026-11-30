@@ -628,11 +628,11 @@ Three facts shaped most choices:
   as scripts, styles and fonts, and not the pages nor the API's responses,
   which have none. A rare station whose label ends like a file name is the
   exception: its response from the API may be kept the 5 minutes it allows
-  (decision 23), and its page, which sends no `Cache-Control` today, the two
-  hours Cloudflare gives such a response by default. Before the site goes
-  online, the website sends a `Cache-Control` of its own on its pages, which
-  Cloudflare follows (task 8 of step 6). One rate limiting rule, the only one
-  of the free plan, limits each address on the paths under `/v1/`.
+  (decision 23). Its page is not: the website sends `Cache-Control:
+  no-cache` on its pages and `no-store` on its errors, which Cloudflare
+  follows, and its browser setting respects the origin's headers. One rate
+  limiting rule, the only one of the free plan, limits each address on the
+  paths under `/v1/` to 30 requests in 10 seconds.
 - **Why.** A plain proxy leaves the site reachable without Cloudflare: the
   DNS then points at the load balancer, and a restriction of the origin to
   Cloudflare, if there is one, is lifted (decision 36). This
@@ -643,12 +643,14 @@ Three facts shaped most choices:
   of step 6 against a client that asks in a loop.
 - **To know.** On the free plan, a rate limiting rule matches only on the
   path and on whether a bot is verified, not on the hostname, counts per
-  address over 10 seconds and blocks for 10 seconds. Its threshold is set
-  when the site goes online, from the requests a visitor of the map makes.
-  It limits only what comes through Cloudflare: as long as the origin
-  accepts any address, a client that finds the load balancer's address goes
-  around it. That gap is accepted until the origin is restricted, or the
-  cluster limits requests itself.
+  address over 10 seconds and blocks for 10 seconds. Its threshold came
+  from the requests a visitor of the map makes, measured on 30 November
+  2026: one to load every station, then one per station opened; the pages
+  of stations are rendered by the website's server, which calls the API
+  inside the cluster. It limits what comes through this domain: the origin
+  accepts Cloudflare alone (decision 36), though another of Cloudflare's
+  customers could point a domain at the origin's address, without this
+  limit.
 - **Rejected.** A tunnel (`cloudflared` in the cluster): it would save the
   load balancer, CHF 10 a month, and the public address, but the site would
   then answer only through Cloudflare. Caching the API's responses from the
@@ -740,11 +742,11 @@ Three facts shaped most choices:
 
 ### 36. The origin accepts only Cloudflare, through the load balancer's allowed sources
 
-- **Decision.** Once Cloudflare proxies the public hostnames (step 6, task
-  8), Infomaniak's load balancer accepts connections from Cloudflare's
+- **Decision.** Since Cloudflare proxies the public hostnames (30 November
+  2026), Infomaniak's load balancer accepts connections from Cloudflare's
   published address ranges only, which `deploy/cluster/public.yaml` lists
   as the allowed sources of the Gateway's Service
-  (`loadBalancerSourceRanges`). Until then, it accepts any address. Serving
+  (`loadBalancerSourceRanges`). Serving
   without Cloudflare starts with removing that list and applying the file
   again, which needs nothing from Cloudflare.
 - **Why.** Tried on the cluster on 29 November 2026: with a range that
@@ -814,8 +816,8 @@ Three facts shaped most choices:
 - **Cost.** It knows the import's hours from the chart's schedule. It
   learns of a failure 45 minutes after it, later when GitHub starts a
   scheduled run late, and never once GitHub turns the schedule off, as it
-  does in a public repository without a commit for 60 days. It needs the API's public hostname, so its
-  schedule starts with task 8 of step 6. A failure of the archive itself
+  does in a public repository without a commit for 60 days. A failure of
+  the archive itself
   is the archive's workflow's to report.
 - **Rejected.** Reading the CronJob's status through the Kubernetes API:
   a second access to the cluster, stored in GitHub outside the protected

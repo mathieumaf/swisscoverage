@@ -264,6 +264,41 @@ describe("the addresses of the API", () => {
   });
 });
 
+describe("what browsers and caches may keep", () => {
+  // status and Cache-Control of a path, as the server answers it.
+  async function kept(path: string): Promise<[number, string | null]> {
+    const response = await fetch(
+      `http://127.0.0.1:${site.address.port}${path}`,
+      {
+        redirect: "manual",
+      },
+    );
+    await response.arrayBuffer();
+    return [response.status, response.headers.get("Cache-Control")];
+  }
+
+  test("a page is asked again each time, an error is never kept", async () => {
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(
+        await kept("/fr/stations/2683328_1247916_Sunrise%20ZH601-1"),
+      ).toEqual([200, "no-cache"]);
+      expect(await kept("/fr/about")).toEqual([200, "no-cache"]);
+      expect(await kept("/fr/stations/1_2_Nothing")).toEqual([404, "no-store"]);
+      expect(await kept("/de/stations/1_2_Broken")).toEqual([503, "no-store"]);
+      // A script of another build, as during an update.
+      expect(await kept("/_astro/Other.AbCdEf12.js")).toEqual([
+        404,
+        "no-store",
+      ]);
+      // The root's redirect says it itself.
+      expect(await kept("/")).toEqual([302, "no-cache"]);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});
+
 describe("the probe", () => {
   test("answers while the server runs, never cached", async () => {
     const response = await fetch(`http://127.0.0.1:${site.address.port}/livez`);
