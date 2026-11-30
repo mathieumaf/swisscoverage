@@ -202,8 +202,11 @@ are no users, accounts or stored personal data.
    measurements say whether it should, except the rare station whose label
    ends like a file name, which Cloudflare may keep the 5 minutes its
    response allows ([decision 32](../decisions.md)). That
-   limit covers only what comes through Cloudflare, which is everything:
-   the origin accepts Cloudflare alone (boundary 7).
+   limit covers only what comes through this domain at Cloudflare. The
+   origin accepts Cloudflare alone (boundary 7), but any of Cloudflare's
+   customers can point a domain of theirs at the origin's address, and
+   pass without this limit: accepted, as decision 36 rejects tying the
+   origin to Cloudflare's client certificates.
 5. **API → database.** Each program connects with a role of its own,
    created and granted by `0004_roles.sql`, and tested in
    `backend/internal/store/roles_test.go`. The API's,

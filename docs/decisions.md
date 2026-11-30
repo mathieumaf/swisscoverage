@@ -647,8 +647,10 @@ Three facts shaped most choices:
   from the requests a visitor of the map makes, measured on 30 November
   2026: one to load every station, then one per station opened; the pages
   of stations are rendered by the website's server, which calls the API
-  inside the cluster. It limits only what comes through Cloudflare, which
-  is everything since the origin accepts Cloudflare alone (decision 36).
+  inside the cluster. It limits what comes through this domain: the origin
+  accepts Cloudflare alone (decision 36), though another of Cloudflare's
+  customers could point a domain at the origin's address, without this
+  limit.
 - **Rejected.** A tunnel (`cloudflared` in the cluster): it would save the
   load balancer, CHF 10 a month, and the public address, but the site would
   then answer only through Cloudflare. Caching the API's responses from the
