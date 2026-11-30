@@ -326,7 +326,9 @@ are no users, accounts or stored personal data.
   has approved it, and only in its step that deploys, where it is written
   to a file the runner's user alone reads and deleted when the step ends.
   The workflow deploys images by their digest, from a commit of `main` that
-  CI published, so a tag moved in the registry changes nothing that runs.
+  CI published: the digest that the commit's tag names when the run starts,
+  which only `publish` writes, and which a tag moved later does not
+  change.
   The Kubernetes API of the cluster answers on the internet, protected by
   those credentials ([decision 37](../decisions.md)): GitHub's runners,
   whose addresses vary, would not pass a list of addresses.
