@@ -233,12 +233,14 @@ The parser moved to Go, and the repository got its Go toolchain.
      limited to the application's namespace, and whether the origin accepts
      only Cloudflare (done: decision 36, applied with number 8).
   7. The deployment workflow, through the protected environment, and an alert
-     when the daily import fails.
+     when the daily import fails (done: the Kubernetes API stays reachable,
+     decision 37, and the alert watches the public API, decision 38).
   8. DNS and Cloudflare, and a `Cache-Control` of the website's own on its
      pages (decision 32). Also the website's scripts and styles during an
      update: for a few seconds both builds answer, and a page of the new
      one may ask the old one for a file it lacks, a 404 that Cloudflare
-     must not keep.
+     must not keep. And, once the hostnames answer, the certificates of
+     Let's Encrypt and the schedule of the alert.
   9. The first deployment, a rollback on purpose, and the daily import
      watched for several days.
 

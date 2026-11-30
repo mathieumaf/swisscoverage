@@ -1,0 +1,10 @@
+# The settings of deploy/charts/swisscoverage in the public cluster, which
+# the workflow Deploy gives every deployment, with the two images of the
+# commit it deploys. The hostnames are the chart's own (decision 29).
+
+gateway:
+  issuer:
+    # Until the hostnames point at the cluster, through Cloudflare (task 8
+    # of step 6), Let's Encrypt cannot check them: the certificate is
+    # self-signed. Then this becomes letsencrypt.
+    name: self-signed

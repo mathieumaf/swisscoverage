@@ -17,6 +17,9 @@ namespace, Gateway settings and GitHub access, to prove them first.
 | `github-policy.yaml`   | What that access may run: the project's images, with the Secrets the programs need, and none of the database's resources.                    |
 | `github-kubeconfig.sh` | Prints the kubeconfig of that access, for GitHub's protected environment.                                                                    |
 | `database.yaml`        | The values of the release `database`: the backups in Infomaniak's object storage in Geneva.                                                  |
+| `swisscoverage.yaml`   | The values of the release `swisscoverage`, which every deployment gives it: the issuer of its certificate.                                   |
+| `deploy.sh`            | Deploys the release `swisscoverage` with GitHub's access, one image at a time, as the workflow Deploy does.                                  |
+| `check-import.sh`      | Checks that the public API serves what the archive held at the last run of the import, as the workflow "Import is current" does.             |
 
 ## Access
 
@@ -55,32 +58,68 @@ The last command lists `swisscoverage_ingest` and `swisscoverage_api` once
 CloudNativePG has created both roles, which the first migrations need: run
 it again until it names both, before going on.
 
-And the programs, with GitHub's access and the images that CI published
-from a commit of `main`. Until the hostnames point at the cluster (task 8
-of step 6), Let's Encrypt cannot check them, so the certificate is the
-self-signed one:
+And the programs, through the workflow Deploy below.
+
+## Deploying
+
+The workflow Deploy, of `.github/workflows/deploy.yml`, deploys the
+programs of a commit of `main`, whose images CI published:
+
+1. In the repository's Actions, under Deploy, Run workflow, on `main`,
+   with the full hash of the commit, or nothing for the latest of `main`:
+
+   ```sh
+   gh workflow run deploy.yml --ref main -f commit=<commit>
+   ```
+
+2. The run waits for the maintainer's approval, in the environment
+   `production`: Review deployments, then Approve and deploy.
+
+It deploys the images by their digest, with the chart of that commit and
+the values of `swisscoverage.yaml` on `main`, through `deploy.sh`: the
+API's image first, then the website's, each step after the migrations of
+its backend image and once its pods are ready. Its summary names the
+commit and the images.
+
+A rollback is the same workflow, with the commit that ran before, as the
+summary of the deployment names it. A commit older than the one running
+goes the other way: the website first, then the API. The migrations of
+the older image leave the newer schema alone.
+
+The environment `production` holds GitHub's access, as the secret
+`KUBECONFIG`, which only a run of `main` reads, once approved. Its token
+does not expire. To replace it, as after a leak, the maintainer deletes
+the secret `github-deploy-token` of the namespace, which revokes it, runs
+`setup.sh` again, which creates a new one, and stores that one, without it
+passing through a file or the screen:
 
 ```sh
-(
-github="$(mktemp)" && trap 'rm -f "$github"' EXIT
-deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage >"$github"
-HELM_DRIVER=configmap helm --kubeconfig "$github" -n swisscoverage \
-  upgrade --install swisscoverage deploy/charts/swisscoverage \
-  --set images.backend=ghcr.io/mathieumaf/swisscoverage-backend:<commit> \
-  --set images.web=ghcr.io/mathieumaf/swisscoverage-web:<commit> \
-  --set images.pullPolicy=Always \
-  --set gateway.issuer.name=self-signed --wait
-)
-kubectl --context infomaniak-swisscoverage -n swisscoverage \
-  wait gateway/swisscoverage --for=condition=Programmed --timeout=10m
+deploy/cluster/github-kubeconfig.sh infomaniak-swisscoverage |
+  gh secret set KUBECONFIG --env production --repo mathieumaf/swisscoverage
 ```
 
-`mktemp` makes a new file that only its owner reads, and the subshell
-deletes it when the upgrade ends: it holds GitHub's token.
-
+Until the hostnames point at the cluster (task 8 of step 6), the site
+answers at the load balancer's address, which
 `kubectl --context infomaniak-swisscoverage -n swisscoverage get gateway swisscoverage`
-then shows the load balancer's address, where the site answers with
-`curl -k --resolve swisscoverage.ch:443:<address> https://swisscoverage.ch/fr/`.
+shows: `curl -k --resolve swisscoverage.ch:443:<address> https://swisscoverage.ch/fr/`.
+
+## Watching the import
+
+The workflow "Import is current", of `.github/workflows/import.yml`, runs
+`check-import.sh` against `https://api.swisscoverage.ch` and fails when
+the API does not serve the newest snapshot the archive held at the last
+run of the import ([decision 38](../../docs/decisions.md)). GitHub
+e-mails a failed run to whoever started it, and, for a scheduled run, to
+whoever last changed its schedule, as long as their notifications for
+Actions are on. Its schedule starts with task 8 of step 6, once that
+hostname answers.
+
+To find what failed, as the maintainer:
+
+```sh
+kubectl --context infomaniak-swisscoverage -n swisscoverage get cronjob,jobs
+kubectl --context infomaniak-swisscoverage -n swisscoverage logs job/<the latest swisscoverage-ingest job>
+```
 
 ## What the cluster showed
 

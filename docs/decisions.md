@@ -225,7 +225,9 @@ Three facts shaped most choices:
 
 - **Decision.** A merge to `main` builds and publishes the images. Deploying
   them runs through a protected GitHub environment and waits for the
-  maintainer's approval.
+  maintainer's approval. The maintainer starts the workflow Deploy for a
+  commit of `main`, whose images it deploys by their digest; a commit
+  older than the one running is a rollback (amended 30 November 2026).
 - **Why.** Simple, traceable, and nothing reaches production unattended.
 - **Rejected.** A GitOps controller in the cluster (Argo CD, Flux): useful with
   several people or environments, too much for one maintainer.
@@ -764,6 +766,65 @@ Three facts shaped most choices:
 - **Revisit when.** Cloudflare changes its ranges, or the project serves
   without Cloudflare.
 - **Accepted.** 29 November 2026.
+
+### 37. The cluster's Kubernetes API stays reachable from the internet
+
+- **Decision.** The Kubernetes API of the public cluster answers any
+  address, as Infomaniak sets it up, protected by its credentials: the
+  maintainer's administrator kubeconfig, which stays on the maintainer's
+  machine, and GitHub's access, which lives in the protected environment
+  `production` and is used only by the workflow Deploy, once the
+  maintainer has approved that run.
+- **Why.** The workflow runs on GitHub's runners, whose addresses change
+  from one run to the next, within thousands of ranges that GitHub
+  publishes and changes every week: a list short enough for the cluster
+  would refuse them. And what a stolen credential could do is bounded
+  either way: GitHub's access upgrades the release `swisscoverage` and
+  nothing else, through the admission policy of
+  `deploy/cluster/github-policy.yaml`.
+- **Cost.** A flaw in the Kubernetes API, or in the way it checks a
+  token, is open to anyone, until Infomaniak updates the control plane.
+  The token of GitHub's access does not expire: `deploy/cluster/README.md`
+  says how to replace it.
+- **Rejected.** A list with the maintainer's address alone: the workflow
+  could no longer deploy, against decision 15. GitHub's published ranges:
+  too many, and they change. A runner of GitHub's inside the cluster,
+  which would let the list hold the maintainer's address alone: one more
+  program to keep up, holding rights in the cluster. Runners with fixed
+  addresses: a paid plan of GitHub's, for one deployment now and then.
+  Tokens from GitHub's OIDC, which expire with the run: the cluster's API
+  would have to trust GitHub's issuer, which a shared control plane does
+  not let us set.
+- **Revisit when.** The control plane can trust GitHub's OIDC tokens, the
+  project runs a runner of its own, or the Kubernetes API has a flaw that
+  a list of addresses would have stopped.
+- **Accepted.** 30 November 2026.
+
+### 38. The import is watched from outside, through the public API
+
+- **Decision.** The workflow "Import is current" checks, after each run of
+  the import, that the public API serves the newest snapshot that the
+  archive held when that run started (`deploy/cluster/check-import.sh`).
+  When it does not, the run fails, and GitHub e-mails the maintainer.
+- **Why.** It checks what visitors get, so one check covers every way the
+  import can fail to deliver: the job failing, never starting, refusing a
+  snapshot that needs a person, or the API being down. It needs no access
+  to the cluster, so it can run on a schedule without the approval that
+  the deployment's access requires, and no service besides GitHub.
+- **Cost.** It knows the import's hours from the chart's schedule. It
+  learns of a failure 45 minutes after it, later when GitHub starts a
+  scheduled run late, and never once GitHub turns the schedule off, as it
+  does in a public repository without a commit for 60 days. It needs the API's public hostname, so its
+  schedule starts with task 8 of step 6. A failure of the archive itself
+  is the archive's workflow's to report.
+- **Rejected.** Reading the CronJob's status through the Kubernetes API:
+  a second access to the cluster, stored in GitHub outside the protected
+  environment. A monitoring service that the import calls when it
+  succeeds: a third party, and a change to the program and its network
+  policy. An alert from inside the cluster: nothing there to send it yet.
+- **Revisit when.** The cluster gets monitoring of its own, or the import
+  runs at other times than its schedule.
+- **Accepted.** 30 November 2026.
 
 ## Open
 

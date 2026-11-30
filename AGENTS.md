@@ -15,7 +15,8 @@ The Helm charts of `deploy/charts` run the database with CloudNativePG, and
 the programs: the migrations before each upgrade, the API, the website, the
 daily import, their routes through the Gateway API and their network
 policies; CI installs them in a throwaway cluster, and the public cluster,
-at Infomaniak, runs them, set up from `deploy/cluster`.
+at Infomaniak, runs them, set up from `deploy/cluster`, and deployed by the
+workflow Deploy once the maintainer approves.
 The MCP server is planned.
 
 - `docs/architecture.md`: read before adding a module, a command or a
@@ -237,8 +238,11 @@ refused what it may not do, a connection without TLS refused, the import
 loading the archive once, the website and the API through the Gateway
 over HTTPS, with the redirects and without the API's probes, the network
 policies, a base backup and the archived write-ahead log, a database
-restored from them with what was written after the backup, and a primary
-replaced once deleted, after which the API still answers. It reaches the
+restored from them with what was written after the backup, a primary
+replaced once deleted, after which the API still answers, and a
+deployment of other images with `deploy/cluster/deploy.sh` and GitHub's
+access, the API's first, then a return to the earlier ones, the website's
+first, as the workflow Deploy makes them. It reaches the
 Gateway through `kubectl port-forward`, on `127.0.0.1` only. It takes a
 few minutes. CI runs
 both in the `charts` job. `kind delete cluster --name swisscoverage` throws
@@ -257,10 +261,24 @@ the current task, and the throwaway cluster ran the same first. Then:
   `auth can-i`, `helm status` and `helm history`, for anything but Secrets.
 - Changing it goes through `deploy/cluster/setup.sh`; `helm upgrade` of the
   release `database` with `deploy/cluster/database.yaml`, with the
-  maintainer's access; `HELM_DRIVER=configmap helm upgrade` of the release
-  `swisscoverage`, with GitHub's access, which
-  `deploy/cluster/github-kubeconfig.sh` writes to a file only its owner
-  reads, deleted once done; or the deployment workflow once it exists.
+  maintainer's access; `deploy/cluster/deploy.sh`, or
+  `HELM_DRIVER=configmap helm upgrade` of the release `swisscoverage`,
+  with GitHub's access, which `deploy/cluster/github-kubeconfig.sh` writes
+  to a file only its owner reads, deleted once done; or the workflow
+  Deploy.
+
+The workflow Deploy, of `.github/workflows/deploy.yml`, deploys a commit
+of `main` to the public cluster, once the maintainer approves the run in
+the environment `production`. Against throwaway data, it is
+`deploy/cluster/deploy.sh`, which `deploy/kind/up.sh` installs the
+programs with, and which `deploy/kind/check.sh` runs forward and back.
+Starting it, `gh workflow run deploy.yml`, asks for a deployment of
+production: only when the maintainer asked for it in the current task.
+`deploy/cluster/check-import.sh <origin>` only reads: the archive's index
+and one page of the API at that origin. Against the local API,
+`http://127.0.0.1:8080`, loaded as above, it prints what the API serves
+and exits 0; against `https://api.swisscoverage.ch`, it is what the
+workflow "Import is current" runs.
 
 Everything above is safe: the downloads are public, read-only files, what is
 written goes to the working tree, to the local database or to Docker on this
@@ -303,10 +321,17 @@ Off limits:
 - On the public cluster, even approved: reading or printing a Secret's
   content, other than through `deploy/cluster/setup.sh` and
   `deploy/cluster/github-kubeconfig.sh`; keeping a kubeconfig or a token
-  anywhere but a file only its owner reads, deleted once done; `helm uninstall`,
+  anywhere but a file only its owner reads, deleted once done, or the
+  secret `KUBECONFIG` of the environment `production`, as
+  `deploy/cluster/README.md` stores it; `helm uninstall`,
   `helm rollback` of the release `database`, deleting the namespace, the
   `Cluster`, a volume or a backup; and creating the cluster's resources
   outside `deploy/cluster` and the charts.
+- Approving or rejecting a deployment waiting in the environment
+  `production`, in GitHub's pages or through its API
+  (`pending_deployments`), and changing that environment's reviewers,
+  branches or secrets but as `deploy/cluster/README.md` says: the
+  maintainer's approval is what keeps a deployment from running unattended.
 
 When a deployment is added, the pull request that adds it must extend this
 section: how to run it against throwaway data, and which commands touch
@@ -391,7 +416,12 @@ Flag a change when:
   or a program reach more than it needs, or a program of the chart is left
   without one. Or an operator's manifest is
   applied without its checksum, or a command of `deploy/kind` acts on
-  another context than `kind-swisscoverage`.
+  another context than `kind-swisscoverage`. Or the workflow Deploy runs
+  without the environment `production`, from another branch than `main`,
+  on another event than `workflow_dispatch`, deploys an image by its tag
+  rather than its digest, or exposes the secret `KUBECONFIG` to a step
+  other than the one that deploys, to an action, or to a log; or another
+  workflow or job names that environment.
 
 Skip third-party texts: `LICENSE` and `CODE_OF_CONDUCT.md`. For the samples
 under `**/testdata/` and `**/fixtures/`, check where they come from, not their

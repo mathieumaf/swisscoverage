@@ -332,8 +332,9 @@ committed, and CI fails when it is not what the queries produce.
 The two images exist, and CI publishes them. The Helm charts of the database
 and of the programs exist, and CI installs them in a throwaway cluster. The
 public cluster exists, at Infomaniak, set up from `deploy/cluster`, and runs
-both releases; the hostnames do not point at it yet, and nothing deploys to
-it on its own yet. The choices are
+both releases; the hostnames do not point at it yet. The workflow Deploy
+deploys to it, once the maintainer approves; it has not run yet. The
+choices are
 made: the hostnames, the cluster and its nodes,
 the database's instances and backups, what Cloudflare does, the
 certificates and the routing are decisions 29 to 34, and the two Helm
@@ -402,8 +403,13 @@ An arrow goes from the one that calls to the one that answers.
   server and the website have no database credentials at all.
 - **A release.** A merge to `main` builds both images from the same commit,
   runs them, and, once every check has passed, publishes them to `ghcr.io`
-  tagged with that commit: this exists. Deployment runs through a protected
-  GitHub environment and waits for approval.
+  tagged with that commit: this exists. The workflow Deploy, which the
+  maintainer starts for a commit of `main`, waits for the maintainer's
+  approval in the protected environment `production`, which holds GitHub's
+  access, then deploys that commit's images by their digest, with the
+  chart of that commit: the API first, then the website, and the other way
+  round for an earlier commit, which is how a rollback is done
+  (`deploy/cluster/deploy.sh`, [decision 15](decisions.md)). This exists.
 - **Two versions overlap during an update, and after a rollback.** The schema
   and the API therefore stay compatible with the previous version for as long
   as it may still run or be restored: a migration adds, with a default, and
@@ -419,7 +425,11 @@ An arrow goes from the one that calls to the one that answers.
 - **The import** runs three times a day, an hour and a quarter after each
   run of the archive's workflow, which GitHub may start hours late: a
   snapshot is loaded the day it is archived, and a run with nothing new
-  changes nothing.
+  changes nothing. The workflow "Import is current" checks from outside,
+  45 minutes after each run, that the public API serves what the archive
+  held when it started, and fails otherwise, which e-mails the maintainer
+  ([decision 38](decisions.md)). It exists, and runs on a schedule once the
+  API's hostname answers.
 - **Network policies.** The Gateway's proxies reach the website and the
   API, the website reaches the API, and the API, the import and the
   migrations reach the database, which admits them alone. The import also
@@ -440,7 +450,10 @@ An arrow goes from the one that calls to the one that answers.
   ConfigMaps. Its Role reads no Secret, and an admission policy lets its
   workloads run the project's images only, read the Secrets the programs
   need and no other, and leave the database's resources alone. Through
-  the migrations, it remains the schema's owner.
+  the migrations, it remains the schema's owner. It lives in the protected
+  environment `production`, used only once the maintainer approves a run;
+  the cluster's Kubernetes API answers any address, protected by these
+  credentials ([decision 37](decisions.md)).
 - **The database** runs as two instances, a primary and a replica, so that
   draining a node interrupts the API for about half a minute only, while
   the primary moves to the other instance ([decision 31](decisions.md)),

@@ -127,6 +127,8 @@ database: read CloudNativePG's documentation on major upgrades first.
   for, and in the other order for a rollback: upgrade with the new
   `images.backend` and the website's image unchanged, then again with the
   new `images.web`. The migrations run before the first.
+  [`deploy/cluster/deploy.sh`](../cluster/deploy.sh) upgrades in that
+  order, which the workflow Deploy uses.
 - **The import** runs at the hours of `ingest.schedule`, in UTC, and loads
   what the archive holds that the database does not: a run with nothing new
   changes nothing. To run it now:
