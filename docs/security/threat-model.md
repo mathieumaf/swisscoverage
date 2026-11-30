@@ -129,8 +129,8 @@ users, accounts or stored personal data.
 
 ## Actors
 
-- **Anonymous internet users.** Will reach the public API, the MCP server and
-  the map. Untrusted.
+- **Anonymous internet users.** Reach the public API and the map, and will
+  reach the MCP server. Untrusted.
 - **Contributors.** Open pull requests from forks. Their code and fixtures are
   untrusted until reviewed and merged.
 - **The maintainer.** Merges, releases and deploys. Trusted.

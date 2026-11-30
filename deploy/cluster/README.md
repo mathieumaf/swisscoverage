@@ -88,8 +88,8 @@ the older image leave the newer schema alone.
 
 The website's errors are never kept, so that Cloudflare does not keep a
 404 for a script that one build lacks while both answer, during an update.
-Images built before 30 November 2026 send no such header: after the first
-deployment that replaces them, or a rollback to one of them, purge
+A website image without `web/src/middleware.ts` sends no such header:
+after the first deployment that replaces one, or a rollback to one, purge
 Cloudflare's cache (Caching, Configuration, Purge Everything).
 
 The environment `production` holds GitHub's access, as the secret
