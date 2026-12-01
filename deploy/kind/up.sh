@@ -25,12 +25,14 @@ trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
 
 # The images, built for this machine, as docker compose builds them, side
 # by side and while the cluster starts and the operators install. Each
-# build's output goes to a file, printed if it fails.
+# build's output goes to a file, printed if it fails, and its image's
+# identifier to another, which the tag below names rather than the shared
+# tag :local, that a build from another working tree may move meanwhile.
 programs=(backend web)
 builds=()
 for image in "${programs[@]}"; do
-  docker build --quiet -f "$image/Dockerfile" -t "swisscoverage-$image:local" . \
-    >"$work/build-$image.log" 2>&1 &
+  docker build --quiet --iidfile "$work/$image.id" -f "$image/Dockerfile" \
+    -t "swisscoverage-$image:local" . >"$work/build-$image.log" 2>&1 &
   builds+=($!)
 done
 
@@ -40,13 +42,11 @@ fi
 
 # The images of the database, the archive and the object store, pulled by
 # the cluster's node while the operators install, rather than when their
-# pods start: the database's is the largest the cluster runs. A pull that
-# fails here is made again by the pods.
-pulls=()
+# pods start: the database's is the largest the cluster runs. Nothing waits
+# for them: a pod whose image is not there yet pulls it too.
 for image in $(sed -n 's/^image: //p' deploy/charts/database/values.yaml) \
   $(sed -n 's/^ *image: //p' deploy/kind/archive.yaml deploy/kind/object-store.yaml); do
   docker exec "$name-control-plane" crictl pull "$image" >/dev/null 2>&1 &
-  pulls+=($!)
 done
 
 deploy/operators.sh "$context"
@@ -66,9 +66,9 @@ for i in "${!programs[@]}"; do
     cat "$work/build-$image.log"
     exit 1
   }
-  id="$(docker image inspect --format '{{.Id}}' "swisscoverage-$image:local")"
+  id="$(cat "$work/$image.id")"
   tag="ghcr.io/mathieumaf/swisscoverage-$image:kind-${id:7:12}"
-  docker tag "swisscoverage-$image:local" "$tag"
+  docker tag "$id" "$tag"
   kind load docker-image --name "$name" "$tag"
   images+=("$tag")
 done
@@ -114,7 +114,6 @@ secret database-api kubernetes.io/basic-auth username=swisscoverage_api "passwor
 # The throwaway object store's credentials, from deploy/kind/object-store.yaml.
 secret database-backups Opaque ACCESS_KEY_ID=swisscoverage ACCESS_SECRET_KEY=swisscoverage-local
 
-for pull in "${pulls[@]}"; do wait "$pull" || true; done
 "${helm[@]}" upgrade --install database deploy/charts/database \
   -f deploy/kind/database.yaml --wait --timeout 10m
 "${kubectl[@]}" -n "$namespace" wait cluster/database --for=condition=Ready --timeout=10m

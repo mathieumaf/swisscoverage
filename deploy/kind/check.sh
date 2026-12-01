@@ -176,7 +176,8 @@ pass "an identifier that holds a slash reaches the API and the website as it was
 # probe <name> <labels> <host> <port>: starts a pod with these labels that
 # tries to open a connection to host:port, and prints its name. The pod
 # never reports ready, so that no Service sends it requests. Every probe
-# starts before the first is read, so that they wait side by side.
+# starts before the first is read, so that they wait side by side, each
+# under a name of its own.
 probe() {
   local pod="check-$1-$RANDOM" image overrides
   image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3
@@ -186,9 +187,12 @@ probe() {
       containers: [{name: $pod, image: $image,
         command: ["bash", "-c", "timeout 5 bash -c \"$0\"", $target],
         readinessProbe: {exec: {command: ["false"]}},
-        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')"
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')" ||
+    fail "the probe $pod has no manifest"
+  # Called inside $(...), where a failure does not stop the script: it
+  # fails on purpose.
   "${kubectl[@]}" run "$pod" --restart=Never --labels="$2" --image="$image" \
-    --overrides="$overrides" >/dev/null
+    --overrides="$overrides" >/dev/null || fail "the probe $pod did not start"
   echo "$pod"
 }
 # reached <pod>: whether the probe's pod opened its connection, once it
@@ -208,15 +212,15 @@ reached() {
   esac
 }
 program="app.kubernetes.io/name=swisscoverage,app.kubernetes.io/instance=swisscoverage,app.kubernetes.io/component"
-api_database="$(probe api "$program=api" database-rw 5432)"
-web_api="$(probe web "$program=web" swisscoverage-api 8080)"
-web_database="$(probe web "$program=web" database-rw 5432)"
-other_database="$(probe other check=other database-rw 5432)"
-other_api="$(probe other check=other swisscoverage-api 8080)"
+api_database="$(probe api-database "$program=api" database-rw 5432)"
+web_api="$(probe web-api "$program=web" swisscoverage-api 8080)"
+web_database="$(probe web-database "$program=web" database-rw 5432)"
+other_database="$(probe other-database check=other database-rw 5432)"
+other_api="$(probe other-api check=other swisscoverage-api 8080)"
 # The archive is on GitHub. That the import reaches nothing else on 443
 # cannot be shown here: kindnet lets a pod reach the node's own addresses,
 # the Kubernetes API's among them, whatever the policy says.
-ingest_github="$(probe ingest "$program=ingest" github.com 443)"
+ingest_github="$(probe ingest-github "$program=ingest" github.com 443)"
 reached "$api_database" || fail "the API cannot reach the database"
 reached "$web_api" || fail "the website cannot reach the API"
 ! reached "$web_database" || fail "the website reaches the database"
