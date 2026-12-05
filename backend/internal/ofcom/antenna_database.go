@@ -844,7 +844,24 @@ func readText(decoder *xml.Decoder, start xml.StartElement) (string, error) {
 			}
 		}
 	}
-	return text.String(), nil
+	return unescape(text.String()), nil
+}
+
+// escaped is how Excel writes, in a string, a character XML cannot hold,
+// such as a carriage return (_x000D_), and an underscore that would
+// otherwise read as the start of one (_x005F_).
+var escaped = regexp.MustCompile(`_x[0-9A-Fa-f]{4}_`)
+
+// unescape returns text with each of Excel's escapes replaced by its
+// character, read from left to right as Excel reads them.
+func unescape(text string) string {
+	if !strings.Contains(text, "_x") {
+		return text
+	}
+	return escaped.ReplaceAllStringFunc(text, func(escape string) string {
+		code, _ := strconv.ParseUint(escape[2:6], 16, 32)
+		return string(rune(code))
+	})
 }
 
 // readRows reads the sheet row by row and calls row with each row's number
@@ -952,6 +969,10 @@ func readValue(decoder *xml.Decoder, start xml.StartElement, shared []string) (s
 		case xml.EndElement:
 			if token.Name.Local != "c" {
 				continue
+			}
+			if kind == "str" {
+				// The text a formula gives, escaped as a string is.
+				return unescape(raw), nil
 			}
 			if kind != "s" || raw == "" {
 				return raw, nil

@@ -210,7 +210,9 @@ F, G, I and J.
   headers of its empty columns blank.
 - **Values as written, then read.** Text columns (A, B, C, M, N) are
   kept as written, spaces included; the canton (Q) is kept when it is one
-  the parser knows, and left empty with a warning otherwise. Units are read off: the frequency in
+  the parser knows, and left empty with a warning otherwise. Excel's
+  escapes in text, such as `_x000D_` for a carriage return, are read as the
+  character they stand for. Units are read off: the frequency in
   kHz, exactly (`3649.98 MHz` is 3,649,980), the azimuth in degrees, the
   heights in metres. Dates, as day numbers or as text, become YYYY-MM-DD;
   the day number `1` is read as no date. Column Z's two sentences become

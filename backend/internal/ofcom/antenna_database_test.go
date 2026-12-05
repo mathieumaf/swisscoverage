@@ -472,7 +472,7 @@ func TestParseAntennaDatabaseWorkbook(t *testing.T) {
 			`<c r="I1" t="s"><v>3</v></c><c r="J1" t="s"><v>4</v></c></row>` +
 			// A row and cells without their reference, which Excel may leave out.
 			`<row><c t="s"><v>5</v></c><c/><c t="s"><v>6</v></c></row>` +
-			`<row r="3"><c r="C3" t="s"><v>6</v></c><c r="F3" t="s"><v>7</v></c><c r="I3"><v>2664925</v></c>` +
+			`<row r="3"><c r="B3" t="str"><f>"a"</f><v>a_x000D_b</v></c><c r="C3" t="s"><v>6</v></c><c r="F3" t="s"><v>7</v></c><c r="I3"><v>2664925</v></c>` +
 			`<c r="J3"><f>1225000+163</f><v>1225163</v></c></row>` +
 			`</sheetData></worksheet>`
 		table := `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
@@ -495,6 +495,8 @@ func TestParseAntennaDatabaseWorkbook(t *testing.T) {
 		wantEqual(t, parsed.Cells[0].Row, 3)
 		wantEqual(t, parsed.Cells[0].LV95, LV95{East: 2664925, North: 1225163})
 		wantEqual(t, parsed.Cells[0].Technology, pointer(Technology4G))
+		// The text of a formula, with Excel's escape of a carriage return.
+		wantEqual(t, parsed.Cells[0].Note, "a\rb")
 	})
 	t.Run("a shared string that does not exist", func(t *testing.T) {
 		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
@@ -560,6 +562,18 @@ func TestParseAntennaDatabaseWarningsBounded(t *testing.T) {
 	// The value is cut after 100 bytes, which is 50 characters of two bytes.
 	wantEqual(t, parsed.Warnings[0], `row 2 (HOSO 8P): unrecognised technology "`+strings.Repeat("é", maxQuoted/2)+`…"`)
 	wantEqual(t, parsed.Warnings[maxWarnings], "and 5 more warnings, not listed")
+}
+
+func TestUnescape(t *testing.T) {
+	for text, want := range map[string]string{
+		"Line 1_x000D_Line 2":  "Line 1\rLine 2",
+		"_x005F_x000D_":        "_x000D_",
+		"_x000d__x000A_":       "\r\n",
+		"ch. des R sis 15":     "ch. des R sis 15",
+		"_x00_ and _xZZZZ_ ok": "_x00_ and _xZZZZ_ ok",
+	} {
+		wantEqual(t, unescape(text), want)
+	}
 }
 
 func TestQuoted(t *testing.T) {

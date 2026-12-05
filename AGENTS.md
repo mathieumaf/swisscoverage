@@ -88,7 +88,10 @@ a workbook of the archive:
 It prints `116412 cells, 0 warnings`, then the counts per operator,
 technology, band and kind, and the rows that repeat a cell. Sunrise's,
 `antenna-database_sunrise_2026-09-02.xlsx`, prints `60525 cells, 0 warnings`.
-A warning means the same as for the public file.
+A warning about a value means the same as for the public file. A warning
+that a column holds values the parser does not read, such as K or W, means
+OFCOM now delivers that column: reading it is a change to the parser and to
+`docs/data-sources.md`.
 
 To show that a parser change alters nothing else, save that file once, run
 `swisscoverage parse -json <file>` before and after the change, and compare the
