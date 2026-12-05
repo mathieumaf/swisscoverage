@@ -61,8 +61,9 @@ into a map, a public API and an MCP server.
   contract, type checks, tests and a build; for the images, a build, a run
   of the API and the website against an empty database, and a check that
   each stops on SIGTERM.
-  It runs on every pull request and on `main`, with read-only permissions,
-  except the `publish` job below.
+  It runs on every pull request and on `main`, and by hand on a branch,
+  with read-only permissions, except the `publish` and `release` jobs
+  below.
 - Two container images, `backend/Dockerfile` (the `swisscoverage` program
   alone, on a distroless static base) and `web/Dockerfile` (Bun and the built
   website, bundled with the packages it uses, on Bun's distroless base). No shell,
@@ -70,8 +71,21 @@ into a map, a public API and an MCP server.
   that `.dockerignore` limits to `backend/`, `web/` and `openapi.json`.
   On `main`, once every check has passed, the `publish` job pushes the images
   that CI built and ran to the GitHub container registry, tagged with the
-  commit. It is the only job with `packages: write`, and it checks out
-  nothing: it loads the images and pushes them.
+  commit, and, for the commit of a release, with its version too. It is
+  the only job with `packages: write`. It checks out that commit and its
+  parent without credentials, only to read the version in
+  `.release-please-manifest.json`, which must be `X.Y.Z`, then loads the
+  images and pushes them.
+- Releases: after `publish`, on `main`, the `release` job runs
+  release-please (`release-please-config.json`), pinned to a commit, with
+  `contents`, `issues` and `pull-requests: write` and the workflow's own
+  token. It opens and updates the pull request of the next release, a
+  changelog and the charts' versions, and, once that pull request is
+  merged, tags its commit `vX.Y.Z` and publishes the release on GitHub.
+  That token can open pull requests because of a repository setting
+  ("Allow GitHub Actions to create and approve pull requests"), and cannot
+  push to `main`, which branch protection keeps to pull requests. A release
+  deploys nothing: the workflow Deploy names a commit.
 - The Helm charts of `deploy/charts`: the database, run by CloudNativePG,
   and the migrations, a job of the backend image before each upgrade. The
   charts hold no password: they name secrets created in the cluster, which
@@ -119,13 +133,13 @@ users, accounts or stored personal data.
 
 ## Assets
 
-| Asset                         | Why it matters                                                                                                                                                                                                                                           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                                                                                                                                                                           |
-| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                                                                                                                                                                           |
-| The repository and its CI     | Whoever controls them controls what is built and published                                                                                                                                                                                               |
-| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images. The cluster's administrator kubeconfig, on the maintainer's machine only, and GitHub's access, limited to upgrading the programs in their namespace, in the protected environment `production` |
-| Availability of the API       | _Unverified._ Others will build on it                                                                                                                                                                                                                    |
+| Asset                         | Why it matters                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                                                                                                                                                                                                                                                       |
+| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                                                                                                                                                                                                                                                       |
+| The repository and its CI     | Whoever controls them controls what is built and published                                                                                                                                                                                                                                                                           |
+| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images, and of `release`, which writes tags, releases and the release pull request. The cluster's administrator kubeconfig, on the maintainer's machine only, and GitHub's access, limited to upgrading the programs in their namespace, in the protected environment `production` |
+| Availability of the API       | _Unverified._ Others will build on it                                                                                                                                                                                                                                                                                                |
 
 ## Actors
 
@@ -171,7 +185,8 @@ users, accounts or stored personal data.
 3. **Repository → published artefact.** A commit crosses when CI publishes
    its images. Enforced in `.github/workflows/ci.yml`: `publish` runs on a
    push to `main` only, after `check`, and is the only job whose token can
-   write packages. The images it pushes are the ones the `images` job of the
+   write packages; `release` runs after it, so a version is tagged only on
+   a commit whose images are published. The images it pushes are the ones the `images` job of the
    same run built and ran, passed as an artifact; a pull request's run never
    saves one. Who may push to `main` is branch protection's (boundary 2).
 4. **Internet → API.** Requests cross into SQL queries. Enforced today in
@@ -314,7 +329,9 @@ users, accounts or stored personal data.
   repository settings, the archive workflow's pushes and release uploads in
   `swisscoverage-data` (`contents: write`), running `migrate` or `ingest`,
   which change whatever database `DATABASE_URL` names, and publishing the
-  images, which the `publish` job does, and anything against the public
+  images, which the `publish` job does, tagging a release, which the
+  `release` job does once the maintainer merges its pull request, and
+  anything against the public
   cluster: with its administrator kubeconfig, which the maintainer keeps
   and which `AGENTS.md` limits, and with GitHub's access, which may upgrade
   the release `swisscoverage` and nothing else. Its Role reads no Secret,

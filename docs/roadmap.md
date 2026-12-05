@@ -7,6 +7,10 @@ describes the target and [decisions.md](decisions.md) the reasons.
 A step is done when its "done when" lines are true on `main`. The pull request
 that completes a step updates this page.
 
+The versions that title the parts below name milestones. The numbers of the
+releases follow the titles of the commits ([decision 39](decisions.md)), so
+a release such as 0.3.0 may come before the milestone 1.0 is reached.
+
 Every step also keeps the other pages true. Whatever it makes wrong, it fixes
 in the same pull request, and in particular:
 
@@ -27,12 +31,14 @@ in the same pull request, and in particular:
 | Step 3: the public API, read-only, served by the `serve` command, and its contract in `openapi.json`                                                    |
 | Step 4: the website, with the map of every station, its filters and search, a page per station with its history, in four languages                      |
 | Step 5: the API's documentation, a page of the website in four languages generated from `openapi.json`, with examples that run as they are              |
+| Step 6: online at swisscoverage.ch, from a cluster at Infomaniak behind Cloudflare, deployed through GitHub, with the daily import watched              |
 | Daily archive of OFCOM's file, running since 23 November 2026 (`swisscoverage-data`), with an index of its snapshots                                    |
 | Step 11: OFCOM's antenna database documented, column by column, from its first delivery                                                                 |
 | Architecture and decisions written down                                                                                                                 |
 
-Next: the end of [step 6](#step-6-going-online), going online: the site
-answers, and the daily import is watched for several days.
+Next: the first release, `v0.1.0`, which
+[step 10](#step-10-releases) prepares, then [step 7](#step-7-mcp-server),
+the MCP server.
 
 Alongside: steps 12 and 13 of [version 1.0](#version-10-the-detailed-data),
 which need nothing more than what OFCOM has already sent.
@@ -206,7 +212,7 @@ The parser moved to Go, and the repository got its Go toolchain.
   repository, listed Swisscom's stations within 500 m of a point in Geneva
   with `curl`, then read the nearest one's history.
 
-### Step 6. Going online
+### Step 6. Going online (done)
 
 - **Adds.** The two images and their build in CI; the Helm chart, checked in
   CI; the cluster; the database with backups; DNS at Cloudflare; the protected
@@ -300,12 +306,17 @@ The parser moved to Go, and the repository got its Go toolchain.
   images tagged with the version beside the commit, the charts' `version`
   and the `swisscoverage` chart's `appVersion` following it. The API keeps
   its own `/v1`, whose contract only adds (`AGENTS.md`).
-- **Decides.** The tool. See the open questions of
-  [decisions.md](decisions.md#open).
-- **Done when.** `v0.1.0` labels the commit that closed step 6; merging pull
-  requests is enough to prepare the next release and its changelog, with no
-  version number edited by hand; and a release's images and charts carry its
-  version.
+- **Decides.** The tool, and how the version moves: release-please, and
+  semantic versioning from the titles of the commits, with 1.0 a choice
+  ([decision 39](decisions.md)).
+- **Done when.** `v0.1.0` is the first release, made once step 6 closed;
+  merging pull requests is enough to prepare the next release and its
+  changelog, with no version number edited by hand; and a release's images
+  and charts carry its version.
+- **State.** In place: the job `release` of CI keeps the release pull
+  request open, `publish` tags a release's images with its version, and
+  the charts carry it. The step is done when the first release pull
+  request, `chore: release 0.1.0`, is merged.
 
 ## Version 1.0: the detailed data
 

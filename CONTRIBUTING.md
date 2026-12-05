@@ -160,7 +160,8 @@ that reads or adds data. Two rules matter most:
 - **One change per pull request.** A fix and an unrelated cleanup are two.
 - **Title in [Conventional Commits](https://www.conventionalcommits.org) form**,
   such as `fix: read sites published without a type`. Pull requests are
-  squash-merged and the title becomes the commit.
+  squash-merged and the title becomes the commit. The titles of `feat` and
+  `fix` become the changelog of the next release, and set its version.
 - **Say how you checked it.** The template asks for the commands you ran and
   what they returned.
 - **Update the documentation in the same pull request** when you change what it
