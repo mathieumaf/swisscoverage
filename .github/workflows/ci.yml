@@ -14,10 +14,11 @@ on:
   # branch. Such a run publishes nothing.
   workflow_dispatch:
 
-# Cancel superseded runs on the same pull request. A run on main is never
-# cancelled once it has started.
+# Cancel superseded runs on the same pull request. A run on main, or started
+# by hand, is never cancelled, not even while it waits: each commit has a
+# group of its own, so the commit of a release always publishes its images.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || format('{0}@{1}', github.ref, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -362,15 +363,23 @@ jobs:
             docker push --quiet "$name"
             digest="$(docker buildx imagetools inspect "$name" --format '{{json .Manifest}}' | jq -r .digest)"
             echo "| \`$name\` | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
-            # The same image, under the version of the release.
+            # The same image, under the version of the release. A version
+            # that exists is never moved to another image.
             if [[ -n "${VERSION:-}" ]]; then
               release="${name%:*}:$VERSION"
-              docker tag "swisscoverage-$image:local" "$release"
-              docker push --quiet "$release"
-              same="$(docker buildx imagetools inspect "$release" --format '{{json .Manifest}}' | jq -r .digest)"
-              if [[ "$same" != "$digest" ]]; then
-                echo "$release has the digest $same, not $digest."
-                exit 1
+              if existing="$(docker buildx imagetools inspect "$release" --format '{{json .Manifest}}' 2>/dev/null | jq -re .digest)"; then
+                if [[ "$existing" != "$digest" ]]; then
+                  echo "$release already exists, with the digest $existing: a version is never moved."
+                  exit 1
+                fi
+              else
+                docker tag "swisscoverage-$image:local" "$release"
+                docker push --quiet "$release"
+                same="$(docker buildx imagetools inspect "$release" --format '{{json .Manifest}}' | jq -r .digest)"
+                if [[ "$same" != "$digest" ]]; then
+                  echo "$release has the digest $same, not $digest."
+                  exit 1
+                fi
               fi
               echo "| \`$release\` | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
             fi
