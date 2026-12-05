@@ -15,7 +15,7 @@ Unless noted otherwise, entries were accepted on 24 November 2026.
 Three facts shaped most choices:
 
 - **The data is small and changes once a day.** About 23,000 sites today, and
-  on the order of 140,000 cells once the detailed data arrives. No language or
+  on the order of 200,000 cells once the detailed data arrives. No language or
   framework considered here would be limited by the load. What limits a service
   like this one is the database and the cache.
 - **The project has one maintainer** and is meant to run for years. What costs
@@ -833,6 +833,7 @@ Three facts shaped most choices:
 Not decided yet. Each has a recommendation and the step of the
 [roadmap](roadmap.md) that settles it.
 
-| Question                                     | Recommendation                                                                                                                                              | Settled in |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Which source for cantons and municipalities? | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first. | Step 9     |
+| Question                                     | Recommendation                                                                                                                                                                                                                                                                                                        | Settled in |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Which source for cantons and municipalities? | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first.                                                                                                                                                           | Step 9     |
+| How are versions numbered and released?      | One version for the whole repository, tagged `vX.Y.Z`. release-please, which prepares each release from the commits of `main`, the titles of the squash-merged pull requests, already written as Conventional Commits; rather than Changesets, which asks each pull request for a note and is built for npm packages. | Step 10    |
