@@ -61,8 +61,8 @@ into a map, a public API and an MCP server.
   contract, type checks, tests and a build; for the images, a build, a run
   of the API and the website against an empty database, and a check that
   each stops on SIGTERM.
-  It runs on every pull request and on `main`, with read-only permissions, except the `publish` and `release` jobs
-  below.
+  It runs on every pull request and on `main`, with read-only permissions,
+  except the `publish` and `release` jobs below.
 - Two container images, `backend/Dockerfile` (the `swisscoverage` program
   alone, on a distroless static base) and `web/Dockerfile` (Bun and the built
   website, bundled with the packages it uses, on Bun's distroless base). No shell,

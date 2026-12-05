@@ -853,9 +853,10 @@ Three facts shaped most choices:
   "Approve workflows to run" on the release pull request before merging
   it. Only the run of the release's own commit tags the release, after its
   images: when that run fails, the release waits until it is run again,
-  and release-please opens no other release pull request meanwhile. The changelog is only as good as the titles. The version of `main`
-  between two releases is the last one, and the deployment still names a
-  commit, not a version. That setting also lets a workflow approve a pull
+  and release-please opens no other release pull request meanwhile. The
+  changelog is only as good as the titles. The version of `main` between
+  two releases is the last one, and the deployment still names a commit,
+  not a version. That setting also lets a workflow approve a pull
   request, which changes nothing while no approval is required. The
   release-please action holds `contents: write`, pinned to a commit like
   every action: it can create tags and releases, not push to `main`, which

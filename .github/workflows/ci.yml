@@ -412,13 +412,42 @@ jobs:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One at a time, so that a run never rewrites the release pull request
+    # with what it read before another run's newer commit. Every waiting
+    # run is kept, in the order each started waiting.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       issues: write
       pull-requests: write
     steps:
+      # This run releases only when its commit is the one that merged the
+      # release pull request that waits for its tag: not on a later commit,
+      # nor when an older run is run again.
+      - name: Whether this run releases
+        id: releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          releases=false
+          if [[ -n "$VERSION" ]]; then
+            pending="$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --label 'autorelease: pending' --json mergeCommit --jq '[.[].mergeCommit.oid] | join(" ")')"
+            if [[ "$pending" == "$GITHUB_SHA" ]]; then
+              releases=true
+              echo "Release $VERSION, on $GITHUB_SHA."
+            else
+              echo "The release pull request waiting for its tag is not this commit: ${pending:-none}."
+            fi
+          fi
+          echo "releases=$releases" >> "$GITHUB_OUTPUT"
+
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-          skip-github-release: ${{ needs.publish.outputs.version == '' }}
+          skip-github-release: ${{ steps.releases.outputs.releases != 'true' }}
