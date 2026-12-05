@@ -293,11 +293,16 @@ users, accounts or stored personal data.
 
 ## Sensitive data flows and privileged actions
 
-- **No personal data today.** The dataset describes infrastructure, not people.
+- **Little personal data.** The datasets describe infrastructure, not people.
   Operators are legal entities, and site locations are published by OFCOM.
-- **Data from Freedom of Information requests.** _Unverified._ The detailed
-  antenna database, once obtained, may be published within copyright and data
-  protection law. Check each new column for personal data before publishing it.
+- **Data from Freedom of Information requests.** The detailed antenna
+  database may be published within copyright and data protection law. Its
+  columns were checked on 5 December 2026: one of Swisscom's 10,919 addresses
+  names a person, as the designation of a farm, and the maintainer decided to
+  publish it as OFCOM delivered it. The workbooks' document properties name
+  the people who saved them, and are not published. Check each new column and
+  each new delivery for personal data before publishing it
+  ([data-sources.md](../data-sources.md)).
 - **The address of the database is a credential.** `DATABASE_URL` holds a
   password. The program reads it from the environment only, never from an
   argument, and never prints it itself. The errors of the driver are shown,

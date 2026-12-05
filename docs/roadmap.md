@@ -28,12 +28,13 @@ in the same pull request, and in particular:
 | Step 4: the website, with the map of every station, its filters and search, a page per station with its history, in four languages                      |
 | Step 5: the API's documentation, a page of the website in four languages generated from `openapi.json`, with examples that run as they are              |
 | Daily archive of OFCOM's file, running since 23 November 2026 (`swisscoverage-data`), with an index of its snapshots                                    |
+| Step 11: OFCOM's antenna database documented, column by column, from its first delivery                                                                 |
 | Architecture and decisions written down                                                                                                                 |
 
 Next: the end of [step 6](#step-6-going-online), going online: the site
 answers, and the daily import is watched for several days.
 
-Alongside: steps 11 to 13 of [version 1.0](#version-10-the-detailed-data),
+Alongside: steps 12 and 13 of [version 1.0](#version-10-the-detailed-data),
 which need nothing more than what OFCOM has already sent.
 
 Waiting on someone else: OFCOM's detailed antenna database, requested under
@@ -322,36 +323,42 @@ so, would mislead. The archive and the samples hold each operator's file as
 what it is.
 
 **Measured** on the delivery of 4 December 2026, against the public file of
-29 November 2026. By station code, the delivery holds 99.3 % of Swisscom's
-public sites and 98.4 % of Sunrise's; for 99 % of them, the cells stand at
-the site's position, to the metre. It also holds about 2,200 of Swisscom's
-station codes and 1,600 of Sunrise's that the public file does not, mostly
-indoor cells, cells in tunnels and femtocells.
+29 November 2026. The delivery has the station code of 99.3 % of
+Swisscom's public sites and 98.1 % of Sunrise's, and a cell at the site's
+exact position for 98.9 % and 96.5 % of them. It also holds about 2,200 of
+Swisscom's station codes and 1,600 of Sunrise's that the public file does
+not, mostly indoor cells, cells in tunnels and femtocells.
 
-### Step 11. The source documented
+### Step 11. The source documented (done)
 
-- **Adds.** In [data-sources.md](data-sources.md), the section on OFCOM's
+- **Added.** In [data-sources.md](data-sources.md), the section on OFCOM's
   antenna database: each column as delivered, the values seen, what each
   operator's file lacks, its known flaws, the attribution, and what the site
   publishes.
-- **Decides.** What the site publishes. The address of a site (column A) is
-  published, as its position is; this step checks that no address names a
-  person.
-- **Done when.** Every column received is described, and the files of a
-  delivery may enter the repositories.
+- **Decided.** What the site publishes: every column delivered. The address
+  of a site (column A) is published, as its position is. Of Swisscom's
+  10,919 addresses, one names a person, as the designation of a farm; it is
+  published as OFCOM delivered it. Rows may serve as test data. The
+  workbooks' document properties, which name the people who saved them,
+  are not published.
+- **Done when.** Every column received is described, and rows of a delivery
+  may serve as test data.
 
 ### Step 12. The deliveries archived
 
-- **Adds.** In the archive repository, one release per delivery, holding the
-  files as OFCOM sent them, and an index of the deliveries: for each file,
-  the operator, the date of its state, the date it arrived, its SHA-256, the
-  columns it carries and OFCOM's reference. No workflow fetches these files:
-  the maintainer creates the release and uploads them, then the index arrives
-  through a pull request, which also changes the archive's own rules, since
-  they keep `ofcom/` to the workflow today. A file that arrives later, such
-  as Salt's, goes into a new release, never into an existing one. The e-mails
-  are not kept: they carry names and addresses, and OFCOM's reference is
-  enough.
+- **Adds.** In the archive repository, one release per delivery, holding
+  OFCOM's files without the names in their document properties, and an
+  index of the deliveries: for each file, the operator, the date of its
+  state, the date it arrived, its SHA-256, the columns it carries and
+  OFCOM's reference. No workflow fetches these files: the maintainer creates
+  the release and uploads them, then the index arrives through a pull
+  request, which also changes the archive's own rules, since they keep
+  `ofcom/` to the workflow today. A file that arrives later, such as Salt's,
+  goes into a new release, never into an existing one. The e-mails are not
+  kept: they carry names and addresses, and OFCOM's reference is enough.
+- **Decides.** How the names in the workbooks' document properties are
+  taken out, and how the index still ties
+  each archived file to the one OFCOM sent.
 - **Done when.** The files of 4 December 2026 are in the archive, and the
   index gives their checksums.
 
@@ -366,8 +373,9 @@ indoor cells, cells in tunnels and femtocells.
   columns blank; frequencies in MHz and in kHz; heights and azimuths written
   as text with their unit; dates as Excel day numbers or as text; addresses
   kept as written, umlauts lost included; identical rows, and a cell code
-  repeated up to four times. A label it does not know keeps the cell and
-  raises a warning, as in the parser of the public file.
+  repeated, at Sunrise for 7,817 codes, up to four times. A label it does
+  not know keeps the cell and raises a warning, as in the parser of the
+  public file.
 - **Decides.** What identifies a cell, since its code alone does not.
 - **Done when.** `swisscoverage parse` reads each file of the delivery of 4
   December 2026, prints its cells per operator, technology and band, and
