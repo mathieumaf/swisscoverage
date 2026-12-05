@@ -323,9 +323,9 @@ so, would mislead. The archive and the samples hold each operator's file as
 what it is.
 
 **Measured** on the delivery of 4 December 2026, against the public file of
-29 November 2026. By station code, the delivery holds 99.3 % of Swisscom's
-public sites and 98.4 % of Sunrise's; for 99 % of them, the cells stand at
-the site's position, to the metre. It also holds about 2,200 of Swisscom's
+29 November 2026. The delivery has the station code of 99.3 % of
+Swisscom's public sites and 98.1 % of Sunrise's, and a cell at the site's
+exact position for 98.9 % and 96.5 % of them. It also holds about 2,200 of Swisscom's
 station codes and 1,600 of Sunrise's that the public file does not, mostly
 indoor cells, cells in tunnels and femtocells.
 
@@ -338,7 +338,9 @@ indoor cells, cells in tunnels and femtocells.
 - **Decided.** What the site publishes: every column delivered. The address
   of a site (column A) is published, as its position is. Of Swisscom's
   10,919 addresses, one names a person, as the designation of a farm; it is
-  published as OFCOM delivered it.
+  published as OFCOM delivered it. Rows may serve as test data; the
+  workbooks' properties name the people who saved them, which step 12
+  settles.
 - **Done when.** Every column received is described, and the files of a
   delivery may enter the repositories.
 
@@ -368,7 +370,7 @@ indoor cells, cells in tunnels and femtocells.
   columns blank; frequencies in MHz and in kHz; heights and azimuths written
   as text with their unit; dates as Excel day numbers or as text; addresses
   kept as written, umlauts lost included; identical rows, and a cell code
-  repeated up to four times. A label it does not know keeps the cell and
+  repeated, at Sunrise for 7,817 codes, up to four times. A label it does not know keeps the cell and
   raises a warning, as in the parser of the public file.
 - **Decides.** What identifies a cell, since its code alone does not.
 - **Done when.** `swisscoverage parse` reads each file of the delivery of 4

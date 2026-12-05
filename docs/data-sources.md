@@ -93,16 +93,16 @@ Act (LTrans / BGÖ):
   protection law
   ([Commissioner's guidance](https://www.edoeb.admin.ch/fr/acces-aux-documents-officiels)).
 
-|           |                                                                                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Publisher | Federal Office of Communications (OFCOM / BAKOM), Section Electromagnetic Compatibility                                                                       |
-| Dataset   | Extracts of OFCOM's antenna database: the operating data of each cell                                                                                         |
-| Access    | On request under the Freedom of Information Act. OFCOM sends one spreadsheet per operator by e-mail. The project asks again every three to six months         |
-| Format    | Excel workbook (`.xlsx`), one sheet named `Tabelle1`, one row per cell, columns A to AA; coordinates in LV95                                                  |
-| Guide     | OFCOM's description of the columns, "Erläuterungen der Tabelle aus der ANT-DB", 4 December 2026, reference BAKOM-D-03003501/274                               |
-| Terms     | Official documents released under the Freedom of Information Act, to which anyone may have the same access: free use within copyright and data protection law |
-| Archive   | Planned: one release per delivery in `swisscoverage-data` ([roadmap, step 12](roadmap.md#step-12-the-deliveries-archived))                                    |
-| Parser    | Planned ([roadmap, step 13](roadmap.md#step-13-the-parser-of-the-deliveries))                                                                                 |
+|           |                                                                                                                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publisher | Federal Office of Communications (OFCOM / BAKOM), Section Electromagnetic Compatibility                                                                                                  |
+| Dataset   | Extracts of OFCOM's antenna database: the operating data of each cell                                                                                                                    |
+| Access    | On request under the Freedom of Information Act. OFCOM sends one spreadsheet per operator by e-mail, a large one also split into parts. The project asks again every three to six months |
+| Format    | Excel workbook (`.xlsx`), one sheet named `Tabelle1`, one row per cell, columns A to AA; coordinates in LV95                                                                             |
+| Guide     | OFCOM's description of the columns, "Erläuterungen der Tabelle aus der ANT-DB", 4 December 2026, reference BAKOM-D-03003501/274                                                          |
+| Terms     | Official documents released under the Freedom of Information Act, to which anyone may have the same access: free use within copyright and data protection law                            |
+| Archive   | Planned: one release per delivery in `swisscoverage-data` ([roadmap, step 12](roadmap.md#step-12-the-deliveries-archived))                                                               |
+| Parser    | Planned ([roadmap, step 13](roadmap.md#step-13-the-parser-of-the-deliveries))                                                                                                            |
 
 Attribution to use: "Source: Federal Office of Communications OFCOM, antenna
 database, obtained under the Freedom of Information Act".
@@ -119,8 +119,10 @@ its file name.
 | 4 December 2026 | Sunrise  | 2 September 2026 | 60,525  | 3G, 4G, 5G   | A, D, K, M, N, T, W, Y |
 | not yet         | Salt     |                  |         |              |                        |
 
-OFCOM sent the extract it had given another requester. Salt's file did not
-arrive. Sunrise's six other empty columns, Salt's file and columns AB to AG
+OFCOM sent the extract it had given another requester. Swisscom's
+complete file also came split into parts, each a part of the complete file,
+one of which never arrived; the figures here are those of the complete
+files. Salt's file did not arrive. Sunrise's six other empty columns, Salt's file and columns AB to AG
 were asked for again on 5 December 2026. The operators refuse columns K
 (power) and W (correction factor), and a case on them is pending before the
 Federal Administrative Court; the request for those two waits for its
@@ -128,36 +130,36 @@ judgment.
 
 ### Columns
 
-The names are those of OFCOM's guide, and the content is what the guide says
+The names are those of OFCOM's guide, shortened, and the content is what the guide says
 of each column. The values are those of the delivery of 4 December 2026.
 
-| Col. | Name                         | Content                                              | Values seen                                                                                                                                                                                                         |
-| ---- | ---------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A    | Name der Funkstelle          | Place, without postcode, and address                 | Swisscom: free text, 10,919 different, such as `Bern Spitalgasse 33`, `Oberwald Furkatunnel TS 8 KM` or `Z rich`. Sunrise: empty                                                                                    |
-| B    | Beso Ant.                    | Optional note on the site: tunnel, roof, forest edge | Swisscom: `Macrocell`, `Picocell`, or azimuths joined by `+`, such as `180+180`. Sunrise: 35 phrases, such as `Macro On top of tower or building`, `Micro Inhouse LE 6Werp` or `Macro Foreign Country`; 1,227 empty |
-| C    | Stationscode/Zelle           | Station code and cell                                | The station code, a space, then the cell: `HOSO 8P`, `THSS -C` (Swisscom); `AG001-2 AZ1`, and `400000127L 012` for femtocells (Sunrise)                                                                             |
-| D    | EINSCHUB_NR                  | Sequence number of the transmitting hardware         | Swisscom: always `1`. Sunrise: empty                                                                                                                                                                                |
-| E    | Standard                     | Channel designation, after the ARFCN or the UARFCN   | A number from 6 to 42, not an ARFCN: each goes with one band or one group of bands, such as `15` with 800 MHz, `6` with 1800 MHz, `41` with 5G below 3 GHz and `42` with 5G around 3.6 GHz                          |
-| F    | Technology                   | Mobile technology                                    | `3G` (Sunrise only), `4G`, `5G`                                                                                                                                                                                     |
-| G    | Operator                     | Operator                                             | `Swisscom`, `Sunrise`: one per file                                                                                                                                                                                 |
-| H    | Sendefrequenz                | Transmission frequency                               | Text with its unit, such as `806 MHz` or `3649.98 MHz`; 19 values per operator. 12 of Sunrise's femtocells give `18750 kHz`, which is in no mobile band                                                             |
-| I, J | X, Y                         | East and north coordinates (LV95)                    | Whole metres, within Switzerland's LV95 extent                                                                                                                                                                      |
-| K    | Power [W] ERP                | Transmit power currently set                         | Withheld                                                                                                                                                                                                            |
-| L    | Azimut                       | Main direction of the antenna                        | Text in degrees, from `0°` to `359°`; `0°` is the most frequent                                                                                                                                                     |
-| M, N | Horizontal, vertical diagram | Normalised antenna diagram, after the HCM agreement  | Swisscom: codes such as `WIEN 033EA06`. Sunrise: empty                                                                                                                                                              |
-| O    | Antennenhöhe über Grund      | Height of the antenna above ground                   | Text in metres, such as `22.6 m`; 112 of Swisscom's cells and 55 of Sunrise's below zero                                                                                                                            |
-| P    | Ortshöhe über Meer           | Altitude of the site                                 | Text in metres, such as `440 m`                                                                                                                                                                                     |
-| Q    | Kanton                       | Canton of the site                                   | Two letters; also `FL`, Liechtenstein, for 258 of Swisscom's cells, and `D` and `AUT`, Germany and Austria, for 32 of Sunrise's                                                                                     |
-| R    | Inbetriebnahmedatum          | Commissioning date of the cell                       | A date written either as a day number of Excel's calendar, such as `44672` for 21 April 2022, or as text, such as `01 Dec 2021`, in the same column                                                                 |
-| S    | Adaptive Mode                | Adaptive mode on: 1, off: 0                          | `0` or `1`                                                                                                                                                                                                          |
-| T    | Power Lock                   | Automatic power limitation on: 1, off: 0             | Swisscom: `0` or `1`. Sunrise: empty                                                                                                                                                                                |
-| U    | SubArray Size                | Number of sub-arrays the antenna uses                | `1`, `2`, `4`, `16` or `32`; given for 13,584 of Swisscom's cells and 3,959 of Sunrise's                                                                                                                            |
-| V    | PCI                          | Cell identity, 4G and 5G only                        | 0 to 1007; empty for Sunrise's 3G cells                                                                                                                                                                             |
-| W    | Correction factor            | Correction applied to adaptive antennas, in dB       | Withheld                                                                                                                                                                                                            |
-| X    | StartupDate StDBL            | Start of operation according to the site data sheet  | A date in either form; empty for about 6,000 cells of each operator                                                                                                                                                 |
-| Y    | InstallationsLimitValue      | Installation limit value, in V/m                     | Swisscom: `4`, `5` or `6`, empty for 20,977 cells. Sunrise: empty                                                                                                                                                   |
-| Z    | DateStDBLinUse               | Date of the site data sheet in force                 | A date in either form; `1`, the first day of Excel's calendar, for 19,382 of Swisscom's cells and 1,507 of Sunrise's; at Sunrise also `Not required for smaller or equal 6 Werp` and `Not required for tunnel`      |
-| AA   | ZellenTyp                    | Type of station                                      | `Outdoor bigger 6 Werp`, `Outdoor smaller or equal 6 Werp`, `Indoor smaller or equal 6 Werp`, `Tunnel`, `Temporary station` (Swisscom), `Femtocell` (Sunrise); empty for 229 of Sunrise's cells                     |
+| Col. | Name                         | Content                                              | Values seen                                                                                                                                                                                                                                                                                 |
+| ---- | ---------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | Name der Funkstelle          | Place, without postcode, and address                 | Swisscom: free text, 10,919 different, such as `Bern Spitalgasse 33`, `Oberwald Furkatunnel TS 8 KM` or `Z rich`. Sunrise: empty                                                                                                                                                            |
+| B    | Beso Ant.                    | Optional note on the site: tunnel, roof, forest edge | Swisscom: `Macrocell`, `Microcell`, `Picocell`, or azimuths and the abbreviations `inh`, `tun` and `omni` joined by `+`, such as `180+180` or `inh+tun`. Sunrise: 35 phrases, such as `Macro On top of tower or building`, `Micro Inhouse LE 6Werp` or `Macro Foreign Country`; 1,227 empty |
+| C    | Stationscode/Zelle           | Station code and cell                                | The station code, a space, then the cell: `HOSO 8P`, `THSS -C` (Swisscom); `AG001-2 AZ1`, and `400000127L 012` for femtocells (Sunrise)                                                                                                                                                     |
+| D    | EINSCHUB_NR                  | Sequence number of the transmitting hardware         | Swisscom: always `1`. Sunrise: empty                                                                                                                                                                                                                                                        |
+| E    | Standard                     | Channel designation, after the ARFCN or the UARFCN   | A number from 6 to 42, not an ARFCN: each goes with one band or one group of bands, such as `15` with 800 MHz, `6` with 1800 MHz, `41` with 5G below 3 GHz and `42` with 5G around 3.6 GHz                                                                                                  |
+| F    | Technology                   | Mobile technology                                    | `3G` (Sunrise only), `4G`, `5G`                                                                                                                                                                                                                                                             |
+| G    | Operator                     | Operator                                             | `Swisscom`, `Sunrise`: one per file                                                                                                                                                                                                                                                         |
+| H    | Sendefrequenz                | Transmission frequency                               | Text with its unit, such as `806 MHz` or `3649.98 MHz`; 19 values per operator. 12 of Sunrise's femtocells give `18750 kHz`, which is in no mobile band                                                                                                                                     |
+| I, J | X, Y                         | East and north coordinates (LV95)                    | Whole metres, within Switzerland's LV95 extent                                                                                                                                                                                                                                              |
+| K    | Power [W] ERP                | Transmit power currently set                         | Withheld                                                                                                                                                                                                                                                                                    |
+| L    | Azimut                       | Main direction of the antenna                        | Text in degrees, from `0°` to `359°`; `0°` is the most frequent                                                                                                                                                                                                                             |
+| M, N | Horizontal, vertical diagram | Normalised antenna diagram, after the HCM agreement  | Swisscom: codes such as `WIEN 033EA06`. Sunrise: empty                                                                                                                                                                                                                                      |
+| O    | Antennenhöhe über Grund      | Height of the antenna above ground                   | Text in metres, such as `22.6 m`; 112 of Swisscom's cells and 55 of Sunrise's below zero                                                                                                                                                                                                    |
+| P    | Ortshöhe über Meer           | Altitude of the site                                 | Text in metres, such as `440 m`                                                                                                                                                                                                                                                             |
+| Q    | Kanton                       | Canton of the site                                   | Two letters; also `FL`, Liechtenstein, for 258 of Swisscom's cells, and `D` and `AUT`, Germany and Austria, for 32 of Sunrise's                                                                                                                                                             |
+| R    | Inbetriebnahmedatum          | Commissioning date of the cell                       | A date written either as a day number of Excel's calendar, such as `44672` for 21 April 2022, or as text, such as `01 Dec 2021`, in the same column; `1`, the first day of Excel's calendar, for 480 of Sunrise's cells                                                                     |
+| S    | Adaptive Mode                | Adaptive mode on: 1, off: 0                          | `0` or `1`                                                                                                                                                                                                                                                                                  |
+| T    | Power Lock                   | Automatic power limitation on: 1, off: 0             | Swisscom: `0` or `1`. Sunrise: empty                                                                                                                                                                                                                                                        |
+| U    | SubArray Size                | Number of sub-arrays the antenna uses                | `1`, `2`, `4`, `16` or `32`; given for 13,584 of Swisscom's cells and 3,959 of Sunrise's                                                                                                                                                                                                    |
+| V    | PCI                          | Cell identity, 4G and 5G only                        | 0 to 1007; empty for Sunrise's 3G cells                                                                                                                                                                                                                                                     |
+| W    | Correction factor            | Correction applied to adaptive antennas, in dB       | Withheld                                                                                                                                                                                                                                                                                    |
+| X    | StartupDate StDBL            | Start of operation according to the site data sheet  | A date in either form; `1` for 20 of Swisscom's cells; empty for about 6,000 cells of each operator                                                                                                                                                                                         |
+| Y    | InstallationsLimitValue      | Installation limit value, in V/m                     | Swisscom: `4`, `5` or `6`, empty for 20,977 cells. Sunrise: empty                                                                                                                                                                                                                           |
+| Z    | DateStDBLinUse               | Date of the site data sheet in force                 | A day number of Excel's calendar; `1` for 19,382 of Swisscom's cells and 1,507 of Sunrise's; at Sunrise also `Not required for smaller or equal 6 Werp` and `Not required for tunnel`                                                                                                       |
+| AA   | ZellenTyp                    | Type of station                                      | `Outdoor bigger 6 Werp`, `Outdoor smaller or equal 6 Werp`, `Indoor smaller or equal 6 Werp`, `Tunnel`, `Temporary station` (Swisscom), `Femtocell` (Sunrise); empty for 229 of Sunrise's cells                                                                                             |
 
 The guide also lists columns AB to AG, which no delivery has held: channel
 number, tilt, polarisation, scrambling code (3G), attenuation of the pilot
@@ -165,28 +167,30 @@ channel (3G) and of the reference signal (4G).
 
 ### What to know before using it
 
-- **It joins the public file by station code.** The part of column C before
-  the space is the station code of the public file's `station`, without the
-  operator. Against the public file of 29 November 2026, the delivery holds
-  99.3 % of Swisscom's public sites and 98.4 % of Sunrise's, and for 99 % of
-  them the cells stand at the site's position, to the metre.
+- **The station code finds the public site, and the position confirms it.**
+  The part of column C before the space is the station code of the public
+  file's `station`, without the operator. Of the public file's sites on 29
+  November 2026, the delivery has the station code of 99.3 % of Swisscom's
+  and 98.1 % of Sunrise's, and a cell at the site's exact position for
+  98.9 % of Swisscom's and 96.5 % of Sunrise's.
 - **It holds more sites than the public file.** About 2,200 of Swisscom's
   station codes and 1,600 of Sunrise's are not in the public file of 29
   November 2026; most of their cells are indoor cells, cells in tunnels and
   femtocells.
-- **A cell code is not unique.** At Swisscom, 81 codes appear twice; at
-  Sunrise, one appears up to four times, and 74 rows are identical to
-  another.
+- **A cell code is not unique.** At Swisscom, 81 codes appear twice. At
+  Sunrise, 7,817 codes repeat, 7,803 twice and 14 four times, almost all of
+  them 4G rows that differ only by their frequency and their commissioning
+  date; 74 rows are identical to another.
 - **Each operator's file has its own date**, 40 days apart in the first
   delivery.
 - **Values are display text.** Frequencies, heights, altitudes and azimuths
   carry their unit; dates come in two forms.
 - **Swisscom's addresses lost their accents and umlauts**, each replaced by a
-  space: `Z rich`, `Gen ve`. The project keeps them as written.
+  space, `Z rich`, `Gen ve`, and in a few addresses by garbled characters. The project keeps them as written.
 - **Not only Switzerland.** A few cells stand in Liechtenstein, Germany or
   Austria, as column Q says.
-- **Some values are placeholders**, not data: `1` as a date in column Z, and
-  `18750 kHz` as a frequency.
+- **Some values are placeholders**, not data: `1` as a date in columns R, X
+  and Z, and `18750 kHz` as a frequency.
 - **The guide and the files differ on column E**, whose values are not
   channel numbers.
 
@@ -196,11 +200,13 @@ Every column delivered, as the parser reads it, the address of column A
 included: it says where the antenna stands, as the position does. On 5
 December 2026, Swisscom's 10,919 addresses were searched for forms of
 address and common first names, and a sample was read: one names a person,
-as the designation of a farm. It is published as OFCOM delivered it to
-every requester, since the antenna's position is public already.
+as the designation of a farm. The maintainer decided to publish it as OFCOM
+delivered it.
 
-The files of a delivery may enter the archive as OFCOM sent them, and
-samples of them may serve as test data.
+Rows of a delivery may serve as test data. The workbooks themselves also
+carry, in their document properties, the names of the people who saved
+them: how the originals are archived without them is for
+[step 12](roadmap.md#step-12-the-deliveries-archived) to settle.
 
 ## Base map (OpenFreeMap)
 
