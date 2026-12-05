@@ -78,12 +78,27 @@ not know: add it, with a sample taken from that file. A warning that a position
 is far from Switzerland is not a label: the station is left out, and a person
 checks the file.
 
+To see a parser change against a delivery of OFCOM's antenna database, parse
+a workbook of the archive:
+
+```sh
+(set -o pipefail; curl -sSfL https://github.com/mathieumaf/swisscoverage-data/releases/download/antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx | go run -C backend ./cmd/swisscoverage parse -)
+```
+
+It prints `116412 cells, 0 warnings`, then the counts per operator,
+technology, band and kind, and the rows that repeat a cell. Sunrise's,
+`antenna-database_sunrise_2026-09-02.xlsx`, prints `60525 cells, 0 warnings`.
+A warning about a value means the same as for the public file. A warning
+that a column holds values the parser does not read, such as K or W, means
+OFCOM now delivers that column: reading it is a change to the parser and to
+`docs/data-sources.md`.
+
 To show that a parser change alters nothing else, save that file once, run
 `swisscoverage parse -json <file>` before and after the change, and compare the
 two outputs.
 
 `go test ./internal/ofcom -update`, run in `backend/`, rewrites the golden
-file from what the parser returns. Its diff is then part of the change: read
+files from what the parsers return. Its diff is then part of the change: read
 it.
 
 `openapi.json`, at the root, is the API's contract as
