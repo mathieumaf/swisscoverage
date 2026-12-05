@@ -320,3 +320,80 @@ func TestPrintWarningsStopsAtTheLimit(t *testing.T) {
 		}
 	}
 }
+
+const (
+	antennaSamplePath = "../../internal/ofcom/testdata/antenna-database-sunrise.sample.xlsx"
+	antennaGoldenPath = "../../internal/ofcom/testdata/antenna-database-sunrise.golden.json"
+)
+
+func TestParseAntennaDatabaseSummary(t *testing.T) {
+	stdout, stderr, status := call(t, "", "parse", antennaSamplePath)
+
+	const want = `21 cells, 0 warnings
+
+Per operator
+  swisscom   0
+  sunrise   21
+  salt       0
+  sbb        0
+  other      0
+
+Per technology
+  2G   0
+  3G   1
+  4G   6
+  5G  14
+
+Per band, in MHz (none: a frequency outside the bands, or no frequency)
+  700    0
+  800    4
+  900    2
+  1400   1
+  1800   0
+  2100   0
+  2600   1
+  3600  12
+  none   1
+
+Per kind
+  outdoor            14
+  outdoor_low_power   1
+  indoor              1
+  tunnel              1
+  temporary           0
+  femtocell           2
+  unknown             2
+
+Repeated cells (a cell is its code and its frequency)
+  rows identical to an earlier one  3
+  cells in rows that differ         1
+`
+	if stdout != want {
+		t.Errorf("got:\n%s\nwant:\n%s", stdout, want)
+	}
+	if stderr != "" || status != 0 {
+		t.Errorf("got status %d and stderr %q, want 0 and nothing", status, stderr)
+	}
+}
+
+// A workbook is told from the public file by its first bytes, on standard
+// input too, and -json prints what the parser returns.
+func TestParseAntennaDatabaseJSON(t *testing.T) {
+	want := readFile(t, antennaGoldenPath)
+	fromFile, _, status := call(t, "", "parse", "-json", antennaSamplePath)
+	if fromFile != want || status != 0 {
+		t.Errorf("parse -json <file>: got status %d and output that differs from %s", status, antennaGoldenPath)
+	}
+	fromStdin, _, status := call(t, readFile(t, antennaSamplePath), "parse", "-json", "-")
+	if fromStdin != want || status != 0 {
+		t.Errorf("parse -json -: got status %d and output that differs from %s", status, antennaGoldenPath)
+	}
+}
+
+func TestParseAntennaDatabaseFailure(t *testing.T) {
+	// The first bytes of a zip archive, and nothing after them.
+	stdout, stderr, status := call(t, "PK\x03\x04", "parse", "-")
+	if stdout != "" || status != 1 || !strings.HasPrefix(stderr, "swisscoverage parse: the file is not an Excel workbook") {
+		t.Errorf("got status %d, output %q and stderr %q", status, stdout, stderr)
+	}
+}

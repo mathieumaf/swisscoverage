@@ -101,8 +101,8 @@ Act (LTrans / BGÖ):
 | Format    | Excel workbook (`.xlsx`), one sheet named `Tabelle1`, one row per cell, columns A to AA; coordinates in LV95                                                                             |
 | Guide     | OFCOM's description of the columns, "Erläuterungen der Tabelle aus der ANT-DB", 4 December 2026, reference BAKOM-D-03003501/274                                                          |
 | Terms     | Official documents released under the Freedom of Information Act, to which anyone may have the same access: free use within copyright and data protection law                            |
-| Archive   | Planned: one release per delivery in `swisscoverage-data` ([roadmap, step 12](roadmap.md#step-12-the-deliveries-archived))                                                               |
-| Parser    | Planned ([roadmap, step 13](roadmap.md#step-13-the-parser-of-the-deliveries))                                                                                                            |
+| Archive   | One release per delivery in `swisscoverage-data`, listed in `ofcom/antenna-database/deliveries.ndjson`, each workbook without the names Excel records ([decision 41](decisions.md))      |
+| Parser    | `backend/internal/ofcom` (`ParseAntennaDatabase`); `swisscoverage parse` reads a workbook                                                                                                |
 
 Attribution to use: "Source: Federal Office of Communications OFCOM, antenna
 database, obtained under the Freedom of Information Act".
@@ -180,7 +180,10 @@ channel (3G) and of the reference signal (4G).
 - **A cell code is not unique.** At Swisscom, 81 codes appear twice. At
   Sunrise, 7,817 codes repeat, 7,803 twice and 14 four times, almost all of
   them 4G rows that differ only by their frequency and their commissioning
-  date; 74 rows are identical to another.
+  date; 74 rows are identical to another. With its frequency, a code
+  identifies a cell ([decision 40](decisions.md)), but 113 such pairs still
+  come in rows that differ: by the canton for Sunrise's 32 and 12 of
+  Swisscom's, by the installation limit value for Swisscom's 69 others.
 - **Each operator's file has its own date**, 40 days apart in the first
   delivery.
 - **Values are display text.** Frequencies, heights, altitudes and azimuths
@@ -195,6 +198,39 @@ channel (3G) and of the reference signal (4G).
 - **The guide and the files differ on column E**, whose values are not
   channel numbers.
 
+### How the parser reads it
+
+`ParseAntennaDatabase` takes the bytes of one workbook and returns one cell
+per row, in the sheet's order, with its row number, and the warnings. It
+reads the workbook with the standard library, and refuses one with several
+sheets, dates counted from 1904, or headers other than those of columns C,
+F, G, I and J.
+
+- **Columns by their letter**, as the guide names them: Sunrise leaves the
+  headers of its empty columns blank.
+- **Values as written, then read.** Text columns (A, B, C, M, N, Q) are
+  kept as written, spaces included. Units are read off: the frequency in
+  kHz, exactly (`3649.98 MHz` is 3,649,980), the azimuth in degrees, the
+  heights in metres. Dates, as day numbers or as text, become YYYY-MM-DD;
+  the day number `1` is read as no date. Column Z's two sentences become
+  the reason no site data sheet is required: `low_power` or `tunnel`.
+  Column AA becomes a kind: `outdoor`, `outdoor_low_power`, `indoor`,
+  `tunnel`, `temporary`, `femtocell`, or `unknown` when blank.
+- **The band** is read from the frequency, after the bands Switzerland
+  assigns: 700, 800, 900, 1400, 1800, 2100, 2600 and 3600 MHz. `18750 kHz`
+  is in none.
+- **What it does not recognise** keeps the cell, with the value nil or
+  empty and a warning, as in the parser of the public file. A column it
+  does not read, K, W or any after AA, raises one warning with the number
+  of rows that fill it: OFCOM may deliver them later.
+- **A row without a position, or far from Switzerland**, is left out, with
+  a warning; more than ten far from Switzerland refuse the file, as in the
+  parser of the public file.
+
+`swisscoverage parse` reads a workbook as it reads the public file. On the
+delivery of 4 December 2026 it reads every row of both files without a
+warning.
+
 ### What the site publishes
 
 Every column delivered, as the parser reads it, the address of column A
@@ -204,10 +240,12 @@ address and common first names, and a sample was read: one names a person,
 as the designation of a farm. The maintainer decided to publish it as OFCOM
 delivered it.
 
-Rows of a delivery may serve as test data. The workbooks themselves also
-carry, in their document properties, the names of the people who saved
-them: how the originals are archived without them is for
-[step 12](roadmap.md#step-12-the-deliveries-archived) to settle.
+Rows of a delivery may serve as test data: the samples under
+`backend/internal/ofcom/testdata` are rows of the archived workbooks. The
+workbooks as OFCOM sends them also carry the names of the people who
+created and last saved them, and the folder they were saved in, which names
+a user's home folder. The archive keeps them without either
+([decision 41](decisions.md)), and the site publishes neither.
 
 ## Base map (OpenFreeMap)
 

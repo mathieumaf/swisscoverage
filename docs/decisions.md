@@ -874,6 +874,58 @@ Three facts shaped most choices:
   release becomes a burden.
 - **Accepted.** 5 December 2026.
 
+### 40. A cell is its code and its frequency, and every row is kept
+
+- **Decision.** Within one workbook of the antenna database, a cell is the
+  pair of its code (column C) and its transmission frequency (column H).
+  The parser returns every row, in the sheet's order, with its row number,
+  and decides nothing about rows that repeat a cell: `swisscoverage parse`
+  counts them. A row is left out only when it has no position, or one far
+  from Switzerland, with a warning, as a site is in the public file.
+- **Why.** The code alone repeats: at Sunrise, 7,817 codes come in two or
+  four rows, one per frequency. With the frequency, 81 pairs repeat at
+  Swisscom and 106 at Sunrise in the delivery of 4 December 2026: 74 rows
+  identical to another, and 113 pairs whose rows differ in one column: the
+  canton (Q) for Sunrise's 32 and 12 of Swisscom's, the installation limit
+  value (Y) for Swisscom's 69 others. Choosing one of those values would be inventing what OFCOM did not
+  say; keeping the rows keeps it for step 14 to decide, with the history.
+- **Cost.** A caller that wants one row per cell has to group them, and to
+  choose between rows that differ.
+- **Rejected.** The code alone, which merges a cell's frequencies. Dropping
+  the identical rows in the parser: harmless today, but the parser would
+  then say less than the file.
+- **Revisit when.** A delivery gives a column that identifies a cell, such
+  as the channel number (AB), or step 14 stores the cells.
+- **Accepted.** 5 December 2026.
+
+### 41. The antenna database archived without the names Excel records
+
+- **Decision.** Each workbook of the antenna database goes into the archive
+  as a copy that `scripts/delivery.sh`, in `swisscoverage-data`, writes:
+  the names of who created and last saved it emptied (`docProps/core.xml`),
+  and the folder it was saved in removed (`xl/workbook.xml`), every other
+  part copied as it is. Each delivery has a release of its own, named after
+  the day it arrived, and `ofcom/antenna-database/deliveries.ndjson` gives,
+  for each file, its checksum, and the name and checksum of the file as
+  OFCOM sent it. The guide, which names no one, is kept as sent.
+- **Why.** The names are those of OFCOM's staff, and the folder names a
+  user's home folder: neither is data about antennas, and the project
+  publishes neither (step 11). The script checks that every other part has
+  the size and CRC-32 it had, so the cells are the ones OFCOM sent, and
+  whoever holds a workbook as sent can run it and compare. The checksum of
+  the original ties each copy to what arrived.
+- **Cost.** The archive's files are not byte for byte what OFCOM sent, and
+  their own checksums depend on the `zip` that wrote the two new parts. A
+  workbook with a part the script does not know, such as comments, is
+  checked by hand first.
+- **Rejected.** Keeping the originals as sent: they name people. Keeping
+  them out of the archive, in a private place: the archive's point is that
+  anyone can check the data. Exporting the cells to CSV: a file OFCOM never
+  sent, with the dates and the text in another form.
+- **Revisit when.** OFCOM sends another format, or a part with a name the
+  script does not know.
+- **Accepted.** 5 December 2026.
+
 ## Open
 
 Not decided yet. Each has a recommendation and the step of the

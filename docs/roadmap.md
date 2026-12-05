@@ -35,12 +35,14 @@ in the same pull request, and in particular:
 | Step 10: releases prepared by release-please; `v0.1.0`, the first, on 5 December 2026, with its changelog, and images and charts carrying its version   |
 | Daily archive of OFCOM's file, running since 23 November 2026 (`swisscoverage-data`), with an index of its snapshots                                    |
 | Step 11: OFCOM's antenna database documented, column by column, from its first delivery                                                                 |
+| Steps 12 and 13: the deliveries archived without the names Excel records, and read by a parser of their own                                             |
 | Architecture and decisions written down                                                                                                                 |
 
 Next: [step 7](#step-7-mcp-server), the MCP server.
 
-Alongside: steps 12 and 13 of [version 1.0](#version-10-the-detailed-data),
-which need nothing more than what OFCOM has already sent.
+Alongside: step 14 of [version 1.0](#version-10-the-detailed-data), the
+cells in the database and the API, which needs nothing more than what
+OFCOM has already sent; it reaches the website only with Salt's file.
 
 Waiting on someone else: OFCOM's detailed antenna database, requested under
 the Freedom of Information Act on 24 November 2026. On 4 December OFCOM sent
@@ -336,7 +338,7 @@ per operator, each at its own date, and will ask again every three to six
 months. Each operator's file is then a snapshot of that operator's cells,
 and the history of the cells is the series of those files.
 
-Steps 11 to 13 start with what has arrived. Nothing of it reaches the API or
+Steps 11 to 14 start with what has arrived. Nothing of it reaches the API or
 the website before Salt's file is in, unless they say that Salt's data is
 missing: a detailed map of two operators out of three, shown without saying
 so, would mislead. The archive and the samples hold each operator's file as
@@ -364,30 +366,40 @@ not, mostly indoor cells, cells in tunnels and femtocells.
 - **Done when.** Every column received is described, and rows of a delivery
   may serve as test data.
 
-### Step 12. The deliveries archived
+### Step 12. The deliveries archived (done)
 
-- **Adds.** In the archive repository, one release per delivery, holding
-  OFCOM's files without the names in their document properties, and an
-  index of the deliveries: for each file, the operator, the date of its
-  state, the date it arrived, its SHA-256, the columns it carries and
-  OFCOM's reference. No workflow fetches these files: the maintainer creates
-  the release and uploads them, then the index arrives through a pull
-  request, which also changes the archive's own rules, since they keep
-  `ofcom/` to the workflow today. A file that arrives later, such as Salt's,
-  goes into a new release, never into an existing one. The e-mails are not
-  kept: they carry names and addresses, and OFCOM's reference is enough.
-- **Decides.** How the names in the workbooks' document properties are
-  taken out, and how the index still ties
-  each archived file to the one OFCOM sent.
+- **Added.** In the archive repository, `scripts/delivery.sh`, which writes
+  a copy of a workbook without the names Excel records; one release per
+  delivery, `antenna-database-<day received>`, holding those copies and
+  OFCOM's guide; and the index of the deliveries,
+  `ofcom/antenna-database/deliveries.ndjson`: for each file, the operator,
+  the date of its state, the date it arrived, its SHA-256, the columns it
+  fills, OFCOM's reference, and the name and SHA-256 of the file as sent.
+  `check.sh` checks every line of the index, and runs the script on a
+  workbook it makes. No workflow fetches these files: the maintainer
+  creates the release and uploads them, and the index arrives through a
+  pull request. A file that arrives later, such as Salt's, goes into a new
+  release, never into an existing one. The e-mails are not kept: they carry
+  names and addresses, and OFCOM's reference is enough. Swisscom's split
+  parts are not kept either: each is a part of its complete file, which is.
+- **Decided.** The names of who created and last saved a workbook are
+  emptied, and the folder it was saved in, which names a user's home
+  folder, is removed; every other part is copied as it is, which the
+  script checks, and the index gives the checksum of the file as sent
+  ([decision 41](decisions.md)).
+- **Proved.** The script, run on both complete workbooks of 4 December
+  2026, changed only those two parts: every other part kept its size and
+  CRC-32, and no part of the copies holds a name or the folder.
 - **Done when.** The files of 4 December 2026 are in the archive, and the
   index gives their checksums.
 
-### Step 13. The parser of the deliveries
+### Step 13. The parser of the deliveries (done)
 
-- **Adds.** In `backend/internal/ofcom`, a parser for the delivered
+- **Added.** In `backend/internal/ofcom`, a parser for the delivered
   spreadsheets, as pure as the other one and with the standard library only
-  (`archive/zip` and `encoding/xml`); `swisscoverage parse` reads them; a
-  sample of the delivery and its golden file.
+  (`archive/zip` and `encoding/xml`); `swisscoverage parse` reads them,
+  told from the public file by their first bytes; a sample of each
+  operator's file, rows of the archived workbooks, and their golden files.
 - **Handles what the files hold.** Columns read by their letter, as OFCOM's
   guide names them, since Sunrise's file leaves the headers of its empty
   columns blank; frequencies in MHz and in kHz; heights and azimuths written
@@ -396,7 +408,14 @@ not, mostly indoor cells, cells in tunnels and femtocells.
   repeated, at Sunrise for 7,817 codes, up to four times. A label it does
   not know keeps the cell and raises a warning, as in the parser of the
   public file.
-- **Decides.** What identifies a cell, since its code alone does not.
+- **Decided.** A cell is its code and its frequency, and the parser keeps
+  every row, those that repeat a cell included ([decision 40](decisions.md)).
+- **Proved.** `swisscoverage parse` reads Swisscom's 116,412 rows and
+  Sunrise's 60,525 without a warning. For every row, the code, the address,
+  the note, the canton, the position, the frequency, the height, the
+  azimuth, the PCI and the three dates match what a separate reader,
+  written in Python, makes of the same files. `parse -json` prints the
+  same, byte for byte, as before for the public file of 5 December 2026.
 - **Done when.** `swisscoverage parse` reads each file of the delivery of 4
   December 2026, prints its cells per operator, technology and band, and
   warns of no label it does not know.

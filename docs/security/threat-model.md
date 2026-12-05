@@ -179,7 +179,9 @@ users, accounts or stored personal data.
    the file is evaluated, and a file in another reference system is rejected.
    The parser holds the whole file in memory, which is fine for a file someone
    chose to read by hand. The import bounds the size of what it downloads
-   before it parses it (boundary 8).
+   before it parses it (boundary 8). A workbook of the antenna database is a
+   zip archive: its parser reads it as data, refuses a part that decompresses
+   to more than 512 MB, and reads the sheet a row at a time.
 2. **Fork → repository.** A pull request crosses when it is merged. Enforced by
    the maintainer's review and by the `check` job. Branch protection on `main`
    is what makes both mandatory. It is a repository setting, not a file: it
@@ -317,10 +319,13 @@ users, accounts or stored personal data.
   database may be published within copyright and data protection law. Its
   columns were checked on 5 December 2026: one of Swisscom's 10,919 addresses
   names a person, as the designation of a farm, and the maintainer decided to
-  publish it as OFCOM delivered it. The workbooks' document properties name
-  the people who saved them, and are not published. Check each new column and
-  each new delivery for personal data before publishing it
-  ([data-sources.md](../data-sources.md)).
+  publish it as OFCOM delivered it. The workbooks, as OFCOM sends them, name
+  the people who created and last saved them, and the folder they were saved
+  in names a user: the archive keeps them without either
+  ([decision 41](../decisions.md)), and they are not published. The samples
+  under `backend/internal/ofcom/testdata` come from the archived copies.
+  Check each new column and each new delivery for personal data before
+  publishing it ([data-sources.md](../data-sources.md)).
 - **The address of the database is a credential.** `DATABASE_URL` holds a
   password. The program reads it from the environment only, never from an
   argument, and never prints it itself. The errors of the driver are shown,
