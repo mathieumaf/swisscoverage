@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -579,5 +580,20 @@ func TestColumnNames(t *testing.T) {
 		if got, ok := columnIndex(reference); ok {
 			t.Errorf("columnIndex(%q) = %d, want it refused", reference, got)
 		}
+	}
+}
+
+func TestPartBound(t *testing.T) {
+	// A part is given one byte more than its bound, as openPart gives it:
+	// its last byte is read, and only a byte past it is refused.
+	read := func(content string, bound int64) error {
+		_, err := io.ReadAll(&part{ReadCloser: io.NopCloser(strings.NewReader(content)), name: "x.xml", left: bound + 1})
+		return err
+	}
+	if err := read("12345", 5); err != nil {
+		t.Errorf("a part of exactly its bound: %v", err)
+	}
+	if err := read("123456", 5); err == nil {
+		t.Error("a part past its bound was read")
 	}
 }

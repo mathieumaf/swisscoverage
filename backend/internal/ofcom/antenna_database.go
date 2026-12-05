@@ -760,7 +760,9 @@ func openPart(file *zip.File) (*part, error) {
 	if err != nil {
 		return nil, formatErrorf("%s cannot be read: %v", file.Name, err)
 	}
-	return &part{ReadCloser: reader, name: file.Name, left: maxPartSize}, nil
+	// One byte more than the bound: a part of exactly maxPartSize bytes ends
+	// with io.EOF, and only a byte past it is refused.
+	return &part{ReadCloser: reader, name: file.Name, left: maxPartSize + 1}, nil
 }
 
 func (p *part) Read(buffer []byte) (int, error) {

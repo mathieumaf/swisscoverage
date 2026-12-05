@@ -208,8 +208,9 @@ F, G, I and J.
 
 - **Columns by their letter**, as the guide names them: Sunrise leaves the
   headers of its empty columns blank.
-- **Values as written, then read.** Text columns (A, B, C, M, N, Q) are
-  kept as written, spaces included. Units are read off: the frequency in
+- **Values as written, then read.** Text columns (A, B, C, M, N) are
+  kept as written, spaces included; the canton (Q) is kept when it is one
+  the parser knows, and left empty with a warning otherwise. Units are read off: the frequency in
   kHz, exactly (`3649.98 MHz` is 3,649,980), the azimuth in degrees, the
   heights in metres. Dates, as day numbers or as text, become YYYY-MM-DD;
   the day number `1` is read as no date. Column Z's two sentences become
