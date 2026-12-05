@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -131,8 +132,8 @@ func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 	perBand := map[ofcom.Band]int{}
 	perKind := map[ofcom.CellKind]int{}
 	identical := 0
-	seen := map[string]bool{}
-	contents := map[string]map[string]bool{}
+	seen := map[[sha256.Size]byte]bool{}
+	contents := map[string]map[[sha256.Size]byte]bool{}
 	for _, cell := range parsed.Cells {
 		if cell.Operator != nil {
 			perOperator[*cell.Operator]++
@@ -143,25 +144,26 @@ func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 		perBand[cell.Band]++
 		perKind[cell.Kind]++
 
-		row := cell.Row
-		cell.Row = 0
-		// Marshalling a cell cannot fail: it holds strings, numbers and
-		// pointers to them.
-		content, _ := json.Marshal(cell)
-		if seen[string(content)] {
-			identical++
-		}
-		seen[string(content)] = true
-		cell.Row = row
 		// A row without its code or its frequency names no cell.
 		if cell.Code == "" || cell.FrequencyKHz == nil {
 			continue
 		}
+		// Rows are compared by a digest of what the parser reads, row number
+		// aside: a value can be long, and many rows can repeat it.
+		cell.Row = 0
+		// Marshalling a cell cannot fail: it holds strings, numbers and
+		// pointers to them.
+		content, _ := json.Marshal(cell)
+		digest := sha256.Sum256(content)
+		if seen[digest] {
+			identical++
+		}
+		seen[digest] = true
 		key := cell.Code + "\x00" + strconv.FormatInt(*cell.FrequencyKHz, 10)
 		if contents[key] == nil {
-			contents[key] = map[string]bool{}
+			contents[key] = map[[sha256.Size]byte]bool{}
 		}
-		contents[key][string(content)] = true
+		contents[key][digest] = true
 	}
 	differing := 0
 	for _, variants := range contents {

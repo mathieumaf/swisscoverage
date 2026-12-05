@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"unicode"
+
+	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
 )
 
 const (
@@ -395,5 +397,29 @@ func TestParseAntennaDatabaseFailure(t *testing.T) {
 	stdout, stderr, status := call(t, "PK\x03\x04", "parse", "-")
 	if stdout != "" || status != 1 || !strings.HasPrefix(stderr, "swisscoverage parse: the file is not an Excel workbook") {
 		t.Errorf("got status %d, output %q and stderr %q", status, stdout, stderr)
+	}
+}
+
+func TestAntennaSummaryRepeats(t *testing.T) {
+	frequency := int64(806000)
+	other := int64(1829500)
+	cell := func(code string, frequency *int64, canton string) ofcom.Cell {
+		return ofcom.Cell{Code: code, FrequencyKHz: frequency, Canton: canton, Kind: ofcom.CellUnknown}
+	}
+	var output bytes.Buffer
+	writeAntennaSummary(&output, ofcom.AntennaDatabase{Cells: []ofcom.Cell{
+		cell("A 1", &frequency, "VD"),
+		cell("A 1", &frequency, "VD"), // the same as the first
+		cell("A 1", &frequency, "GE"), // the same cell, read differently
+		cell("A 1", &other, "VD"),     // another cell
+		cell("B 1", nil, "VD"),        // no frequency: no cell,
+		cell("B 1", nil, "VD"),        // so not a repeat either
+		cell("", &frequency, "VD"),    // no code
+		cell("", &frequency, "VD"),
+	}})
+	want := "  rows that read the same as an earlier one  1\n" +
+		"  cells in rows that read differently        1\n"
+	if !strings.Contains(output.String(), want) {
+		t.Errorf("got\n%s\nwant it to contain\n%s", output.String(), want)
 	}
 }

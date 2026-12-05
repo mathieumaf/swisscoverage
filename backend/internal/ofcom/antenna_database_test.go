@@ -518,6 +518,21 @@ func TestParseAntennaDatabaseWorkbook(t *testing.T) {
 			"xl/sharedStrings.xml": "<sst>" + strings.Repeat("<si/>", maxSharedStrings+1) + "</sst>",
 		}), "holds more than 4194304 strings")
 	})
+	t.Run("more text than any extract", func(t *testing.T) {
+		// One string of 32,767 bytes, the most a cell holds, in 8,193 rows.
+		var rows strings.Builder
+		for row := 2; row <= maxText/32767+2; row++ {
+			fmt.Fprintf(&rows, `<row r="%d"><c r="A%d" t="s"><v>5</v></c></row>`, row, row)
+		}
+		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
+			"xl/sharedStrings.xml": `<sst><si><t>Stationscode/Zelle</t></si><si><t>Technology</t></si>` +
+				`<si><t>Operator</t></si><si><t>X</t></si><si><t>Y</t></si><si><t>` +
+				strings.Repeat("a", 32767) + `</t></si></sst>`,
+			"xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="1"><c r="C1" t="s"><v>0</v></c>` +
+				`<c r="F1" t="s"><v>1</v></c><c r="G1" t="s"><v>2</v></c><c r="I1" t="s"><v>3</v></c>` +
+				`<c r="J1" t="s"><v>4</v></c></row>` + rows.String() + `</sheetData></worksheet>`,
+		}), "hold more than 256 MB of text")
+	})
 	t.Run("a sheet that is not XML", func(t *testing.T) {
 		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
 			"xl/worksheets/sheet1.xml": `<worksheet><sheetData><row>`,

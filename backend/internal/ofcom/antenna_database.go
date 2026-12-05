@@ -194,12 +194,15 @@ type AntennaDatabase struct {
 // the import that reads it, while each bound is a few times OFCOM's largest
 // workbook. Each part, once decompressed: its largest sheet is about 100 MB.
 // The rows: about 116,000 in that sheet. The shared strings: about 137,000.
+// The text of the cells, once each shared string is put in its place, since
+// many cells can repeat a long one: about 20 MB.
 // Crafted workbooks that reach one bound each made the parser take at most
 // about 800 MB; OFCOM's largest takes about 330 MB.
 const (
 	maxPartSize      = 256 << 20
 	maxRows          = 1 << 19
 	maxSharedStrings = 1 << 22
+	maxText          = 256 << 20
 	maxWarnings      = 1000
 	maxQuoted        = 100
 )
@@ -353,7 +356,14 @@ func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 	unread := map[int]int{}
 	far := 0
 	header := true
+	text := 0
 	err = readRows(parts[sheetPath], shared, func(number int, values map[int]string) error {
+		for _, value := range values {
+			text += len(value)
+		}
+		if text > maxText {
+			return formatErrorf("the cells of %s hold more than %d MB of text", sheetPath, maxText>>20)
+		}
 		if header {
 			header = false
 			return checkHeaders(number, values)
