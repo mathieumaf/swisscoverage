@@ -260,8 +260,8 @@ The parser moved to Go, and the repository got its Go toolchain.
      Let's Encrypt and the schedule of the alert (done: the site answers
      through Cloudflare, and the origin accepts Cloudflare alone).
   9. The first deployment, a rollback on purpose, and the daily import
-     watched for several days (deployed and rolled back on 30 November
-     2026; the import is watched by the alert of number 7, from that day).
+     watched for several days (done: deployed and rolled back on 30
+     November 2026, and the import watched from that day to 5 December).
 - **Proved.** On 30 November 2026, the workflow Deploy, approved by the
   maintainer, deployed `9d31232` over the images of `81969d5`, the API
   first, in 54 seconds; rolled back to `4d193e7`, the website first, in 46
@@ -269,7 +269,14 @@ The parser moved to Go, and the repository got its Go toolchain.
   2,504 requests, half to the website and half to the API, from 20:28 to
   20:53 UTC, before, during and after the three runs, all answered 200. The import had run on its own three times that day: the
   first loaded the snapshot of 29 November, the next two had nothing to
-  load.
+  load. From 30 November to 5 December, the import loaded each day's
+  snapshot on its own, and the public API serves every snapshot from 23
+  November to 3 December, with none missing; the one of 4 December, which
+  the archive held only from 13:24 UTC on 5 December, was the next run's
+  to load. The workflow "Import is current" ran six times in that period,
+  and passed each time. GitHub started it about once a day, not three
+  times, and not at all on 1 December: the alert can come late, as
+  decision 38 expects.
 
 ## Version 0.2: history and assistants
 
