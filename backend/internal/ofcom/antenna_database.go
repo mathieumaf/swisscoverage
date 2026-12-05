@@ -774,6 +774,11 @@ func (p *part) Read(buffer []byte) (int, error) {
 	}
 	read, err := p.ReadCloser.Read(buffer)
 	p.left -= int64(read)
+	// A reader may give its last bytes with io.EOF: the byte past the
+	// bound is refused in the same call.
+	if p.left <= 0 {
+		return 0, formatErrorf("%s is larger than %d MB once decompressed", p.name, maxPartSize>>20)
+	}
 	return read, err
 }
 

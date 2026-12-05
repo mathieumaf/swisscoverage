@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 // The samples hold real rows of the delivery of 4 December 2026, taken from
@@ -600,14 +601,22 @@ func TestColumnNames(t *testing.T) {
 func TestPartBound(t *testing.T) {
 	// A part is given one byte more than its bound, as openPart gives it:
 	// its last byte is read, and only a byte past it is refused.
-	read := func(content string, bound int64) error {
-		_, err := io.ReadAll(&part{ReadCloser: io.NopCloser(strings.NewReader(content)), name: "x.xml", left: bound + 1})
-		return err
-	}
-	if err := read("12345", 5); err != nil {
-		t.Errorf("a part of exactly its bound: %v", err)
-	}
-	if err := read("123456", 5); err == nil {
-		t.Error("a part past its bound was read")
+	// Each reader is read both ways: giving io.EOF after its last bytes, and
+	// with them, as the readers of archive/zip may.
+	for _, wrap := range []func(io.Reader) io.Reader{
+		func(reader io.Reader) io.Reader { return reader },
+		iotest.DataErrReader,
+	} {
+		read := func(content string, bound int64) error {
+			reader := io.NopCloser(wrap(strings.NewReader(content)))
+			_, err := io.ReadAll(&part{ReadCloser: reader, name: "x.xml", left: bound + 1})
+			return err
+		}
+		if err := read("12345", 5); err != nil {
+			t.Errorf("a part of exactly its bound: %v", err)
+		}
+		if err := read("123456", 5); err == nil {
+			t.Error("a part past its bound was read")
+		}
 	}
 }
