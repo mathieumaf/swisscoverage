@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // This file parses the extracts of OFCOM's antenna database that the project
@@ -143,7 +144,8 @@ type Cell struct {
 	// Altitude is column P, the altitude of the site, in metres.
 	Altitude *float64 `json:"altitude"`
 	// Canton is column Q as written: two letters, or FL, D or AUT for a cell
-	// in Liechtenstein, Germany or Austria.
+	// in Liechtenstein, Germany or Austria. It is empty when the column is
+	// blank or gives another value.
 	Canton string `json:"canton"`
 	// Commissioned is column R, the date the cell went into service, as
 	// YYYY-MM-DD. It is empty when the column gives none, or gives 1, the
@@ -181,13 +183,61 @@ type AntennaDatabase struct {
 	// Warnings lists what the parser did not recognise or did not read, as
 	// for the public file: the cell is still returned. A column the parser
 	// does not read, such as K (power) once OFCOM delivers it, is reported
-	// once, with the number of rows that fill it.
+	// once, with the number of rows that fill it. Past maxWarnings, the
+	// others are counted in a last warning, and a value a warning quotes is
+	// cut after maxQuoted bytes: a crafted file cannot make them fill the
+	// memory.
 	Warnings []string `json:"warnings"`
 }
 
-// The workbook's parts are bounded once decompressed: OFCOM's largest sheet
-// is about 100 MB, and a file that claims more is not one of its extracts.
-const maxPartSize = 512 << 20
+// The workbook is bounded, so that a crafted file cannot fill the memory of
+// the import that reads it, while each bound is a few times OFCOM's largest
+// workbook. Each part, once decompressed: its largest sheet is about 100 MB.
+// The rows: about 116,000 in that sheet. The shared strings: about 137,000.
+// Crafted workbooks that reach one bound each made the parser take at most
+// about 800 MB; OFCOM's largest takes about 330 MB.
+const (
+	maxPartSize      = 256 << 20
+	maxRows          = 1 << 19
+	maxSharedStrings = 1 << 22
+	maxWarnings      = 1000
+	maxQuoted        = 100
+)
+
+// warnings collects the warnings of a workbook, the first maxWarnings of
+// them, and counts the others.
+type warnings struct {
+	list []string
+	more int
+}
+
+func (w *warnings) add(format string, arguments ...any) {
+	if len(w.list) < maxWarnings {
+		w.list = append(w.list, fmt.Sprintf(format, arguments...))
+	} else {
+		w.more++
+	}
+}
+
+func (w *warnings) all() []string {
+	if w.more > 0 {
+		return append(w.list, fmt.Sprintf("and %d more warnings, not listed", w.more))
+	}
+	return w.list
+}
+
+// quoted cuts a value from the file to maxQuoted bytes, on a character's
+// boundary, for a warning to quote.
+func quoted(value string) string {
+	if len(value) <= maxQuoted {
+		return value
+	}
+	end := maxQuoted
+	for end > 0 && !utf8.RuneStart(value[end]) {
+		end--
+	}
+	return value[:end] + "…"
+}
 
 // The columns, by their index from A = 0.
 const (
@@ -298,7 +348,8 @@ func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 		return AntennaDatabase{}, err
 	}
 
-	parsed := AntennaDatabase{Cells: []Cell{}, Warnings: []string{}}
+	parsed := AntennaDatabase{Cells: []Cell{}}
+	var warned warnings
 	unread := map[int]int{}
 	far := 0
 	header := true
@@ -313,7 +364,7 @@ func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 				unread[column]++
 			}
 		}
-		cell, ok := parseCell(number, values, &parsed.Warnings)
+		cell, ok := parseCell(number, values, &warned)
 		if !ok {
 			return nil
 		}
@@ -325,9 +376,8 @@ func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 						"the file may have its columns swapped or another reference system",
 					maxFarStations, expectedCRS, number, formatPosition(cell.LV95))
 			}
-			parsed.Warnings = append(parsed.Warnings, fmt.Sprintf(
-				"row %d (%s): the position %s is far from Switzerland, the cell is left out",
-				number, cell.Code, formatPosition(cell.LV95)))
+			warned.add("row %d (%s): the position %s is far from Switzerland, the cell is left out",
+				number, quoted(cell.Code), formatPosition(cell.LV95))
 			return nil
 		}
 		parsed.Cells = append(parsed.Cells, cell)
@@ -344,6 +394,7 @@ func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 		columns = append(columns, column)
 	}
 	slices.Sort(columns)
+	parsed.Warnings = append([]string{}, warned.all()...)
 	for _, column := range columns {
 		parsed.Warnings = append(parsed.Warnings, fmt.Sprintf(
 			"column %s holds values in %d rows, which this parser does not read",
@@ -365,27 +416,27 @@ func checkHeaders(number int, values map[int]string) error {
 
 // parseCell reads one row. It returns false, with a warning, for a row
 // without a position, which cannot be placed.
-func parseCell(number int, values map[int]string, warnings *[]string) (Cell, bool) {
+func parseCell(number int, values map[int]string, warned *warnings) (Cell, bool) {
 	code := values[colCode]
 	where := fmt.Sprintf("row %d", number)
 	if code != "" {
-		where += " (" + code + ")"
+		where += " (" + quoted(code) + ")"
 	}
 	warn := func(what, value string) {
-		*warnings = append(*warnings, fmt.Sprintf(`%s: unrecognised %s "%s"`, where, what, value))
+		warned.add(`%s: unrecognised %s "%s"`, where, what, quoted(value))
 	}
 
 	east, eastOK := parseNumber(values[colEast])
 	north, northOK := parseNumber(values[colNorth])
 	if !eastOK || !northOK {
-		*warnings = append(*warnings, fmt.Sprintf(
-			`%s: no position ("%s", "%s"), the cell is left out`, where, values[colEast], values[colNorth]))
+		warned.add(`%s: no position ("%s", "%s"), the cell is left out`,
+			where, quoted(values[colEast]), quoted(values[colNorth]))
 		return Cell{}, false
 	}
 
 	station, cellName, _ := strings.Cut(code, " ")
 	if code == "" {
-		*warnings = append(*warnings, where+": no station code")
+		warned.add("%s: no station code", where)
 	}
 	cell := Cell{
 		Row:               number,
@@ -397,7 +448,6 @@ func parseCell(number int, values map[int]string, warnings *[]string) (Cell, boo
 		LV95:              LV95{East: east, North: north},
 		HorizontalDiagram: values[colHorizontalDiagram],
 		VerticalDiagram:   values[colVerticalDiagram],
-		Canton:            values[colCanton],
 		Kind:              CellUnknown,
 	}
 
@@ -466,7 +516,9 @@ func parseCell(number int, values map[int]string, warnings *[]string) (Cell, boo
 	}
 	cell.Height = metres(colHeight, "height")
 	cell.Altitude = metres(colAltitude, "altitude")
-	if value := values[colCanton]; value != "" && !cantons[value] {
+	if value := values[colCanton]; cantons[value] {
+		cell.Canton = value
+	} else if value != "" {
 		warn("canton", value)
 	}
 
@@ -734,6 +786,9 @@ func readSharedStrings(file *zip.File) ([]string, error) {
 			return nil, readError(file.Name, err)
 		}
 		if start, ok := token.(xml.StartElement); ok && start.Name.Local == "si" {
+			if len(table) == maxSharedStrings {
+				return nil, formatErrorf("%s holds more than %d strings", file.Name, maxSharedStrings)
+			}
 			text, err := readText(decoder, start)
 			if err != nil {
 				return nil, readError(file.Name, err)
@@ -809,6 +864,9 @@ func readRows(file *zip.File, shared []string, row func(number int, values map[i
 				return formatErrorf("%s: row %q comes after row %d", file.Name, given, number-1)
 			}
 			number = parsed
+		}
+		if number > maxRows {
+			return formatErrorf("%s has more than %d rows", file.Name, maxRows)
 		}
 		values, err := readRow(decoder, shared, number)
 		if err != nil {

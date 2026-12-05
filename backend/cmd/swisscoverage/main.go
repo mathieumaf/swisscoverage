@@ -96,7 +96,8 @@ func parseArgs(flags *flag.FlagSet, args []string, operands int) (int, bool) {
 // what a key sends, a line break followed by a line that reads like one of
 // the program's own, or the marks that reverse the order text is shown in.
 // The JSON that `parse -json` prints is not concerned: it is made for a
-// program to read, and its encoder writes control characters out itself.
+// program to read, not a terminal. Its encoder writes out the control
+// characters below U+0020 only, so it is piped to a file or to a program.
 func printable(text string) string {
 	clean := true
 	for _, char := range text {

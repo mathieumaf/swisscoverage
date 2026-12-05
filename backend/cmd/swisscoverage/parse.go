@@ -122,7 +122,9 @@ func writeSummary(output io.Writer, parsed ofcom.MobileStations) {
 
 // writeAntennaSummary prints what a person needs to judge a workbook of the
 // antenna database at a glance, and the rows that give a cell more than once:
-// a cell is its code and its frequency.
+// a cell is its code and its frequency. Rows are compared on what the parser
+// reads of them: two rows that differ only in a column it does not read, which
+// a warning names, count as identical.
 func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 	perOperator := map[ofcom.Operator]int{}
 	perTechnology := map[ofcom.Technology]int{}
@@ -151,10 +153,11 @@ func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 		}
 		seen[string(content)] = true
 		cell.Row = row
-		key := cell.Code + "\x00"
-		if cell.FrequencyKHz != nil {
-			key += strconv.FormatInt(*cell.FrequencyKHz, 10)
+		// A row without its code or its frequency names no cell.
+		if cell.Code == "" || cell.FrequencyKHz == nil {
+			continue
 		}
+		key := cell.Code + "\x00" + strconv.FormatInt(*cell.FrequencyKHz, 10)
 		if contents[key] == nil {
 			contents[key] = map[string]bool{}
 		}
@@ -176,8 +179,8 @@ func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 	writeCounts(output, "Per band, in MHz (none: a frequency outside the bands, or no frequency)", bands, perBand)
 	writeCounts(output, "Per kind", ofcom.CellKinds(), perKind)
 	fmt.Fprintf(output, "\nRepeated cells (a cell is its code and its frequency)\n"+
-		"  rows identical to an earlier one  %d\n"+
-		"  cells in rows that differ         %d\n", identical, differing)
+		"  rows that read the same as an earlier one  %d\n"+
+		"  cells in rows that read differently        %d\n", identical, differing)
 	writeWarnings(output, parsed.Warnings)
 }
 

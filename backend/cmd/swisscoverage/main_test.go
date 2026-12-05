@@ -365,8 +365,8 @@ Per kind
   unknown             2
 
 Repeated cells (a cell is its code and its frequency)
-  rows identical to an earlier one  3
-  cells in rows that differ         1
+  rows that read the same as an earlier one  3
+  cells in rows that read differently        1
 `
 	if stdout != want {
 		t.Errorf("got:\n%s\nwant:\n%s", stdout, want)

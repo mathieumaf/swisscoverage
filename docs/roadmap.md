@@ -389,7 +389,10 @@ not, mostly indoor cells, cells in tunnels and femtocells.
   ([decision 41](decisions.md)).
 - **Proved.** The script, run on both complete workbooks of 4 December
   2026, changed only those two parts: every other part kept its size and
-  CRC-32, and no part of the copies holds a name or the folder.
+  CRC-32, and the copies hold neither the creator's name, nor the last
+  editor's, nor the folder. The cells are kept as sent, the one address
+  that names a person included (see the antenna database in
+  [data sources](data-sources.md)).
 - **Done when.** The files of 4 December 2026 are in the archive, and the
   index gives their checksums.
 

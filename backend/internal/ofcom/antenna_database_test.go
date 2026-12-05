@@ -295,7 +295,7 @@ func TestParseAntennaDatabaseValues(t *testing.T) {
 			t.Errorf("got %+v, want each unrecognised value nil or empty", cell)
 		}
 		wantEqual(t, cell.Kind, CellUnknown)
-		wantEqual(t, cell.Canton, "XX")
+		wantEqual(t, cell.Canton, "")
 		wantEqual(t, parsed.Warnings, []string{
 			`row 2 (HOSO 8P): unrecognised PCI "1.5"`,
 			`row 2 (HOSO 8P): unrecognised technology "6G"`,
@@ -507,11 +507,42 @@ func TestParseAntennaDatabaseWorkbook(t *testing.T) {
 				`<sheetData><row r="2"/><row r="1"/></sheetData></worksheet>`,
 		}), `row "1" comes after row 2`)
 	})
+	t.Run("a row past Excel's last", func(t *testing.T) {
+		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
+			"xl/worksheets/sheet1.xml": `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+				`<sheetData><row r="9223372036854775807"/><row/><row/></sheetData></worksheet>`,
+		}), "has more than 524288 rows")
+	})
+	t.Run("more shared strings than any extract", func(t *testing.T) {
+		wantAntennaFormatError(t, workbook(t, [][]string{headers()}, map[string]string{
+			"xl/sharedStrings.xml": "<sst>" + strings.Repeat("<si/>", maxSharedStrings+1) + "</sst>",
+		}), "holds more than 4194304 strings")
+	})
 	t.Run("a sheet that is not XML", func(t *testing.T) {
 		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
 			"xl/worksheets/sheet1.xml": `<worksheet><sheetData><row>`,
 		}), "xl/worksheets/sheet1.xml cannot be read")
 	})
+}
+
+func TestParseAntennaDatabaseWarningsBounded(t *testing.T) {
+	long := strings.Repeat("é", maxQuoted)
+	rows := make([][]string, 0, maxWarnings+5)
+	for range maxWarnings + 5 {
+		rows = append(rows, cellRow(func(row []string) { row[colTechnology] = long }))
+	}
+	parsed := parseRows(t, rows...)
+	wantEqual(t, len(parsed.Cells), maxWarnings+5)
+	wantEqual(t, len(parsed.Warnings), maxWarnings+1)
+	// The value is cut after 100 bytes, which is 50 characters of two bytes.
+	wantEqual(t, parsed.Warnings[0], `row 2 (HOSO 8P): unrecognised technology "`+strings.Repeat("é", maxQuoted/2)+`…"`)
+	wantEqual(t, parsed.Warnings[maxWarnings], "and 5 more warnings, not listed")
+}
+
+func TestQuoted(t *testing.T) {
+	wantEqual(t, quoted("short"), "short")
+	// A three-byte character across byte 100 is left out whole.
+	wantEqual(t, quoted(strings.Repeat("a", 99)+"€"), strings.Repeat("a", 99)+"…")
 }
 
 func TestColumnNames(t *testing.T) {
