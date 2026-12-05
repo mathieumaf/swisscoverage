@@ -296,17 +296,15 @@ The parser moved to Go, and the repository got its Go toolchain.
 
 - **Adds.** A version number for what the repository ships: a tag
   `vX.Y.Z` and a GitHub release with its changelog for each version, the
-  images tagged with the version beside the commit, and the charts'
-  `version` and `appVersion` following it. One number for the whole
-  repository, since the program, the website and the charts ship together.
-  The API keeps its own `/v1`, whose contract only ever adds
-  ([decision 8](decisions.md)).
-- **Decides.** The tool, and whether the workflow Deploy deploys releases
-  only, or any commit of `main` as today. See the open questions of
-  [decisions.md](decisions.md#open).
-- **Done when.** Merging pull requests is enough to prepare the next release
-  and its changelog, with no version number edited by hand, and `v0.1.0`
-  exists.
+  images tagged with the version beside the commit, the charts' `version`
+  and the `swisscoverage` chart's `appVersion` following it. The API keeps
+  its own `/v1`, whose contract only adds (`AGENTS.md`).
+- **Decides.** The tool, and whether one number covers the whole repository.
+  See the open questions of [decisions.md](decisions.md#open).
+- **Done when.** `v0.1.0` labels the commit that closed step 6; merging pull
+  requests is enough to prepare the next release and its changelog, with no
+  version number edited by hand; and a release's images and charts carry its
+  version.
 
 ## Version 1.0: the detailed data
 
@@ -314,30 +312,31 @@ OFCOM's antenna database gives, per cell, what the public file lacks: the
 frequency, the direction, the height and the date of commissioning. The
 project obtains it on request under the Freedom of Information Act, one file
 per operator, each at its own date, and will ask again every three to six
-months. Each delivery is then a snapshot, and the history of the cells is
-the series of deliveries.
+months. Each operator's file is then a snapshot of that operator's cells,
+and the history of the cells is the series of those files.
 
-Steps 11 to 13 start with what has arrived. Nothing of it goes online before
-Salt's file is in, unless the API and the map say that Salt's data is
+Steps 11 to 13 start with what has arrived. Nothing of it reaches the API or
+the website before Salt's file is in, unless they say that Salt's data is
 missing: a detailed map of two operators out of three, shown without saying
-so, would mislead.
+so, would mislead. The archive and the samples hold each operator's file as
+what it is.
 
 **Measured** on the delivery of 4 December 2026, against the public file of
 29 November 2026. By station code, the delivery holds 99.3 % of Swisscom's
 public sites and 98.4 % of Sunrise's; for 99 % of them, the cells stand at
 the site's position, to the metre. It also holds about 2,200 of Swisscom's
 station codes and 1,600 of Sunrise's that the public file does not, mostly
-indoor cells, cells in tunnels and femtocells: the public file leaves out the
-sites below 1 W.
+indoor cells, cells in tunnels and femtocells.
 
 ### Step 11. The source documented
 
 - **Adds.** In [data-sources.md](data-sources.md), the section on OFCOM's
   antenna database: each column as delivered, the values seen, what each
-  operator's file lacks, the attribution, and what the site publishes.
+  operator's file lacks, its known flaws, the attribution, and what the site
+  publishes.
 - **Decides.** What the site publishes. The address of a site (column A) is
-  published: its position is public already, to the metre, and the address
-  names no one.
+  published, as its position is; this step checks that no address names a
+  person.
 - **Done when.** Every column received is described, and the files of a
   delivery may enter the repositories.
 
@@ -346,9 +345,13 @@ sites below 1 W.
 - **Adds.** In the archive repository, one release per delivery, holding the
   files as OFCOM sent them, and an index of the deliveries: for each file,
   the operator, the date of its state, the date it arrived, its SHA-256, the
-  columns it carries and OFCOM's reference. It arrives through a pull
-  request, since no workflow fetches these files. The e-mails are not kept:
-  they carry names and addresses, and OFCOM's reference is enough.
+  columns it carries and OFCOM's reference. No workflow fetches these files:
+  the maintainer creates the release and uploads them, then the index arrives
+  through a pull request, which also changes the archive's own rules, since
+  they keep `ofcom/` to the workflow today. A file that arrives later, such
+  as Salt's, goes into a new release, never into an existing one. The e-mails
+  are not kept: they carry names and addresses, and OFCOM's reference is
+  enough.
 - **Done when.** The files of 4 December 2026 are in the archive, and the
   index gives their checksums.
 
@@ -361,37 +364,44 @@ sites below 1 W.
 - **Handles what the files hold.** Columns read by their letter, as OFCOM's
   guide names them, since Sunrise's file leaves the headers of its empty
   columns blank; frequencies in MHz and in kHz; heights and azimuths written
-  as text with their unit; dates as Excel day numbers or as text; umlauts
-  lost in Swisscom's addresses; identical rows, and a cell code repeated up
-  to four times. A label it does not know keeps the cell and raises a
-  warning, as in the parser of the public file.
+  as text with their unit; dates as Excel day numbers or as text; addresses
+  kept as written, umlauts lost included; identical rows, and a cell code
+  repeated up to four times. A label it does not know keeps the cell and
+  raises a warning, as in the parser of the public file.
 - **Decides.** What identifies a cell, since its code alone does not.
 - **Done when.** `swisscoverage parse` reads each file of the delivery of 4
-  December 2026 and prints its cells per operator, technology and band, and
-  each warning is a label the parser then learns.
+  December 2026, prints its cells per operator, technology and band, and
+  warns of no label it does not know.
 
 ### Step 14. Cells in the database and the API
 
-- **Adds.** The deliveries and their cells in the schema, each cell linked
-  to its site by the operator's station code and the position
-  ([decision 22](decisions.md)); their import from the archive, checked as
-  the snapshots are ([decision 19](decisions.md)); endpoints for a station's
-  cells and for the cells in an area, filtered by frequency band; vector
-  tiles, since one response can no longer carry everything
+- **Adds.** The operators' files and their cells in the schema, each cell
+  linked to its site when the public file has one
+  ([decision 11](decisions.md)) and kept when it has none; their import from
+  the archive, checked as the snapshots are
+  ([decision 19](decisions.md)), operator by operator; endpoints for a
+  station's cells and for the cells in an area, filtered by frequency band;
+  vector tiles, since one response can no longer carry everything
   ([decision 12](decisions.md)). Powers once they are granted.
-- **Decides.** How the history of a cell is kept from one delivery to the
-  next ([decision 18](decisions.md) says it may show its limits here).
-- **Done when.** The API answers a station's cells, each with the delivery it
-  comes from and OFCOM's attribution, and says which operators have none.
+- **Decides.**
+  - How a cell is matched to its site, when the positions differ by a few
+    metres or the code matches none, without guessing.
+  - The order of the files, per operator by the date of their state; how a
+    file sent again for the same state is taken in; and that a delivery
+    without an operator's file leaves that operator's cells as they are.
+  - How the history of a cell is kept from one file to the next
+    ([decision 18](decisions.md) says it may show its limits here).
+- **Done when.** The API answers a station's cells, each with the file it
+  comes from and the date of its state, and OFCOM's attribution, and says
+  which operators have none.
 
 ### Step 15. Cells on the map
 
 - **Adds.** Antenna beams on the map, a sheet per antenna, filters by
-  frequency band, and the small cells the public file leaves out, marked as
-  such.
+  frequency band, and the cells the public file leaves out, marked as such.
 - **Done when.** On the public site, a station shows its cells and where each
-  one points, with the date of the delivery they come from, and the map says
-  so when an operator's data is missing.
+  one points, with the date of the state of the file they come from, and the
+  map says so when an operator's data is missing.
 
 ## Later
 
