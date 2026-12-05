@@ -348,16 +348,16 @@ not, mostly indoor cells, cells in tunnels and femtocells.
 
 - **Adds.** In the archive repository, one release per delivery, holding
   OFCOM's files without the names in their document properties, and an
-  index of the deliveries: for each file,
-  the operator, the date of its state, the date it arrived, its SHA-256, the
-  columns it carries and OFCOM's reference. No workflow fetches these files:
-  the maintainer creates the release and uploads them, then the index arrives
-  through a pull request, which also changes the archive's own rules, since
-  they keep `ofcom/` to the workflow today. A file that arrives later, such
-  as Salt's, goes into a new release, never into an existing one. The e-mails
-  are not kept: they carry names and addresses, and OFCOM's reference is
-  enough.
-- **Decides.** How those names are taken out, and how the index still ties
+  index of the deliveries: for each file, the operator, the date of its
+  state, the date it arrived, its SHA-256, the columns it carries and
+  OFCOM's reference. No workflow fetches these files: the maintainer creates
+  the release and uploads them, then the index arrives through a pull
+  request, which also changes the archive's own rules, since they keep
+  `ofcom/` to the workflow today. A file that arrives later, such as Salt's,
+  goes into a new release, never into an existing one. The e-mails are not
+  kept: they carry names and addresses, and OFCOM's reference is enough.
+- **Decides.** How the names in the workbooks' document properties are
+  taken out, and how the index still ties
   each archived file to the one OFCOM sent.
 - **Done when.** The files of 4 December 2026 are in the archive, and the
   index gives their checksums.
