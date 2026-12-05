@@ -61,8 +61,7 @@ into a map, a public API and an MCP server.
   contract, type checks, tests and a build; for the images, a build, a run
   of the API and the website against an empty database, and a check that
   each stops on SIGTERM.
-  It runs on every pull request and on `main`, and by hand on a branch,
-  with read-only permissions, except the `publish` and `release` jobs
+  It runs on every pull request and on `main`, with read-only permissions, except the `publish` and `release` jobs
   below.
 - Two container images, `backend/Dockerfile` (the `swisscoverage` program
   alone, on a distroless static base) and `web/Dockerfile` (Bun and the built
@@ -80,8 +79,11 @@ into a map, a public API and an MCP server.
   release-please (`release-please-config.json`), pinned to a commit, with
   `contents`, `issues` and `pull-requests: write` and the workflow's own
   token. It opens and updates the pull request of the next release, a
-  changelog and the charts' versions, and, once that pull request is
-  merged, tags its commit `vX.Y.Z` and publishes the release on GitHub.
+  changelog and the charts' versions. Only in the run of the commit that
+  merges that pull request, once `publish` has tagged its images, does it
+  tag the commit `vX.Y.Z` and publish the release on GitHub; every other
+  run skips releases. The checks of that pull request run once the
+  maintainer selects "Approve workflows to run".
   That token can open pull requests because of a repository setting
   ("Allow GitHub Actions to create and approve pull requests"), and cannot
   push to `main`, which branch protection keeps to pull requests. A release

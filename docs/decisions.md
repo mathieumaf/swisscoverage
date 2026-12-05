@@ -848,10 +848,12 @@ Three facts shaped most choices:
   sees the version and the changelog before deciding, as with every other
   change to `main`. It needs no secret: the workflow's own token, with the
   repository's setting that lets GitHub Actions open pull requests.
-- **Cost.** GitHub starts no workflow for what that token pushes, so the
-  release pull request's checks start by hand, from the Actions tab, on its
-  branch (`workflow_dispatch` of CI), each time it is updated before its
-  merge. The changelog is only as good as the titles. The version of `main`
+- **Cost.** GitHub waits for approval before it runs the checks of a pull
+  request that this token opens or updates: the maintainer selects
+  "Approve workflows to run" on the release pull request before merging
+  it. Only the run of the release's own commit tags the release, after its
+  images: when that run fails, the release waits until it is run again,
+  and release-please opens no other release pull request meanwhile. The changelog is only as good as the titles. The version of `main`
   between two releases is the last one, and the deployment still names a
   commit, not a version. That setting also lets a workflow approve a pull
   request, which changes nothing while no approval is required. The

@@ -213,11 +213,14 @@ Releases are prepared by release-please, in the `release` job of the same
 workflow, which runs on `main` after `publish` (decision 39). It keeps a
 pull request open, `chore: release X.Y.Z`, with `CHANGELOG.md`, drawn from
 the titles of the commits since the last release, and the version in both
-charts. GitHub starts no check for what that job pushes: before merging it,
-the maintainer starts CI on its branch, from the Actions tab ("Run
-workflow"), and that run publishes nothing. Merging it is the release:
-`publish` tags its images `X.Y.Z`, then `release` tags its commit
-`vX.Y.Z` and publishes the release on GitHub. A release deploys nothing.
+charts. GitHub runs the checks of what that job pushes only once someone
+with write access selects "Approve workflows to run" on the pull request:
+the maintainer does before merging it. Merging it is the release: in the
+run of that commit, `publish` tags its images `X.Y.Z`, then `release` tags
+the commit `vX.Y.Z` and publishes the release on GitHub. When that run
+fails, running it again makes the release: no other run does, and
+release-please opens no other release pull request meanwhile. A release
+deploys nothing.
 To see what release-please would propose, without writing anything, run
 its command line, at the version the action bundles, in dry run against a
 pushed branch:
@@ -427,7 +430,7 @@ Flag a change when:
   `packages: write`, or `publish` runs on anything but `main` after `check`.
   Or a job other than `release` gets `contents: write` or
   `pull-requests: write`, `release` runs on anything but `main` after
-  `publish`, or a run started by hand publishes an image or a release.
+  `publish`, or a run creates a release for another commit than its own.
 - **It loosens the deployment.** A chart writes a password into a
   manifest, a value or a release, instead of naming a secret created in the
   cluster. A program connects to the database without TLS or without
