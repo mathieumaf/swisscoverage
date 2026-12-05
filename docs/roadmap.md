@@ -33,9 +33,18 @@ in the same pull request, and in particular:
 Next: the end of [step 6](#step-6-going-online), going online: the site
 answers, and the daily import is watched for several days.
 
-Waiting on someone else: a Freedom of Information request for OFCOM's detailed
-antenna database was filed on 24 November 2026. Version 1.0 depends on the
-answer. See [data-sources.md](data-sources.md).
+Alongside: steps 11 to 13 of [version 1.0](#version-10-the-detailed-data),
+which need nothing more than what OFCOM has already sent.
+
+Waiting on someone else: OFCOM's detailed antenna database, requested under
+the Freedom of Information Act on 24 November 2026. On 4 December OFCOM sent
+the extract it had given another requester, columns A to AA without K and W:
+Swisscom's, as of 12 October 2026, and Sunrise's, as of 2 September 2026.
+Salt's file did not arrive, and six of Sunrise's columns are empty; both were
+asked for again on 5 December, together with columns AB to AG. The operators
+refuse K (power) and W (correction factor), and a case on them is pending
+before the Federal Administrative Court: the request for those two waits for
+its judgment. See [data-sources.md](data-sources.md).
 
 ## Version 0.1: the map is online
 
@@ -283,16 +292,106 @@ The parser moved to Go, and the repository got its Go toolchain.
 - **Done when.** Each chart's series can be downloaded, every value with the
   snapshot it comes from.
 
+### Step 10. Releases
+
+- **Adds.** A version number for what the repository ships: a tag
+  `vX.Y.Z` and a GitHub release with its changelog for each version, the
+  images tagged with the version beside the commit, and the charts'
+  `version` and `appVersion` following it. One number for the whole
+  repository, since the program, the website and the charts ship together.
+  The API keeps its own `/v1`, whose contract only ever adds
+  ([decision 8](decisions.md)).
+- **Decides.** The tool, and whether the workflow Deploy deploys releases
+  only, or any commit of `main` as today. See the open questions of
+  [decisions.md](decisions.md#open).
+- **Done when.** Merging pull requests is enough to prepare the next release
+  and its changelog, with no version number edited by hand, and `v0.1.0`
+  exists.
+
 ## Version 1.0: the detailed data
 
-Depends on OFCOM's answer to the Freedom of Information request.
+OFCOM's antenna database gives, per cell, what the public file lacks: the
+frequency, the direction, the height and the date of commissioning. The
+project obtains it on request under the Freedom of Information Act, one file
+per operator, each at its own date, and will ask again every three to six
+months. Each delivery is then a snapshot, and the history of the cells is
+the series of deliveries.
 
-- Model and import for antennas and cells: frequency bands, directions, powers
-  where granted, heights, commissioning dates.
-- Antenna beams on the map, a sheet per antenna, filters by frequency band.
-- Vector tiles, since one response can no longer carry everything.
-- The fields of the new source documented in
-  [data-sources.md](data-sources.md).
+Steps 11 to 13 start with what has arrived. Nothing of it goes online before
+Salt's file is in, unless the API and the map say that Salt's data is
+missing: a detailed map of two operators out of three, shown without saying
+so, would mislead.
+
+**Measured** on the delivery of 4 December 2026, against the public file of
+29 November 2026. By station code, the delivery holds 99.3 % of Swisscom's
+public sites and 98.4 % of Sunrise's; for 99 % of them, the cells stand at
+the site's position, to the metre. It also holds about 2,200 of Swisscom's
+station codes and 1,600 of Sunrise's that the public file does not, mostly
+indoor cells, cells in tunnels and femtocells: the public file leaves out the
+sites below 1 W.
+
+### Step 11. The source documented
+
+- **Adds.** In [data-sources.md](data-sources.md), the section on OFCOM's
+  antenna database: each column as delivered, the values seen, what each
+  operator's file lacks, the attribution, and what the site publishes.
+- **Decides.** What the site publishes. The address of a site (column A) is
+  published: its position is public already, to the metre, and the address
+  names no one.
+- **Done when.** Every column received is described, and the files of a
+  delivery may enter the repositories.
+
+### Step 12. The deliveries archived
+
+- **Adds.** In the archive repository, one release per delivery, holding the
+  files as OFCOM sent them, and an index of the deliveries: for each file,
+  the operator, the date of its state, the date it arrived, its SHA-256, the
+  columns it carries and OFCOM's reference. It arrives through a pull
+  request, since no workflow fetches these files. The e-mails are not kept:
+  they carry names and addresses, and OFCOM's reference is enough.
+- **Done when.** The files of 4 December 2026 are in the archive, and the
+  index gives their checksums.
+
+### Step 13. The parser of the deliveries
+
+- **Adds.** In `backend/internal/ofcom`, a parser for the delivered
+  spreadsheets, as pure as the other one and with the standard library only
+  (`archive/zip` and `encoding/xml`); `swisscoverage parse` reads them; a
+  sample of the delivery and its golden file.
+- **Handles what the files hold.** Columns read by their letter, as OFCOM's
+  guide names them, since Sunrise's file leaves the headers of its empty
+  columns blank; frequencies in MHz and in kHz; heights and azimuths written
+  as text with their unit; dates as Excel day numbers or as text; umlauts
+  lost in Swisscom's addresses; identical rows, and a cell code repeated up
+  to four times. A label it does not know keeps the cell and raises a
+  warning, as in the parser of the public file.
+- **Decides.** What identifies a cell, since its code alone does not.
+- **Done when.** `swisscoverage parse` reads each file of the delivery of 4
+  December 2026 and prints its cells per operator, technology and band, and
+  each warning is a label the parser then learns.
+
+### Step 14. Cells in the database and the API
+
+- **Adds.** The deliveries and their cells in the schema, each cell linked
+  to its site by the operator's station code and the position
+  ([decision 22](decisions.md)); their import from the archive, checked as
+  the snapshots are ([decision 19](decisions.md)); endpoints for a station's
+  cells and for the cells in an area, filtered by frequency band; vector
+  tiles, since one response can no longer carry everything
+  ([decision 12](decisions.md)). Powers once they are granted.
+- **Decides.** How the history of a cell is kept from one delivery to the
+  next ([decision 18](decisions.md) says it may show its limits here).
+- **Done when.** The API answers a station's cells, each with the delivery it
+  comes from and OFCOM's attribution, and says which operators have none.
+
+### Step 15. Cells on the map
+
+- **Adds.** Antenna beams on the map, a sheet per antenna, filters by
+  frequency band, and the small cells the public file leaves out, marked as
+  such.
+- **Done when.** On the public site, a station shows its cells and where each
+  one points, with the date of the delivery they come from, and the map says
+  so when an operator's data is missing.
 
 ## Later
 
