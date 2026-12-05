@@ -13,6 +13,8 @@
       "!**/testdata/*.golden.json",
       "!openapi.json",
       "!web/src/api/schema.ts",
+      "!CHANGELOG.md",
+      "!.release-please-manifest.json",
       "!deploy/charts/*/templates",
       "!!**/dist"
     ]

@@ -8,6 +8,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand, from the Actions tab, for the pull request that release-please
+  # opens: GitHub starts no workflow for what the workflow's own token
+  # pushes, so its checks run when the maintainer starts them, on its
+  # branch. Such a run publishes nothing.
+  workflow_dispatch:
 
 # Cancel superseded runs on the same pull request. A run on main is never
 # cancelled once it has started.
@@ -295,7 +300,8 @@ jobs:
 
   # On main, once every check passed, the images that `images` built and ran
   # are published to the GitHub container registry, tagged with the commit
-  # they were built from. The only job that may write there.
+  # they were built from, and, for the commit of a release, with its version
+  # too. The only job that may write there.
   publish:
     name: publish
     needs: [check]
@@ -306,6 +312,28 @@ jobs:
       contents: read
       packages: write
     steps:
+      # This commit and the one before, to tell the commit of a release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # A release is the commit that changes the version of
+      # .release-please-manifest.json: the merge of release-please's pull
+      # request, which `release` then tags.
+      - name: The version of a release
+        run: |
+          version="$(jq -r '.["."] // empty' .release-please-manifest.json)"
+          before="$(git show HEAD^:.release-please-manifest.json 2>/dev/null | jq -r '.["."] // empty' || true)"
+          if [[ -n "$version" && "$version" != "$before" ]]; then
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "The version of the manifest, \"$version\", is not X.Y.Z."
+              exit 1
+            fi
+            echo "Release $version."
+            echo "VERSION=$version" >> "$GITHUB_ENV"
+          fi
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
@@ -334,8 +362,46 @@ jobs:
             docker push --quiet "$name"
             digest="$(docker buildx imagetools inspect "$name" --format '{{json .Manifest}}' | jq -r .digest)"
             echo "| \`$name\` | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
+            # The same image, under the version of the release.
+            if [[ -n "${VERSION:-}" ]]; then
+              release="${name%:*}:$VERSION"
+              docker tag "swisscoverage-$image:local" "$release"
+              docker push --quiet "$release"
+              same="$(docker buildx imagetools inspect "$release" --format '{{json .Manifest}}' | jq -r .digest)"
+              if [[ "$same" != "$digest" ]]; then
+                echo "$release has the digest $same, not $digest."
+                exit 1
+              fi
+              echo "| \`$release\` | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
+            fi
           done
 
       - name: Log out of the registry
         if: ${{ always() }}
         run: docker logout ghcr.io
+
+  # On main, once the images are published: release-please opens or updates
+  # the pull request of the next release, its changelog and the charts'
+  # versions, from the titles of the commits since the last release. When
+  # that pull request is merged, it tags its commit vX.Y.Z and publishes the
+  # release on GitHub, after `publish` tagged its images with the version.
+  # release-please-config.json says how (decision 39).
+  release:
+    name: release
+    needs: [publish]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One at a time, in the order of the commits of main.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
