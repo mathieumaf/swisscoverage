@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.6.0/schemas/config.json",
+  "release-type": "go",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "initial-version": "0.1.0",
+  "bump-minor-pre-major": true,
+  "pull-request-title-pattern": "chore: release ${version}",
+  "packages": {
+    ".": {
+      "package-name": "swisscoverage",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        "deploy/charts/database/Chart.yaml",
+        "deploy/charts/swisscoverage/Chart.yaml"
+      ]
+    }
+  }
+}

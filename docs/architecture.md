@@ -283,21 +283,21 @@ Choices marked "candidate" are confirmed in the roadmap step that introduces
 them. Choices marked "open" are questions listed in
 [decisions.md](decisions.md).
 
-| Role                 | Choice                                                                                 | Notes                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| API, import, MCP     | Go                                                                                     | One static binary. The MCP server may move to another language if Go fits it badly.                                           |
-| API description      | OpenAPI 3.1, generated from the Go code                                                | Huma, on the standard library's router ([decision 21](decisions.md)).                                                         |
-| MCP server           | The official MCP SDK for Go                                                            | Read-only tools, served to assistants over Streamable HTTP.                                                                   |
-| Database             | PostgreSQL with PostGIS                                                                | Spatial queries, history, and the rigorous LV95 to WGS84 transformation.                                                      |
-| Database access      | SQL written by hand, typed code generated                                              | `pgx` is the driver and `sqlc` the generator.                                                                                 |
-| Migrations           | Versioned SQL files, forward only                                                      | Applied by `migrate`, with a runner of our own. They stay compatible with the previous version of the program.                |
-| Website              | TypeScript; Astro with React for the map                                               | Pages rendered on a server, run by Bun ([decision 24](decisions.md)).                                                         |
-| Map                  | MapLibre GL                                                                            | OpenFreeMap's Liberty style as the base map ([decision 25](decisions.md)).                                                    |
-| Checks               | `gofmt`, `go vet`, `go test` against a real database; Biome; `astro check`, `bun test` | One CI job per part, gathered by the job named `check`, the only required one.                                                |
-| Local work and tests | Docker Compose                                                                         | PostgreSQL 18 with PostGIS 3.6, and, with the `app` profile, the API and the website from their images.                       |
-| Production           | Kubernetes, Helm, CloudNativePG, Envoy Gateway, cert-manager                           | Infomaniak's Kubernetes Service in Switzerland, two nodes ([decision 30](decisions.md)); must work on a self-managed cluster. |
-| In front of the site | Cloudflare                                                                             | DNS, proxy, cache of the static files and a rate limit on the API ([decision 32](decisions.md)).                              |
-| Releases             | GitHub Actions, GitHub container registry                                              | Images without a shell, on distroless bases pinned by digest. Deployment waits for the maintainer's approval.                 |
+| Role                 | Choice                                                                                 | Notes                                                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API, import, MCP     | Go                                                                                     | One static binary. The MCP server may move to another language if Go fits it badly.                                                                                |
+| API description      | OpenAPI 3.1, generated from the Go code                                                | Huma, on the standard library's router ([decision 21](decisions.md)).                                                                                              |
+| MCP server           | The official MCP SDK for Go                                                            | Read-only tools, served to assistants over Streamable HTTP.                                                                                                        |
+| Database             | PostgreSQL with PostGIS                                                                | Spatial queries, history, and the rigorous LV95 to WGS84 transformation.                                                                                           |
+| Database access      | SQL written by hand, typed code generated                                              | `pgx` is the driver and `sqlc` the generator.                                                                                                                      |
+| Migrations           | Versioned SQL files, forward only                                                      | Applied by `migrate`, with a runner of our own. They stay compatible with the previous version of the program.                                                     |
+| Website              | TypeScript; Astro with React for the map                                               | Pages rendered on a server, run by Bun ([decision 24](decisions.md)).                                                                                              |
+| Map                  | MapLibre GL                                                                            | OpenFreeMap's Liberty style as the base map ([decision 25](decisions.md)).                                                                                         |
+| Checks               | `gofmt`, `go vet`, `go test` against a real database; Biome; `astro check`, `bun test` | One CI job per part, gathered by the job named `check`, the only required one.                                                                                     |
+| Local work and tests | Docker Compose                                                                         | PostgreSQL 18 with PostGIS 3.6, and, with the `app` profile, the API and the website from their images.                                                            |
+| Production           | Kubernetes, Helm, CloudNativePG, Envoy Gateway, cert-manager                           | Infomaniak's Kubernetes Service in Switzerland, two nodes ([decision 30](decisions.md)); must work on a self-managed cluster.                                      |
+| In front of the site | Cloudflare                                                                             | DNS, proxy, cache of the static files and a rate limit on the API ([decision 32](decisions.md)).                                                                   |
+| Releases             | GitHub Actions, GitHub container registry, release-please                              | Images without a shell, on distroless bases pinned by digest. A version per release ([decision 39](decisions.md)). Deployment waits for the maintainer's approval. |
 
 The backend has two dependencies: `pgx`, the PostgreSQL driver, and Huma,
 which describes and validates the API. Everything else, including the command
@@ -410,6 +410,12 @@ An arrow goes from the one that calls to the one that answers.
   chart of that commit: the API first, then the website, and the other way
   round for an earlier commit, which is how a rollback is done
   (`deploy/cluster/deploy.sh`, [decision 15](decisions.md)). This exists.
+  A version is a release of `main`: the job `release` of CI keeps a pull
+  request open with the next version and its changelog, from the titles of
+  the commits; merging it tags that commit `vX.Y.Z`, its images with the
+  version, and publishes the release on GitHub. The charts carry the
+  version ([decision 39](decisions.md)). This exists; the first release,
+  0.1.0, is its first pull request.
 - **Two versions overlap during an update, and after a rollback.** The schema
   and the API therefore stay compatible with the previous version for as long
   as it may still run or be restored: a migration adds, with a default, and

@@ -828,12 +828,57 @@ Three facts shaped most choices:
   runs at other times than its schedule.
 - **Accepted.** 30 November 2026.
 
+### 39. Releases prepared by release-please, one version for the repository
+
+- **Decision.** The repository has one version, `vX.Y.Z`, for the program,
+  the website, the images and the charts. release-please, run by the job
+  `release` of CI on each commit of `main`, keeps a pull request open that
+  prepares the next release: `CHANGELOG.md`, from the titles of the commits
+  since the last release, and the version in both charts' `version` and in
+  the `swisscoverage` chart's `appVersion`. Merging it is the release: the
+  job `publish` tags that commit's images with the version beside the
+  commit, then `release` tags the commit and publishes the release on
+  GitHub with its changelog. Before 1.0, a `feat` makes a minor version, a
+  `fix` a patch, and a breaking change a minor version too: 1.0 stays a
+  choice, written in the commit as `Release-As: 1.0.0`. The first release
+  is 0.1.0.
+- **Why.** The titles of the squash-merged pull requests are already
+  Conventional Commits, so nothing new is asked of a contributor, and no
+  version is edited by hand. The release is a pull request: the maintainer
+  sees the version and the changelog before deciding, as with every other
+  change to `main`. It needs no secret: the workflow's own token, with the
+  repository's setting that lets GitHub Actions open pull requests.
+- **Cost.** GitHub waits for approval before it runs the checks of a pull
+  request that this token opens or updates: the maintainer selects
+  "Approve workflows to run" on the release pull request before merging
+  it. Only the run of the release's own commit tags the release, after its
+  images: when that run fails, the release waits until it is run again,
+  and release-please opens no other release pull request meanwhile. The
+  changelog is only as good as the titles. The version of `main` between
+  two releases is the last one, and the deployment still names a commit,
+  not a version. That setting also lets a workflow approve a pull
+  request, which changes nothing while no approval is required. The
+  release-please action holds `contents: write`, pinned to a commit like
+  every action: it can create tags and releases, not push to `main`, which
+  branch protection keeps to pull requests.
+- **Rejected.** Changesets: a note in each pull request, and tools built for
+  npm packages. semantic-release: a release for every merge, with no pull
+  request to look at first, and versions it cannot write back to `main`. A
+  GitHub App or a personal token, so that the release pull request starts
+  its checks on its own: a secret to create, keep and renew, for a click
+  per release. Versions that follow the roadmap's milestones, a patch for
+  each `feat` until a milestone names the next minor version: a version
+  number written by hand at each milestone.
+- **Revisit when.** The website or the MCP server needs a release of its
+  own, contributors other than the maintainer release, or the click per
+  release becomes a burden.
+- **Accepted.** 5 December 2026.
+
 ## Open
 
 Not decided yet. Each has a recommendation and the step of the
 [roadmap](roadmap.md) that settles it.
 
-| Question                                     | Recommendation                                                                                                                                                                                                                                                                                                        | Settled in |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Which source for cantons and municipalities? | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first.                                                                                                                                                           | Step 9     |
-| How are versions numbered and released?      | One version for the whole repository, tagged `vX.Y.Z`. release-please, which prepares each release from the commits of `main`, the titles of the squash-merged pull requests, already written as Conventional Commits; rather than Changesets, which asks each pull request for a note and is built for npm packages. | Step 10    |
+| Question                                     | Recommendation                                                                                                                                              | Settled in |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Which source for cantons and municipalities? | swisstopo's open boundaries dataset, loaded into PostGIS, if its terms allow it. It is a new source: it goes into [data-sources.md](data-sources.md) first. | Step 9     |
