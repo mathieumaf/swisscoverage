@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/mathieumaf/swisscoverage/compare/v0.1.0...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* **ofcom:** read the workbooks of OFCOM's antenna database, and steps 12 and 13 done ([#49](https://github.com/mathieumaf/swisscoverage/issues/49)) ([69bcc99](https://github.com/mathieumaf/swisscoverage/commit/69bcc997efab6746071b953d27f997cff194c0af))
+
 ## 0.1.0 (2026-12-05)
 
 
