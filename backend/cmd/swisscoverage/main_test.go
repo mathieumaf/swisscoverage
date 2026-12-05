@@ -423,3 +423,13 @@ func TestAntennaSummaryRepeats(t *testing.T) {
 		t.Errorf("got\n%s\nwant it to contain\n%s", output.String(), want)
 	}
 }
+
+func TestAntennaSummaryCountsWarningsLeftOut(t *testing.T) {
+	var output bytes.Buffer
+	writeAntennaSummary(&output, ofcom.AntennaDatabase{
+		Warnings: []string{"row 2: one", "and 5 more warnings, not listed"},
+	})
+	if !strings.HasPrefix(output.String(), "0 cells, 6 warnings\n") {
+		t.Errorf("got %q", output.String())
+	}
+}

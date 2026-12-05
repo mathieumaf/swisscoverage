@@ -533,6 +533,13 @@ func TestParseAntennaDatabaseWorkbook(t *testing.T) {
 				`<c r="J1" t="s"><v>4</v></c></row>` + rows.String() + `</sheetData></worksheet>`,
 		}), "hold more than 256 MB of text")
 	})
+	t.Run("a cell past Excel's last column", func(t *testing.T) {
+		// Cells without their reference are counted from the last one.
+		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
+			"xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="1">` +
+				strings.Repeat(`<c><v>1</v></c>`, maxColumn+2) + `</row></sheetData></worksheet>`,
+		}), "a cell is past column XFD")
+	})
 	t.Run("a sheet that is not XML", func(t *testing.T) {
 		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
 			"xl/worksheets/sheet1.xml": `<worksheet><sheetData><row>`,

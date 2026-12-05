@@ -172,7 +172,16 @@ func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 		}
 	}
 
-	fmt.Fprintf(output, "%d cells, %d warnings\n", len(parsed.Cells), len(parsed.Warnings))
+	// Past its limit, the parser counts the warnings it leaves out in a last
+	// one, which is not a warning itself.
+	warnings := len(parsed.Warnings)
+	if warnings > 0 {
+		var more int
+		if _, err := fmt.Sscanf(parsed.Warnings[warnings-1], "and %d more warnings, not listed", &more); err == nil {
+			warnings += more - 1
+		}
+	}
+	fmt.Fprintf(output, "%d cells, %d warnings\n", len(parsed.Cells), warnings)
 	writeCounts(output, "Per operator", ofcom.Operators(), perOperator)
 	writeCounts(output, "Per technology", ofcom.Technologies(), perTechnology)
 	bands := append(ofcom.Bands(), "")

@@ -184,12 +184,12 @@ users, accounts or stored personal data.
    before it parses it (boundary 8). A workbook of the antenna database is a
    zip archive: its parser reads it as data, reads the sheet a row at a time,
    and refuses a part that decompresses to more than 256 MB, more than
-   524,288 rows, more than 4,194,304 shared strings, or cells that hold more
-   than 256 MB of text once each shared string is put in its place: a few
-   times what OFCOM's largest workbook holds.
-   It keeps the first 1,000 warnings, counts the others, and quotes at most
-   100 bytes of a value in each, so that a few kilobytes cannot fill the
-   memory of the import that will read it.
+   524,288 rows, a cell past Excel's last column, XFD, more than 4,194,304
+   shared strings, or cells that hold more than 256 MB of text once each
+   shared string is put in its place: a few times what OFCOM's largest
+   workbook holds. It keeps the first 1,000 warnings, counts the others, and
+   quotes at most 100 bytes of a value in each, so that a few kilobytes
+   cannot fill the memory of the import that will read it.
 2. **Fork → repository.** A pull request crosses when it is merged. Enforced by
    the maintainer's review and by the `check` job. Branch protection on `main`
    is what makes both mandatory. It is a repository setting, not a file: it

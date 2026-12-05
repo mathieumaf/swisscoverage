@@ -196,13 +196,15 @@ type AntennaDatabase struct {
 // The rows: about 116,000 in that sheet. The shared strings: about 137,000.
 // The text of the cells, once each shared string is put in its place, since
 // many cells can repeat a long one: about 20 MB.
-// Crafted workbooks that reach one bound each made the parser take at most
-// about 800 MB; OFCOM's largest takes about 330 MB.
+// The columns: Excel's last, XFD. Crafted workbooks that reach one bound
+// each made the parser take at most about 800 MB; OFCOM's largest takes
+// about 330 MB.
 const (
 	maxPartSize      = 256 << 20
 	maxRows          = 1 << 19
 	maxSharedStrings = 1 << 22
 	maxText          = 256 << 20
+	maxColumn        = 16383 // XFD, Excel's last column
 	maxWarnings      = 1000
 	maxQuoted        = 100
 )
@@ -404,12 +406,11 @@ func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 		columns = append(columns, column)
 	}
 	slices.Sort(columns)
-	parsed.Warnings = append([]string{}, warned.all()...)
 	for _, column := range columns {
-		parsed.Warnings = append(parsed.Warnings, fmt.Sprintf(
-			"column %s holds values in %d rows, which this parser does not read",
-			columnName(column), unread[column]))
+		warned.add("column %s holds values in %d rows, which this parser does not read",
+			columnName(column), unread[column])
 	}
+	parsed.Warnings = append([]string{}, warned.all()...)
 	return parsed, nil
 }
 
@@ -919,6 +920,9 @@ func readRow(decoder *xml.Decoder, shared []string, number int) (map[int]string,
 					return nil, fmt.Errorf("row %d: cell %q is out of order", number, reference)
 				}
 				column = index
+			}
+			if column > maxColumn {
+				return nil, fmt.Errorf("row %d: a cell is past column XFD, Excel's last", number)
 			}
 			value, err := readValue(decoder, token, shared)
 			if err != nil {
