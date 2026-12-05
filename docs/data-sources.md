@@ -186,7 +186,8 @@ channel (3G) and of the reference signal (4G).
 - **Values are display text.** Frequencies, heights, altitudes and azimuths
   carry their unit; dates come in two forms.
 - **Swisscom's addresses lost their accents and umlauts**, each replaced by a
-  space, `Z rich`, `Gen ve`, and in a few addresses by garbled characters. The project keeps them as written.
+  space, `Z rich`, `Gen ve`, and in a few addresses by garbled characters.
+  The project keeps them as written.
 - **Not only Switzerland.** A few cells stand in Liechtenstein, Germany or
   Austria, as column Q says.
 - **Some values are placeholders**, not data: `1` as a date in columns R, X

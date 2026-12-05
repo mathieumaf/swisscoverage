@@ -325,9 +325,9 @@ what it is.
 **Measured** on the delivery of 4 December 2026, against the public file of
 29 November 2026. The delivery has the station code of 99.3 % of
 Swisscom's public sites and 98.1 % of Sunrise's, and a cell at the site's
-exact position for 98.9 % and 96.5 % of them. It also holds about 2,200 of Swisscom's
-station codes and 1,600 of Sunrise's that the public file does not, mostly
-indoor cells, cells in tunnels and femtocells.
+exact position for 98.9 % and 96.5 % of them. It also holds about 2,200 of
+Swisscom's station codes and 1,600 of Sunrise's that the public file does
+not, mostly indoor cells, cells in tunnels and femtocells.
 
 ### Step 11. The source documented (done)
 
@@ -338,16 +338,17 @@ indoor cells, cells in tunnels and femtocells.
 - **Decided.** What the site publishes: every column delivered. The address
   of a site (column A) is published, as its position is. Of Swisscom's
   10,919 addresses, one names a person, as the designation of a farm; it is
-  published as OFCOM delivered it. Rows may serve as test data; the
-  workbooks' properties name the people who saved them, which step 12
-  settles.
-- **Done when.** Every column received is described, and the files of a
-  delivery may enter the repositories.
+  published as OFCOM delivered it. Rows may serve as test data. The
+  workbooks' document properties, which name the people who saved them,
+  are not published.
+- **Done when.** Every column received is described, and rows of a delivery
+  may serve as test data.
 
 ### Step 12. The deliveries archived
 
-- **Adds.** In the archive repository, one release per delivery, holding the
-  files as OFCOM sent them, and an index of the deliveries: for each file,
+- **Adds.** In the archive repository, one release per delivery, holding
+  OFCOM's files without the names in their document properties, and an
+  index of the deliveries: for each file,
   the operator, the date of its state, the date it arrived, its SHA-256, the
   columns it carries and OFCOM's reference. No workflow fetches these files:
   the maintainer creates the release and uploads them, then the index arrives
@@ -356,6 +357,8 @@ indoor cells, cells in tunnels and femtocells.
   as Salt's, goes into a new release, never into an existing one. The e-mails
   are not kept: they carry names and addresses, and OFCOM's reference is
   enough.
+- **Decides.** How those names are taken out, and how the index still ties
+  each archived file to the one OFCOM sent.
 - **Done when.** The files of 4 December 2026 are in the archive, and the
   index gives their checksums.
 
@@ -370,8 +373,9 @@ indoor cells, cells in tunnels and femtocells.
   columns blank; frequencies in MHz and in kHz; heights and azimuths written
   as text with their unit; dates as Excel day numbers or as text; addresses
   kept as written, umlauts lost included; identical rows, and a cell code
-  repeated, at Sunrise for 7,817 codes, up to four times. A label it does not know keeps the cell and
-  raises a warning, as in the parser of the public file.
+  repeated, at Sunrise for 7,817 codes, up to four times. A label it does
+  not know keeps the cell and raises a warning, as in the parser of the
+  public file.
 - **Decides.** What identifies a cell, since its code alone does not.
 - **Done when.** `swisscoverage parse` reads each file of the delivery of 4
   December 2026, prints its cells per operator, technology and band, and
