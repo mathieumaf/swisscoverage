@@ -187,10 +187,10 @@ users, accounts or stored personal data.
 3. **Repository → published artefact.** A commit crosses when CI publishes
    its images. Enforced in `.github/workflows/ci.yml`: `publish` runs on a
    push to `main` only, after `check`, and is the only job whose token can
-   write packages; `release` runs after it, so a version is tagged only on
-   a commit whose images are published. The images it pushes are the ones the `images` job of the
-   same run built and ran, passed as an artifact; a pull request's run never
-   saves one. Who may push to `main` is branch protection's (boundary 2).
+   write packages. The images it pushes are the ones the `images` job of
+   the same run built and ran, passed as an artifact; a pull request's run
+   never saves one. `release` runs after it, and tags a version only in the
+   run of the version's own commit, once its images are published. Who may push to `main` is branch protection's (boundary 2).
 4. **Internet → API.** Requests cross into SQL queries. Enforced today in
    `backend/internal/api` and the `serve` command, and exposed to the
    internet at the public cluster's address:
