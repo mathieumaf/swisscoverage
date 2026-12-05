@@ -32,13 +32,12 @@ in the same pull request, and in particular:
 | Step 4: the website, with the map of every station, its filters and search, a page per station with its history, in four languages                      |
 | Step 5: the API's documentation, a page of the website in four languages generated from `openapi.json`, with examples that run as they are              |
 | Step 6: online at swisscoverage.ch, from a cluster at Infomaniak behind Cloudflare, deployed through GitHub, with the daily import watched              |
+| Step 10: releases prepared by release-please; `v0.1.0`, the first, on 5 December 2026, with its changelog, and images and charts carrying its version   |
 | Daily archive of OFCOM's file, running since 23 November 2026 (`swisscoverage-data`), with an index of its snapshots                                    |
 | Step 11: OFCOM's antenna database documented, column by column, from its first delivery                                                                 |
 | Architecture and decisions written down                                                                                                                 |
 
-Next: the first release, `v0.1.0`, which
-[step 10](#step-10-releases) prepares, then [step 7](#step-7-mcp-server),
-the MCP server.
+Next: [step 7](#step-7-mcp-server), the MCP server.
 
 Alongside: steps 12 and 13 of [version 1.0](#version-10-the-detailed-data),
 which need nothing more than what OFCOM has already sent.
@@ -306,7 +305,7 @@ The parser moved to Go, and the repository got its Go toolchain.
 - **Done when.** Each chart's series can be downloaded, every value with the
   snapshot it comes from.
 
-### Step 10. Releases
+### Step 10. Releases (done)
 
 - **Adds.** A version number for what the repository ships: a tag
   `vX.Y.Z` and a GitHub release with its changelog for each version, the
@@ -320,10 +319,13 @@ The parser moved to Go, and the repository got its Go toolchain.
   merging pull requests is enough to prepare the next release and its
   changelog, with no version number edited by hand; and a release's images
   and charts carry its version.
-- **State.** In place: the job `release` of CI keeps the release pull
-  request open, `publish` tags a release's images with its version, and
-  the charts carry it. The step is done when the first release pull
-  request, `chore: release 0.1.0`, is merged.
+- **Proved.** On 5 December 2026, merging the release pull request
+  `chore: release 0.1.0` (#46) made the tag `v0.1.0` on its commit,
+  `2166f5f`, and the GitHub release with its changelog, written from the
+  titles of the commits since the start. The same run of CI published the
+  images `swisscoverage-backend:0.1.0` and `swisscoverage-web:0.1.0`
+  beside their commit's tag, and the charts carry `0.1.0`, as `version`
+  and, for `swisscoverage`, as `appVersion`.
 
 ## Version 1.0: the detailed data
 
