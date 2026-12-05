@@ -299,8 +299,8 @@ The parser moved to Go, and the repository got its Go toolchain.
   images tagged with the version beside the commit, the charts' `version`
   and the `swisscoverage` chart's `appVersion` following it. The API keeps
   its own `/v1`, whose contract only adds (`AGENTS.md`).
-- **Decides.** The tool, and whether one number covers the whole repository.
-  See the open questions of [decisions.md](decisions.md#open).
+- **Decides.** The tool. See the open questions of
+  [decisions.md](decisions.md#open).
 - **Done when.** `v0.1.0` labels the commit that closed step 6; merging pull
   requests is enough to prepare the next release and its changelog, with no
   version number edited by hand; and a release's images and charts carry its
@@ -392,7 +392,7 @@ indoor cells, cells in tunnels and femtocells.
   - How the history of a cell is kept from one file to the next
     ([decision 18](decisions.md) says it may show its limits here).
 - **Done when.** The API answers a station's cells, each with the file it
-  comes from and the date of its state, and OFCOM's attribution, and says
+  comes from, that file's state date and OFCOM's attribution, and it says
   which operators have none.
 
 ### Step 15. Cells on the map
