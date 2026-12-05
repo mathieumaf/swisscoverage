@@ -28,12 +28,13 @@ in the same pull request, and in particular:
 | Step 4: the website, with the map of every station, its filters and search, a page per station with its history, in four languages                      |
 | Step 5: the API's documentation, a page of the website in four languages generated from `openapi.json`, with examples that run as they are              |
 | Daily archive of OFCOM's file, running since 23 November 2026 (`swisscoverage-data`), with an index of its snapshots                                    |
+| Step 11: OFCOM's antenna database documented, column by column, from its first delivery                                                                 |
 | Architecture and decisions written down                                                                                                                 |
 
 Next: the end of [step 6](#step-6-going-online), going online: the site
 answers, and the daily import is watched for several days.
 
-Alongside: steps 11 to 13 of [version 1.0](#version-10-the-detailed-data),
+Alongside: steps 12 and 13 of [version 1.0](#version-10-the-detailed-data),
 which need nothing more than what OFCOM has already sent.
 
 Waiting on someone else: OFCOM's detailed antenna database, requested under
@@ -328,15 +329,16 @@ the site's position, to the metre. It also holds about 2,200 of Swisscom's
 station codes and 1,600 of Sunrise's that the public file does not, mostly
 indoor cells, cells in tunnels and femtocells.
 
-### Step 11. The source documented
+### Step 11. The source documented (done)
 
-- **Adds.** In [data-sources.md](data-sources.md), the section on OFCOM's
+- **Added.** In [data-sources.md](data-sources.md), the section on OFCOM's
   antenna database: each column as delivered, the values seen, what each
   operator's file lacks, its known flaws, the attribution, and what the site
   publishes.
-- **Decides.** What the site publishes. The address of a site (column A) is
-  published, as its position is; this step checks that no address names a
-  person.
+- **Decided.** What the site publishes: every column delivered. The address
+  of a site (column A) is published, as its position is. Of Swisscom's
+  10,919 addresses, one names a person, as the designation of a farm; it is
+  published as OFCOM delivered it.
 - **Done when.** Every column received is described, and the files of a
   delivery may enter the repositories.
 
