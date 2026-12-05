@@ -11,8 +11,8 @@
       "package-name": "swisscoverage",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        "deploy/charts/database/Chart.yaml",
-        "deploy/charts/swisscoverage/Chart.yaml"
+        { "type": "generic", "path": "deploy/charts/database/Chart.yaml" },
+        { "type": "generic", "path": "deploy/charts/swisscoverage/Chart.yaml" }
       ]
     }
   }
