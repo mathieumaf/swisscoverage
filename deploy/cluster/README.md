@@ -101,9 +101,10 @@ The workflow "Import is current" (`.github/workflows/import.yml`) runs
 `check-import.sh` against `https://api.swisscoverage.ch` at 06:15, 12:15 and
 18:15 UTC, 45 minutes after each scheduled import, and fails when the API does
 not serve the last snapshot the archive's index listed 10 minutes before that
-import's scheduled time, or a newer one ([decision 38](../../docs/decisions.md)). GitHub e-mails a failed
-run to whoever started it, or, for a scheduled run, to whoever last changed
-its schedule, if their Actions notifications are on. To find what failed:
+import's scheduled time, or a newer one
+([decision 38](../../docs/decisions.md)). GitHub e-mails a failed run to
+whoever started it, or, for a scheduled run, to whoever last changed its
+schedule, if their Actions notifications are on. To find what failed:
 
 ```sh
 kubectl --context infomaniak-swisscoverage -n swisscoverage get cronjob,jobs

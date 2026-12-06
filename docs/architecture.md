@@ -124,9 +124,9 @@ openapi.json           the API contract, generated and committed
   updated before its clients, and rolled back after them.
 - **`web/` and `internal/mcp` never touch server code or the database.** They
   know the API through its contract only. Step 7 adds a test that fails the
-  build when `internal/mcp` imports `internal/api`, `internal/store` or a database
-  driver, and only the API, the import and the migrations get database
-  credentials.
+  build when `internal/mcp` imports `internal/api`, `internal/store` or a
+  database driver, and only the API, the import and the migrations get
+  database credentials.
 - **Few dependencies.** The backend has two: `pgx` and Huma. The command
   line, the HTTP server, router and client, and the migration runner are the
   standard library. Adding one is a decision.
@@ -160,8 +160,9 @@ openapi.json           the API contract, generated and committed
 - **Cached:** ETag from the body, `max-age=300`, 304 on revalidation, errors
   never cached ([decision 23](decisions.md)). Gzip, and CORS for any origin,
   `If-None-Match` included.
-- **Consistent:** each request reads in one read-only transaction, so it sees
-  one state of the data even while the import commits the next snapshot.
+- **Consistent:** each request that reads the database does so in one
+  read-only transaction, so it sees one state of the data even while the
+  import commits the next snapshot.
   Before the first import, endpoints that need a snapshot answer 503.
 - **Time limits:** 10 s per statement, 20 s per request.
 - **Probes:** `/livez` and `/readyz`, outside `/v1` and the contract.

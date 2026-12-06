@@ -202,7 +202,7 @@ publishing it.
   the copies and OFCOM's guide. No workflow fetches these files.
 - The index, `ofcom/antenna-database/deliveries.ndjson`, arrives through a
   pull request. Each file, the guide included, has a line with the day it
-  arrived, its release, its SHA-256, its content, OFCOM's reference, and the
+  arrived, its release, its file name, its SHA-256, its content, OFCOM's reference, and the
   name and SHA-256 of the file as sent; a workbook's line also gives the
   operator, its state date, its rows and the columns it fills. `check.sh`
   checks every line.
