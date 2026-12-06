@@ -57,19 +57,19 @@ A change is good when each command exits 0 and prints what is expected:
 
 ### Try a change against real data
 
-| Change to              | Run                                                                  | Expected                                                               |
-| ---------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Parser, public file    | [parse today's file](#parser)                                        | about `23000 stations, 0 warnings`, then counts                        |
-| Parser, workbooks      | [parse a workbook](#parser)                                          | Swisscom `116412 cells, 0 warnings`; Sunrise `60525 cells, 0 warnings` |
-| Parser, no side effect | `swisscoverage parse -json <file>` before and after, diff            | no difference                                                          |
-| Parser golden files    | `go test ./internal/ofcom -update` in `backend/`                     | its diff is part of the change: read it                                |
-| API contract           | `go run ./cmd/swisscoverage openapi > ../openapi.json` in `backend/` | its diff is the public change: may add, never remove or change         |
-| Schema or import       | [migrate and ingest](#database-and-api)                              | one line per snapshot; run again: `Nothing to load`                    |
-| API                    | [serve](#database-and-api)                                           | each endpoint answers 200                                              |
-| Website                | [bun run dev](#website)                                              | see below                                                              |
-| Images                 | [compose `app` profile](#images)                                     | same answers as above, from the images                                 |
-| Releases               | [release-please dry run](#releases)                                  | `Would open 1 pull requests`                                           |
-| Helm charts            | [kind](#helm-charts)                                                 | `Every check passed.`                                                  |
+| Change to              | Run                                                                  | Expected                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parser, public file    | [parse today's file](#parser)                                        | about `23000 stations, 0 warnings`, then counts per operator, kind, technology                                                                            |
+| Parser, workbooks      | [parse a workbook](#parser)                                          | Swisscom `116412 cells, 0 warnings`; Sunrise `60525 cells, 0 warnings`; then counts per operator, technology, band, kind, and the rows that repeat a cell |
+| Parser, no side effect | `swisscoverage parse -json <file>` before and after, diff            | no difference                                                                                                                                             |
+| Parser golden files    | `go test ./internal/ofcom -update` in `backend/`                     | its diff is part of the change: read it                                                                                                                   |
+| API contract           | `go run ./cmd/swisscoverage openapi > ../openapi.json` in `backend/` | its diff is the public change: may add, never remove or change                                                                                            |
+| Schema or import       | [migrate and ingest](#database-and-api)                              | one line per snapshot; run again: `Nothing to load`                                                                                                       |
+| API                    | [serve](#database-and-api)                                           | each endpoint answers 200                                                                                                                                 |
+| Website                | [bun run dev](#website)                                              | see below                                                                                                                                                 |
+| Images                 | [compose `app` profile](#images)                                     | same answers as above, from the images                                                                                                                    |
+| Releases               | [release-please dry run](#releases)                                  | `Would open 1 pull requests`                                                                                                                              |
+| Helm charts            | [kind](#helm-charts)                                                 | `Every check passed.`                                                                                                                                     |
 
 #### Parser
 
@@ -135,9 +135,13 @@ curl -sS http://127.0.0.1:4321/fr/api | grep -o 'curl -sS[^<]*' | head -1 | sed 
 
 `/livez` answers `ok`. In a browser, `http://127.0.0.1:4321/fr/` shows the
 map: it loads every station from the API and the base map from OpenFreeMap. A
-click opens a station's sheet. The search finds a label, or an address
-through swisstopo after three characters (`Bundesplatz 3 Bern`). The address
-keeps the filters: `/fr/?operator=swisscom&technology=5G`. With the API
+click opens a station's sheet, which links to the station's page. The search
+finds a label, or an address through swisstopo after three characters:
+`Bundesplatz 3 Bern` moves the map to that building. The address keeps the
+filters, the open station and the map's position:
+`/fr/?operator=swisscom&technology=5G` opens with only Swisscom's 5G sites.
+The last request above prints the API page's first example: run it, and the
+API answers the stations around a point. With the API
 stopped, the page still answers 200 and says the data cannot be loaded.
 `bun run build` then `bun run preview` serves the production build the same
 way.
@@ -157,8 +161,10 @@ migrations as owner, the import as `swisscoverage_ingest` (adds and ends
 periods only), the API as `swisscoverage_api` (reads only).
 `deploy/local-roles.sql` gives them local passwords. The website's server
 reaches the API at `http://api:8080`, browsers at `http://127.0.0.1:8080`.
-Ports are published on `127.0.0.1` only. `--profile app stop` stops them, each with status 0.
-`docker run --rm swisscoverage-backend:local openapi` prints the contract. CI
+Ports are published on `127.0.0.1` only.
+`docker compose -f deploy/compose.yaml --profile app stop` stops them, each
+with status 0. `docker run --rm swisscoverage-backend:local openapi` prints
+the contract, as `openapi.json` holds it. CI
 runs the same in the `images` job.
 
 Images reach the registry from CI only: the `publish` job of
@@ -171,9 +177,11 @@ release-please, in the `release` job, on `main` after `publish`
 ([decision 39](docs/decisions.md)), keeps a pull request open:
 `chore: release X.Y.Z`, with `CHANGELOG.md` and the charts' versions. GitHub
 runs its checks only once someone with write access selects "Approve
-workflows to run". Merging it is the release: `publish` tags the images
+workflows to run": the maintainer does, before merging it. Merging it is the
+release: `publish` tags the images
 `X.Y.Z`, then `release` tags `vX.Y.Z` and publishes it. If that run fails,
-re-running it makes the release. A release deploys nothing. To preview,
+re-running it makes the release, and release-please opens no other release
+pull request meanwhile. A release deploys nothing. To preview,
 against a pushed branch:
 
 ```sh
@@ -186,7 +194,7 @@ A throwaway cluster in Docker, with kind 0.33, Helm 4, kubectl and about 4 GB
 of memory for Docker. From the root:
 
 ```sh
-deploy/kind/up.sh      # ends with: The schema is now at version 4. (then: is up to date)
+deploy/kind/up.sh      # ends with: The schema is now at version 4.  (again: The schema is up to date (version 4).)
 deploy/kind/check.sh   # one ok: line per check, then: Every check passed.
 kind delete cluster --name swisscoverage
 ```
@@ -194,9 +202,16 @@ kind delete cluster --name swisscoverage
 `up.sh` creates the cluster `swisscoverage`, the operators of
 `deploy/operators.sh`, a CA, an object store, an archive made of the
 `testdata` sample, role secrets, and both releases with this working tree's
-images, on `swisscoverage.test`. `check.sh` checks the instances, roles and
-TLS, the import, the Gateway, the network policies, a backup and a restore, a
-failover, and a deploy and rollback with `deploy/cluster/deploy.sh`. It
+images, on `swisscoverage.test`, `api.swisscoverage.test` and
+`www.swisscoverage.test`. `check.sh` checks two instances, the schema and
+PostGIS; each role logging in over TLS and refused what it may not do; a
+connection without TLS refused; the import loading the archive once; the
+website and the API through the Gateway over HTTPS, with the redirects and
+without the API's probes; the network policies; a base backup and the
+archived WAL, and a restore with what was written after the backup; a
+primary replaced once deleted, after which the API still answers; and a
+deploy with `deploy/cluster/deploy.sh`, API first, then a return to the
+earlier images, website first. It
 reaches the Gateway through `kubectl port-forward`, on `127.0.0.1` only. CI
 runs both in the `charts` job.
 
@@ -248,9 +263,11 @@ database and the throwaway cluster.
 - **Another database.** Setting `DATABASE_URL` or
   `SWISSCOVERAGE_TEST_DATABASE_URL` to anything but the local database of
   `deploy/compose.yaml`.
-- **Listening publicly.** `serve -listen :8080` outside a deployment,
-  `astro dev --host`, `HOST=0.0.0.0`, or a container port published on
-  anything but `127.0.0.1` (such as `docker run -p 8080:8080`).
+- **Listening publicly.** Running `serve`, the website or an image on any
+  address other machines can reach, outside a deployment: such as
+  `serve -listen :8080`, `astro dev --host`, `HOST=0.0.0.0` for the production
+  build, or a container port published on anything but `127.0.0.1`
+  (`docker run -p 8080:8080`).
 - **Pushing images** to `ghcr.io` or any registry by hand.
 - **Releasing by hand.** Creating a `v*` tag or a GitHub release, editing
   `CHANGELOG.md`, `.release-please-manifest.json` or the charts' versions
@@ -355,7 +372,8 @@ Flag a change when:
   - The workflow Deploy runs without the environment `production`, from
     another branch than `main`, on another event than `workflow_dispatch`,
     deploys an image by tag rather than digest, or exposes the secret
-    `KUBECONFIG` to another step, to an action or to a log; or another
+    `KUBECONFIG` to a step other than the one that deploys, to an action or
+    to a log; or another
     workflow or job names that environment.
 
 What to review, and how:

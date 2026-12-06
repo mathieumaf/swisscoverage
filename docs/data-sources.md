@@ -146,10 +146,11 @@ signal attenuation (4G).
   98.1 % (Sunrise), and a cell at the exact position for 98.9 % and 96.5 %.
 - **It holds more sites than the public file:** about 2,200 Swisscom and 1,600
   Sunrise codes, mostly indoor, tunnel and femtocells.
-- **A cell code is not unique.** Sunrise repeats 7,817 codes (one row per
-  frequency); 74 rows are exact duplicates. Code plus frequency identifies a
-  cell ([decision 40](decisions.md)), but 113 pairs still differ by canton or
-  limit value.
+- **A cell code is not unique.** Swisscom repeats 81 codes twice. Sunrise
+  repeats 7,817 codes, 7,803 twice and 14 four times, mostly 4G rows that
+  differ by frequency and commissioning date. 74 rows are exact duplicates.
+  Code plus frequency identifies a cell ([decision 40](decisions.md)), but
+  113 pairs still differ by canton or limit value.
 - **Each operator's file has its own date**, 40 days apart in the first
   delivery.
 - **Values are display text**: units included, dates in two forms.
@@ -170,7 +171,8 @@ C, F, G, I and J.
 - **Units read off**: frequency in kHz exactly (`3649.98 MHz` = 3,649,980),
   azimuth in degrees, heights in metres. Dates become `YYYY-MM-DD`; `1` means
   no date.
-- **Z** becomes the reason no data sheet is required: `low_power` or `tunnel`.
+- **Z** is a date, or, for its two sentences, the reason no data sheet is
+  required: `low_power` or `tunnel`.
   **AA** becomes a kind: `outdoor`, `outdoor_low_power`, `indoor`, `tunnel`,
   `temporary`, `femtocell`, or `unknown`.
 - **Band** from the frequency: 700, 800, 900, 1400, 1800, 2100, 2600 or 3600
@@ -190,7 +192,22 @@ farm's designation, and the maintainer decided to publish it as delivered.
 Rows may serve as test data: `backend/internal/ofcom/testdata` holds rows of
 the archived workbooks. The names of who created and saved a workbook, and its
 save folder, are removed before archiving ([decision 41](decisions.md)) and
-never published.
+never published. Check every new column and delivery for personal data before
+publishing it.
+
+### How a delivery is archived
+
+- The maintainer runs `scripts/delivery.sh` of `swisscoverage-data` on each
+  workbook, creates a release `antenna-database-<day received>`, and uploads
+  the copies and OFCOM's guide. No workflow fetches these files.
+- The index, `ofcom/antenna-database/deliveries.ndjson`, arrives through a
+  pull request: per file, the operator, its state date, the day it arrived,
+  its SHA-256, the columns it fills, OFCOM's reference, and the name and
+  SHA-256 of the file as sent. `check.sh` checks every line.
+- A file that arrives later, such as Salt's, goes into a new release, never
+  into an existing one.
+- The e-mails are not kept: they carry names and addresses, and OFCOM's
+  reference is enough. Split parts of a complete file are not kept either.
 
 ## Base map (OpenFreeMap)
 
@@ -231,17 +248,20 @@ site moves the map there and reads nothing else.
 | Licence   | swisstopo free geodata (OGD): use, redistribution and commercial use allowed; cite the source                                                                                                                            |
 | Used by   | `web/src/map/places.ts`: the browser sends what the visitor types to `api3.geo.admin.ch`                                                                                                                                 |
 
-Attribution to show: "© swisstopo", under the places found and in the map's
-attribution.
+Attribution to show: "© swisstopo", wherever the results are shown: the site
+shows it under the places found and in the map's attribution.
 
-- **Fair use**: 40 requests a minute, 21 million a year; web apps averaging
-  20,000 users a day count as fair use. The site asks after three characters
-  and a pause, and only when the text changes.
+- **Fair use**: 40 requests a minute and 21 million a year, without saying
+  whether per address or per application. Web apps averaging 20,000 users a
+  day count as fair use; bots with high query rates are to be avoided, and
+  excessive use may be restricted or refused. The site asks after three
+  characters and a pause, and only when the text changes.
 - **Other origins left out**: `gazetteer` mixes in transport stops under other
   terms; `parcel`, `district`, `kantone` are not useful here.
 - **Visitors' searches reach a third party.** The
   [Federal Administration](https://www.admin.ch/gov/en/start/terms-and-conditions.html)
-  logs IP, date, time and request. Nothing is sent before the visitor types.
+  logs IP, date, time and request, kept as long as their purpose requires.
+  Nothing is sent before the visitor types.
 - **No guarantee.** Breaking changes are announced a month ahead on the
   [geoadmin-api list](https://groups.google.com/group/geoadmin-api). When it
   fails, the search still finds labels.

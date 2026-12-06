@@ -84,8 +84,11 @@ page.
   when it has none; their import, checked like the snapshots
   ([decision 19](decisions.md)); endpoints for a station's cells and for the
   cells in an area, by band; vector tiles ([decision 12](decisions.md)).
-- **Decides:** how a cell is matched to its site without guessing; the order
-  of the files per operator; how a cell's history is kept
+- **Decides:** how a cell is matched to its site without guessing, when
+  positions differ by a few metres or no code matches; the order of the files,
+  per operator by the date of their state; how a file sent again for the same
+  state is taken in; that a delivery without an operator's file leaves that
+  operator's cells as they are; how a cell's history is kept
   ([decision 18](decisions.md)).
 - **Done when:** the API answers a station's cells, each with its source file,
   that file's date and OFCOM's attribution, and says which operators have
@@ -100,7 +103,8 @@ page.
   data is missing.
 
 **Rule for 1.0:** nothing of the detailed data reaches the API or the website
-before Salt's file is in, unless the page says Salt is missing. A map of two
+before Salt's file is in, unless each of them says that Salt's data is
+missing. A map of two
 operators out of three, shown without saying so, would mislead.
 
 ## Later
@@ -114,8 +118,9 @@ community features.
 A pull request that makes something on these pages wrong fixes it in the same
 pull request:
 
-- `AGENTS.md`: the Proof section when something new runs, the risk paths when
-  files move.
+- `AGENTS.md`: the Proof section when something new runs (how to run it
+  against throwaway data, and which commands are off limits), the risk paths
+  when files move.
 - `docs/security/threat-model.md`: when a database, an API, a server or a
   deployment is added.
 - `docs/architecture.md`: a part that moves from planned to exists.

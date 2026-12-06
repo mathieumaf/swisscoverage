@@ -23,8 +23,9 @@ The project is independent of the operators and of OFCOM.
 ## Data
 
 OFCOM's daily open data: about 23,000 sites with their operator, position,
-technologies, type and power class. Frequencies, directions and powers come
-from OFCOM's antenna database, obtained under the Freedom of Information Act.
+technologies, type and power class. Frequencies and directions come from
+OFCOM's antenna database, obtained under the Freedom of Information Act, and
+reach the map with version 1.0; exact powers are still withheld.
 Every source and its terms: [docs/data-sources.md](docs/data-sources.md).
 
 Source of the antenna data: Federal Office of Communications OFCOM.
@@ -58,11 +59,15 @@ export DATABASE_URL=postgres://swisscoverage:swisscoverage@127.0.0.1:54320/swiss
 go run ./cmd/swisscoverage migrate                     # create the tables
 go run ./cmd/swisscoverage ingest                      # load the archive
 go run ./cmd/swisscoverage serve                       # API on http://127.0.0.1:8080/v1/
+```
 
-cd ../web && bun install && bun run dev                # site on http://127.0.0.1:4321/
+In another terminal, from the root of the repository:
+
+```sh
+cd web && bun install && bun run dev                   # site on http://127.0.0.1:4321/
 ```
 
 ## Licence
 
-Code: [AGPL-3.0](LICENSE). If you run a modified version as a network service,
+Code: [AGPL-3.0-only](LICENSE). If you run a modified version as a network service,
 you must offer its source to its users. Data keeps the terms of its source.

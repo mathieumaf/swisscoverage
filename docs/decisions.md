@@ -3,8 +3,9 @@
 Why swisscoverage is built the way it is. Each entry gives the choice, the
 reason, what was turned down, and what would reopen it.
 
-To change a decision, edit its entry in a pull request. To add one, append
-it: numbers never change, since the code cites them.
+To change a decision, edit its entry, and the pages that depend on it, in one
+pull request. To add one, append it: numbers never change, since the code
+cites them.
 
 **Three facts shaped most choices:** the data is small and changes once a day
 (23,000 sites, about 200,000 cells later); there is one maintainer, so upkeep
@@ -213,9 +214,11 @@ images by digest. An older commit is a rollback. (Amended 30 Nov 2026.)
 
 ### 17. AGPL-3.0 for the code
 
-The data keeps the terms of its source.
+The code is licensed under AGPL-3.0-only. The data keeps the terms of its
+source.
 
 - **Why:** whoever runs a modified version as a service must share its source.
+  Commercial use stays allowed.
 - **Instead of:** a permissive licence (closed forks); a non-commercial one
   (not open source).
 
@@ -271,11 +274,14 @@ _25 Nov 2026._ `east_north_label`, such as `2683328_1247916_Sunrise ZH601-1`.
 - **Why:** database ids change on a rebuild; this one never does, and reads
   back into the site without a lookup.
 - **Limit:** it must be percent-encoded, and is read up to 1,000 characters.
+  A label over 900 characters is kept as published, and the parser warns that
+  its site may not be readable by its id.
 
 ### 23. Responses cached by their content
 
 _25 Nov 2026._ ETag from the body, reusable for 5 minutes, 304 on
-revalidation, errors never cached. Lists hold at most 1,000 items.
+revalidation, errors never cached. Lists hold at most 1,000 items, except
+every current station at once, which the dataset bounds.
 
 - **Why:** the data changes daily, so nearly every request can come from a
   cache, and the ETag changes exactly when the response does.
@@ -321,7 +327,8 @@ _28 Nov 2026._ The same field searches labels and, after three characters and
 - **Cost:** what a visitor types goes to the Confederation with their IP.
 - **Instead of:** a relay (one address for every visitor, against the 40/min
   limit); Nominatim (forbids search as you type).
-- **Revisit when:** terms change, or more than 20,000 visitors a day search.
+- **Revisit when:** terms change, or more than 20,000 visitors a day search:
+  swisstopo asks to be contacted first.
 
 ### 28. API docs generated from the contract
 
@@ -335,8 +342,9 @@ frame is translated; examples are runnable `curl` commands.
 
 ### 29. Website and API on separate hostnames
 
-_29 Nov 2026._ `swisscoverage.ch` (and `www`), `api.swisscoverage.ch`;
-`mcp.swisscoverage.ch` reserved.
+_29 Nov 2026._ The website on `swisscoverage.ch`, to which
+`www.swisscoverage.ch` redirects; the API on `api.swisscoverage.ch`, under
+`/v1`; `mcp.swisscoverage.ch` reserved.
 
 - **Why:** the API's address depends on nothing the website does, and each
   can be cached and moved alone.
@@ -348,6 +356,9 @@ balancer. About CHF 27 a month before VAT.
 
 - **Why:** a node can be drained while the other serves. Measured: each node
   leaves 2.4 GiB to pods, the project uses about 1 GiB.
+- **Cost:** the shared control plane has no SLA. During its outage, what runs
+  keeps running; deployments, failover after a crash, certificate renewal and
+  moving pods off a failed node wait.
 - **Instead of:** one node (downtime at each update); a dedicated control
   plane (doubles the bill).
 - **Revisit when:** the MCP server arrives and needs more, or prices change.
@@ -358,13 +369,20 @@ _29 Nov 2026._ A primary and a replica. Daily base backup and continuous WAL
 to Infomaniak's object storage, kept 14 days.
 
 - **Why:** a node drain cuts the API for about 30 s instead of minutes.
+  Backups spare reloading the whole archive; a restore gets what was written
+  up to the last archived WAL.
+- **Cost:** backups stay with the cluster's provider; the archive in
+  `swisscoverage-data` is the copy kept elsewhere.
 - **Revisit when:** the database holds data that cannot be rebuilt: backups
   then need a copy outside Infomaniak.
 
 ### 32. Cloudflare as a plain proxy, static files cached
 
-_29 Nov 2026._ No tunnel. Cloudflare caches static files only; pages are
-`no-cache`, errors `no-store`. One rate limit: 30 requests per 10 s per
+_29 Nov 2026._ No tunnel. Cloudflare caches what the free plan caches by
+extension: static files, not pages or API responses, except the rare station
+whose label ends like a file name, kept the 5 minutes its response allows.
+Pages are `no-cache`, errors `no-store`. One rate limit, matched on the path
+only (the free plan cannot match the hostname): 30 requests per 10 s per
 address on `/v1/`.
 
 - **Why:** the site stays reachable without Cloudflare. Caching the API waits
@@ -374,7 +392,8 @@ address on `/v1/`.
 ### 33. Let's Encrypt at the origin, Full (strict)
 
 _29 Nov 2026._ cert-manager, HTTP-01 challenges. The origin redirects HTTP to
-HTTPS itself.
+HTTPS itself, except for the challenges; Cloudflare's "Always Use HTTPS"
+stays off, or it would redirect the challenges too.
 
 - **Why:** a certificate browsers trust keeps the origin usable without
   Cloudflare, with no Cloudflare token in the cluster.
@@ -383,7 +402,8 @@ HTTPS itself.
 ### 34. Gateway API with Envoy Gateway
 
 _29 Nov 2026._ Routes use the Gateway API, not `Ingress`, with no
-vendor-specific extension.
+vendor-specific extension. The HTTP to HTTPS redirect uses the extended
+`scheme` feature: a replacement controller must support it.
 
 - **Why:** Infomaniak ships no ingress controller, ingress-nginx is
   unmaintained, and Kubernetes recommends the Gateway API.
@@ -403,7 +423,9 @@ second. Passwords are secrets created in the cluster, never by the charts.
 _29 Nov 2026._ The load balancer allows Cloudflare's address ranges only
 (`deploy/cluster/public.yaml`).
 
-- **Why:** filters at no cost, and closes the way around the rate limit.
+- **Why:** filters at no cost, and no client can go around the rate limit by
+  calling the load balancer directly. Another Cloudflare customer could still
+  point a domain at the origin (see the threat model).
 - **Cost:** the list must follow Cloudflare's ranges.
 
 ### 37. The Kubernetes API stays public
@@ -418,30 +440,39 @@ and GitHub's, limited to the release `swisscoverage` and held in the
 
 ### 38. The import is watched through the public API
 
-_30 Nov 2026._ The workflow "Import is current" checks after each import that
-the API serves the newest archived snapshot, and fails (e-mailing the
-maintainer) when it does not.
+_30 Nov 2026._ The workflow "Import is current" checks, 45 minutes after each
+scheduled import, that the API serves the newest snapshot the archive held
+when that import started, and fails (e-mailing the maintainer) when it does
+not.
 
 - **Why:** one check covers every way the import can fail, with no access to
   the cluster.
-- **Cost:** it learns of a failure 45 minutes late or more.
+- **Cost:** it learns of a failure 45 minutes late or more, and never once
+  GitHub turns the schedule off, as it does in a public repository without a
+  commit for 60 days. A failure of the archive itself is the archive's
+  workflow's to report.
 
 ### 39. Releases by release-please, one version
 
 _5 Dec 2026._ One version `vX.Y.Z` for the whole repository. release-please
-keeps a release pull request open; merging it tags the commit and its images.
-Before 1.0, `feat` and breaking changes make a minor version, `fix` a patch.
+keeps a release pull request open with `CHANGELOG.md`, both charts' `version`
+and the `swisscoverage` chart's `appVersion`; merging it tags the commit and
+its images. Before 1.0, `feat` and breaking changes make a minor version, `fix`
+a patch; 1.0 is a choice, written as `Release-As: 1.0.0` in a commit.
 
 - **Why:** commit titles are already Conventional Commits; no version is typed
   by hand, and the release is reviewed like any change.
 - **Cost:** the maintainer clicks "Approve workflows to run" on each release
-  pull request.
+  pull request before merging it, so its checks run. The repository setting
+  that lets the token open pull requests also lets a workflow approve one,
+  harmless while no approval is required.
 - **Instead of:** Changesets, semantic-release, a personal token.
 
 ### 40. A cell is its code and frequency, every row kept
 
 _5 Dec 2026._ In an antenna database workbook, a cell is column C plus column
-H. The parser returns every row, repeats included.
+H. The parser returns every row, repeats included, except a row without a
+position or far from Switzerland, left out with a warning.
 
 - **Why:** the code alone repeats per frequency; choosing between differing
   repeated rows would invent what OFCOM did not say.
@@ -451,9 +482,11 @@ H. The parser returns every row, repeats included.
 
 _5 Dec 2026._ `scripts/delivery.sh` in `swisscoverage-data` empties the
 author names and removes the save folder from each workbook, and checks that
-every other part is unchanged. The index keeps the checksum of the file as
-sent.
+every other part keeps its size and CRC-32. The index keeps the checksum of
+the file as sent. A workbook with a part the script does not know, such as
+comments, is checked by hand first.
 
 - **Why:** the names belong to OFCOM's staff, not to the antenna data, and
   anyone can still verify the cells.
-- **Revisit when:** OFCOM sends another format.
+- **Revisit when:** OFCOM sends another format, or a part the script does not
+  know.

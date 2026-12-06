@@ -53,7 +53,8 @@ real data is in the Proof section of [AGENTS.md](AGENTS.md).
 - **The API contract only grows.** After an API change, run
   `go run ./cmd/swisscoverage openapi > ../openapi.json` in `backend/`, then
   `bun run generate` in `web/`, and commit both.
-- **The website only talks to the public API.**
+- **The website reads the project's data only through the public API**,
+  never from backend code or the database.
 - **Every text exists in four languages.** Add it to
   `web/src/i18n/messages/en.ts` first; type checks fail until fr, de and it
   have it.
@@ -67,11 +68,12 @@ Where code goes: [docs/architecture.md](docs/architecture.md#where-a-change-belo
 - One change per pull request.
 - Title in [Conventional Commits](https://www.conventionalcommits.org) form,
   such as `fix: read sites published without a type`. It becomes the squashed
-  commit and the changelog line.
+  commit; `feat` and `fix` titles become the changelog and set the next
+  version.
 - Say how you checked it: the commands and what they printed.
 - Update the docs in the same pull request.
 
 By opening a pull request you agree to publish it under the
-[AGPL-3.0](LICENSE). Follow the [code of conduct](CODE_OF_CONDUCT.md), and
+[AGPL-3.0-only](LICENSE). There is no contributor agreement to sign. Follow the [code of conduct](CODE_OF_CONDUCT.md), and
 report security issues through [SECURITY.md](SECURITY.md), not in a public
 issue.

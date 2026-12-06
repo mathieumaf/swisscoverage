@@ -33,10 +33,10 @@ read the archive.
 | API, `internal/api`                | Huma validates each request against the contract's types. Reads through the store only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Website, `web/`                    | Astro server on Bun; calls the API at `SWISSCOVERAGE_SERVER_API_URL`, else `SWISSCOVERAGE_API_URL` (default `http://127.0.0.1:8080`). No credentials, no database. Locally `127.0.0.1:4321`. In the browser, the map calls the API, OpenFreeMap (`tiles.openfreemap.org`) and swisstopo's search (`api3.geo.admin.ch`)                                                                                                                                                                                                                                                                                        |
 | `deploy/compose.yaml`              | Local database, this machine only, credentials in the file, nothing that cannot be reloaded                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| CI, `.github/workflows/ci.yml`     | Runs on every pull request and on `main`, read-only, except `publish` and `release`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| CI, `.github/workflows/ci.yml`     | Runs on every pull request and on `main`, read-only, except `publish` and `release`. Formatting, `go vet`, generated code current, backend tests on a real database, lint, website type checks, tests and build; builds both images and runs them against an empty database, checking each stops on SIGTERM. The `check` job gathers every other job and is the only required check                                                                                                                                                                                                                           |
 | Images                             | `backend` (distroless static) and `web` (Bun distroless). No shell, unprivileged user, bases pinned by digest; `.dockerignore` limits the context to `backend/`, `web/`, `openapi.json`                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `publish` job                      | On `main` after every check: pushes the images CI built and ran, tagged with the commit (and `X.Y.Z` for a release). The only job with `packages: write`. Reads the version from `.release-please-manifest.json` without credentials                                                                                                                                                                                                                                                                                                                                                                          |
-| `release` job                      | After `publish`, on `main`: release-please, pinned to a commit, with `contents`, `issues`, `pull-requests: write` and the workflow's token. Tags `vX.Y.Z` only in the run of the release's own commit. Its pull request's checks run once the maintainer approves them. The token can open pull requests (repository setting), not push to `main`. A release deploys nothing                                                                                                                                                                                                                                  |
+| `publish` job                      | On `main` after every check: pushes the images the same run built and ran, tagged with the commit (and `X.Y.Z` for a release). The only job with `packages: write`. Checks out the commit and its parent without credentials, only to read `.release-please-manifest.json`, whose version must be `X.Y.Z`                                                                                                                                                                                                                                                                                                     |
+| `release` job                      | After `publish`, on `main`: release-please, pinned to a commit, with `contents`, `issues`, `pull-requests: write` and the workflow's token. Tags `vX.Y.Z` only in the run of the release's own commit. Its pull request's checks run once the maintainer approves them. The token can open pull requests through a repository setting ("Allow GitHub Actions to create and approve pull requests"), which also lets a workflow approve one: harmless while branch protection requires no approval. It cannot push to `main`. A release deploys nothing                                                        |
 | Helm charts, `deploy/charts`       | CloudNativePG database; migrations as a job before each upgrade. No password in the charts: they name secrets created in the cluster. TLS with `sslmode=verify-full` everywhere, non-TLS refused. Containers unprivileged, no service account token, read-only root. Backups with their own key. API and website twice each, behind a Gateway: HTTPS only, HTTP redirects, the API host serves `/v1` only. Network policies: database ← API, import, migrations; API ← Gateway, website; website → API only; import → database and HTTPS. CI installs and checks them in kind, operators verified by checksum |
 | Public cluster, `deploy/cluster`   | Infomaniak. The load balancer accepts Cloudflare alone; Let's Encrypt certificate. Deployed by the workflow Deploy after approval                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Cloudflare                         | DNS and proxy for every public hostname. Full (strict). Caches static files, follows `Cache-Control`, rate-limits the API                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -123,7 +123,7 @@ access.
 5. **API → database.** One role per program (`0004_roles.sql`, tested in
    `store/roles_test.go`).
    - `swisscoverage_api` can only read; its connections also refuse writes
-     and it reads in read-only transactions, but the role is what holds
+     (`default_transaction_read_only`) and it reads in read-only transactions, but the role is what holds
      against a bug. It is the only internet-facing program with database
      access.
    - `swisscoverage_ingest` adds snapshots, sites and periods, may change only
@@ -132,9 +132,11 @@ access.
    - Migrations run as the schema owner. Neither they nor the import are
      reachable from the internet.
    - Locally, passwords are in `deploy/local-roles.sql`. In a cluster, they
-     are secrets created there, which the charts only name, over TLS.
+     are secrets created there, which the charts only name, and every
+     connection is TLS, verified against the cluster's own CA.
    - `/readyz` pings the database, says nothing of why it fails, and is never
-     cached. The Gateway does not route it.
+     cached. The Gateway does not route it: in a cluster, only the website's
+     pods and Kubernetes' probes reach it.
 6. **Website and MCP server → API.** Both call the public API like any third
    party, without database credentials, so a flaw exposes nothing the API does
    not publish. The website has no database driver, reaches one origin set by
@@ -196,12 +198,16 @@ access.
   limited by `AGENTS.md`. GitHub's access may upgrade the release
   `swisscoverage` and nothing else: its Role reads no Secret, leaves the
   database's resources alone, grants nothing, and acts in no other namespace.
-  An admission policy (`deploy/cluster/github-policy.yaml`) lets its
-  workloads run only the project's images, as the chart runs them, reading
-  only the passwords of the owner, the import and the API and the CA
-  certificate, not the backup key or the CA's private key. Through the
-  migrations it is still the schema owner, and it can take the site down, as
-  any deployment can; its pods cannot preempt the database's. That access is
+  Helm's records are ConfigMaps. But a workload can read any Secret of its
+  namespace, the database's included, so an admission policy
+  (`deploy/cluster/github-policy.yaml`) is what bounds the account: its
+  workloads run only the project's images, as the chart runs them (their own
+  command, its arguments, the archive it names, and the database's address
+  with TLS checked), and read only the passwords of the owner, the import and
+  the API and the CA certificate, not the backup key or the CA's private key.
+  Through the migrations it is still the schema owner. It decides how many
+  pods run and what they request, so it can take the site down, as any
+  deployment can; its pods cannot preempt the database's. That access is
   the secret `KUBECONFIG` of `production`, read only by an approved run of
   Deploy on `main`, in its deploy step, written to a file only the runner's
   user reads and deleted after. Deploy uses the image digest the commit's tag
@@ -224,9 +230,11 @@ access.
 - **OpenFreeMap sees the area viewed.** Accepted: the map needs a base map,
   and OpenFreeMap keeps no IP in access logs except during incidents.
   Self-hosting removes it if needed.
-- **Images are not signed.** Whoever can write packages (the maintainer and
-  `publish`) can replace a tag. Deploy pins the digest at the start of its
-  run and shows it, but checks no signature. A new package on the registry is
+- **Images have no signature or provenance.** Whoever can write packages (the
+  maintainer and `publish`) can replace a tag. Deploy resolves the digest the
+  commit's tag names when its run starts, and shows it, but checks no
+  signature: a tag replaced before then is what it deploys. Accepted while
+  only the maintainer and `publish` can write the packages. A new package on the registry is
   private until the maintainer makes it public, a setting no diff shows.
 - **Cloudflare in front.** Trusted with traffic and availability, since the
   data is public. Reconsider if the project ever handles personal data.
