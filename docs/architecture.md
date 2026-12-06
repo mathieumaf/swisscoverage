@@ -123,15 +123,16 @@ openapi.json           the API contract, generated and committed
   migration adds, with a default; it does not remove or tighten. The API is
   updated before its clients, and rolled back after them.
 - **`web/` and `internal/mcp` never touch server code or the database.** They
-  know the API through its contract only. A test fails the build when
-  `internal/mcp` imports `internal/api`, `internal/store` or a database
+  know the API through its contract only. Step 7 adds a test that fails the
+  build when `internal/mcp` imports `internal/api`, `internal/store` or a database
   driver, and only the API, the import and the migrations get database
   credentials.
 - **Few dependencies.** The backend has two: `pgx` and Huma. The command
   line, the HTTP server, router and client, and the migration runner are the
   standard library. Adding one is a decision.
-- **One required check.** CI's `check` job gathers every other job and is the
-  only one branch protection requires: a new CI job must feed it.
+- **One required check.** CI's `check` job gathers every validation job and is
+  the only one branch protection requires: a new validation job must feed it.
+  `publish` and `release` run after it.
 
 ## The API
 
@@ -159,8 +160,9 @@ openapi.json           the API contract, generated and committed
 - **Cached:** ETag from the body, `max-age=300`, 304 on revalidation, errors
   never cached ([decision 23](decisions.md)). Gzip, and CORS for any origin,
   `If-None-Match` included.
-- **Consistent:** each request reads one snapshot in one read-only
-  transaction. Before the first import, endpoints that need one answer 503.
+- **Consistent:** each request reads in one read-only transaction, so it sees
+  one state of the data even while the import commits the next snapshot.
+  Before the first import, endpoints that need a snapshot answer 503.
 - **Time limits:** 10 s per statement, 20 s per request.
 - **Probes:** `/livez` and `/readyz`, outside `/v1` and the contract.
 
@@ -172,7 +174,7 @@ openapi.json           the API contract, generated and committed
 | Website         | Bun; Astro with its standalone server; React and MapLibre GL; Tailwind CSS; `openapi-fetch` |
 | Font            | Manrope, served by the site itself, so no browser asks another server for it                |
 | Checks          | `gofmt`, `go vet`, `go test` on a real database; Biome; `astro check`; `bun test`           |
-| Local and tests | Docker Compose: PostgreSQL 18 with PostGIS 3.6, and the images with the `app` profile       |
+| Local and tests | Docker Compose: PostgreSQL 18 with PostGIS 3.7, and the images with the `app` profile       |
 
 The website's server reads two settings:
 

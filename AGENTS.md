@@ -194,7 +194,7 @@ A throwaway cluster in Docker, with kind 0.33, Helm 4, kubectl and about 4 GB
 of memory for Docker. From the root:
 
 ```sh
-deploy/kind/up.sh      # ends with: The schema is now at version 4.  (again: The schema is up to date (version 4).)
+deploy/kind/up.sh      # its migrations log: The schema is now at version 4.  (again: The schema is up to date (version 4).)
 deploy/kind/check.sh   # one ok: line per check, then: Every check passed.
 kind delete cluster --name swisscoverage
 ```

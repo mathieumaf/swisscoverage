@@ -201,9 +201,11 @@ publishing it.
   workbook, creates a release `antenna-database-<day received>`, and uploads
   the copies and OFCOM's guide. No workflow fetches these files.
 - The index, `ofcom/antenna-database/deliveries.ndjson`, arrives through a
-  pull request: per file, the operator, its state date, the day it arrived,
-  its SHA-256, the columns it fills, OFCOM's reference, and the name and
-  SHA-256 of the file as sent. `check.sh` checks every line.
+  pull request. Each file, the guide included, has a line with the day it
+  arrived, its release, its SHA-256, its content, OFCOM's reference, and the
+  name and SHA-256 of the file as sent; a workbook's line also gives the
+  operator, its state date, its rows and the columns it fills. `check.sh`
+  checks every line.
 - A file that arrives later, such as Salt's, goes into a new release, never
   into an existing one.
 - The e-mails are not kept: they carry names and addresses, and OFCOM's

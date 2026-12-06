@@ -441,9 +441,9 @@ and GitHub's, limited to the release `swisscoverage` and held in the
 ### 38. The import is watched through the public API
 
 _30 Nov 2026._ The workflow "Import is current" checks, 45 minutes after each
-scheduled import, that the API serves the newest snapshot the archive held
-when that import started, and fails (e-mailing the maintainer) when it does
-not.
+scheduled import, that the API serves the last snapshot the archive's index
+listed 10 minutes before that import's scheduled time (GitHub caches the
+index), or a newer one, and fails (e-mailing the maintainer) when it does not.
 
 - **Why:** one check covers every way the import can fail, with no access to
   the cluster.
