@@ -17,7 +17,8 @@ into a map, a public API and an MCP server.
 **What exists today**
 
 - `backend/internal/ofcom`: a pure Go package that parses OFCOM's public
-  GeoJSON file into a typed model (`mobile_stations.go`). It has no network,
+  GeoJSON file (`mobile_stations.go`) and the workbooks of its antenna
+  database (`antenna_database.go`) into typed models. It has no network,
   file system, database or environment access, and uses the standard library
   only.
 - `backend/cmd/swisscoverage`: the program. One command listens on the
@@ -62,7 +63,7 @@ into a map, a public API and an MCP server.
   of the API and the website against an empty database, and a check that
   each stops on SIGTERM.
   It runs on every pull request and on `main`, with read-only permissions,
-  except the `publish` job below.
+  except the `publish` and `release` jobs below.
 - Two container images, `backend/Dockerfile` (the `swisscoverage` program
   alone, on a distroless static base) and `web/Dockerfile` (Bun and the built
   website, bundled with the packages it uses, on Bun's distroless base). No shell,
@@ -70,8 +71,24 @@ into a map, a public API and an MCP server.
   that `.dockerignore` limits to `backend/`, `web/` and `openapi.json`.
   On `main`, once every check has passed, the `publish` job pushes the images
   that CI built and ran to the GitHub container registry, tagged with the
-  commit. It is the only job with `packages: write`, and it checks out
-  nothing: it loads the images and pushes them.
+  commit, and, for the commit of a release, with its version too. It is
+  the only job with `packages: write`. It checks out that commit and its
+  parent without credentials, only to read the version in
+  `.release-please-manifest.json`, which must be `X.Y.Z`, then loads the
+  images and pushes them.
+- Releases: after `publish`, on `main`, the `release` job runs
+  release-please (`release-please-config.json`), pinned to a commit, with
+  `contents`, `issues` and `pull-requests: write` and the workflow's own
+  token. It opens and updates the pull request of the next release, a
+  changelog and the charts' versions. Only in the run of the commit that
+  merges that pull request, once `publish` has tagged its images, does it
+  tag the commit `vX.Y.Z` and publish the release on GitHub; every other
+  run skips releases. The checks of that pull request run once the
+  maintainer selects "Approve workflows to run".
+  That token can open pull requests because of a repository setting
+  ("Allow GitHub Actions to create and approve pull requests"), and cannot
+  push to `main`, which branch protection keeps to pull requests. A release
+  deploys nothing: the workflow Deploy names a commit.
 - The Helm charts of `deploy/charts`: the database, run by CloudNativePG,
   and the migrations, a job of the backend image before each upgrade. The
   charts hold no password: they name secrets created in the cluster, which
@@ -119,13 +136,13 @@ users, accounts or stored personal data.
 
 ## Assets
 
-| Asset                         | Why it matters                                                                                                                                                                                                                                           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                                                                                                                                                                           |
-| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                                                                                                                                                                           |
-| The repository and its CI     | Whoever controls them controls what is built and published                                                                                                                                                                                               |
-| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images. The cluster's administrator kubeconfig, on the maintainer's machine only, and GitHub's access, limited to upgrading the programs in their namespace, in the protected environment `production` |
-| Availability of the API       | _Unverified._ Others will build on it                                                                                                                                                                                                                    |
+| Asset                         | Why it matters                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Integrity of published data   | The project republishes data under OFCOM's name. Wrong data misleads its users                                                                                                                                                                                                                                                       |
+| The archive of daily files    | The history cannot be downloaded again; a lost or altered day is lost for good                                                                                                                                                                                                                                                       |
+| The repository and its CI     | Whoever controls them controls what is built and published                                                                                                                                                                                                                                                                           |
+| Release and deployment access | The `GITHUB_TOKEN` of `publish`, which writes the images, and of `release`, which writes tags, releases and the release pull request. The cluster's administrator kubeconfig, on the maintainer's machine only, and GitHub's access, limited to upgrading the programs in their namespace, in the protected environment `production` |
+| Availability of the API       | _Unverified._ Others will build on it                                                                                                                                                                                                                                                                                                |
 
 ## Actors
 
@@ -145,7 +162,8 @@ users, accounts or stored personal data.
 | Entry point               | State        | Input                                                                                                                                                                                                                                                                                                                                               | Handling                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | OFCOM file                | exists       | A GeoJSON document of about 28 MB                                                                                                                                                                                                                                                                                                                   | `ParseMobileStations` validates the shape and the reference system, reads strings as data, and reports unknown labels as warnings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Samples in the repository | exists       | JSON samples added by contributors, under `testdata/`                                                                                                                                                                                                                                                                                               | Reviewed for provenance (`AGENTS.md`, Code Review Rules); parsed like any other file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| OFCOM workbooks           | exists       | A workbook of the antenna database, of up to about 30 MB, sent under the Freedom of Information Act and archived without the names of who saved it                                                                                                                                                                                                  | `ParseAntennaDatabase` checks the headers, refuses a workbook of several sheets or with dates counted from 1904, bounds each part, the rows, the shared strings and the warnings (boundary 1), reads strings as data, and reports unknown labels as warnings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Samples in the repository | exists       | JSON and workbook samples added by contributors, under `testdata/`                                                                                                                                                                                                                                                                                  | Reviewed for provenance (`AGENTS.md`, Code Review Rules); parsed like any other file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Pull requests from forks  | exists       | Code, workflows, lockfile                                                                                                                                                                                                                                                                                                                           | CI runs on `pull_request` with `contents: read` and no secrets; changes to workflows and dependencies are High risk                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Dependencies              | exists       | The Go toolchain, the `pgx` driver and Huma, and what they need, `sqlc` run by `go generate`, the database image, the base images of the two images (Go, distroless, Bun), GitHub actions, Biome, and the website's packages (Astro, its Node adapter, React, MapLibre GL, Tailwind CSS, `openapi-fetch` and their tools) from the package registry | CI installs the Go version that `backend/go.mod` names and refuses to download another (`GOTOOLCHAIN=local`); Go modules are verified against `go.sum`; `sqlc` is pinned to a version; the database image and every base image are pinned to a digest, and CI checks that the images use the Go of `go.mod` and the Bun of `package.json`; locked installs of the JavaScript packages, at the root and in `web/` (`bun install --frozen-lockfile`), each direct one pinned to an exact version; actions pinned to a commit; Dependabot proposes updates as pull requests                                                                                                                                                                                                                         |
 | Daily archive job         | exists       | OFCOM's catalogue and file, fetched unattended                                                                                                                                                                                                                                                                                                      | In `swisscoverage-data`: checks the address, dates and checksum format before use, verifies the file's SHA-256 against the catalogue, and passes values to steps through the environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -163,7 +181,15 @@ users, accounts or stored personal data.
    the file is evaluated, and a file in another reference system is rejected.
    The parser holds the whole file in memory, which is fine for a file someone
    chose to read by hand. The import bounds the size of what it downloads
-   before it parses it (boundary 8).
+   before it parses it (boundary 8). A workbook of the antenna database is a
+   zip archive: its parser reads it as data, reads the sheet a row at a time,
+   and refuses a part that decompresses to more than 256 MB, more than
+   524,288 rows, a cell past Excel's last column, XFD, more than 4,194,304
+   shared strings, or cells that hold more than 256 MB of text once each
+   shared string is put in its place: a few times what OFCOM's largest
+   workbook holds. It keeps the first 1,000 warnings, counts the others, and
+   quotes at most 100 bytes of a value in each, so that a few kilobytes
+   cannot fill the memory of the import that will read it.
 2. **Fork → repository.** A pull request crosses when it is merged. Enforced by
    the maintainer's review and by the `check` job. Branch protection on `main`
    is what makes both mandatory. It is a repository setting, not a file: it
@@ -171,9 +197,11 @@ users, accounts or stored personal data.
 3. **Repository → published artefact.** A commit crosses when CI publishes
    its images. Enforced in `.github/workflows/ci.yml`: `publish` runs on a
    push to `main` only, after `check`, and is the only job whose token can
-   write packages. The images it pushes are the ones the `images` job of the
-   same run built and ran, passed as an artifact; a pull request's run never
-   saves one. Who may push to `main` is branch protection's (boundary 2).
+   write packages. The images it pushes are the ones the `images` job of
+   the same run built and ran, passed as an artifact; a pull request's run
+   never saves one. `release` runs after it, and tags a version only in the
+   run of the version's own commit, once its images are published. Who may
+   push to `main` is branch protection's (boundary 2).
 4. **Internet → API.** Requests cross into SQL queries. Enforced today in
    `backend/internal/api` and the `serve` command, and exposed to the
    internet at the public cluster's address:
@@ -293,11 +321,19 @@ users, accounts or stored personal data.
 
 ## Sensitive data flows and privileged actions
 
-- **No personal data today.** The dataset describes infrastructure, not people.
+- **Little personal data.** The datasets describe infrastructure, not people.
   Operators are legal entities, and site locations are published by OFCOM.
-- **Data from Freedom of Information requests.** _Unverified._ The detailed
-  antenna database, once obtained, may be published within copyright and data
-  protection law. Check each new column for personal data before publishing it.
+- **Data from Freedom of Information requests.** The detailed antenna
+  database may be published within copyright and data protection law. Its
+  columns were checked on 5 December 2026: one of Swisscom's 10,919 addresses
+  names a person, as the designation of a farm, and the maintainer decided to
+  publish it as OFCOM delivered it. The workbooks, as OFCOM sends them, name
+  the people who created and last saved them, and the folder they were saved
+  in names a user: the archive keeps them without either
+  ([decision 41](../decisions.md)), and they are not published. The samples
+  under `backend/internal/ofcom/testdata` come from the archived copies.
+  Check each new column and each new delivery for personal data before
+  publishing it ([data-sources.md](../data-sources.md)).
 - **The address of the database is a credential.** `DATABASE_URL` holds a
   password. The program reads it from the environment only, never from an
   argument, and never prints it itself. The errors of the driver are shown,
@@ -309,7 +345,9 @@ users, accounts or stored personal data.
   repository settings, the archive workflow's pushes and release uploads in
   `swisscoverage-data` (`contents: write`), running `migrate` or `ingest`,
   which change whatever database `DATABASE_URL` names, and publishing the
-  images, which the `publish` job does, and anything against the public
+  images, which the `publish` job does, tagging a release, which the
+  `release` job does once the maintainer merges its pull request, and
+  anything against the public
   cluster: with its administrator kubeconfig, which the maintainer keeps
   and which `AGENTS.md` limits, and with GitHub's access, which may upgrade
   the release `swisscoverage` and nothing else. Its Role reads no Secret,

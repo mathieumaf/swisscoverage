@@ -78,12 +78,27 @@ not know: add it, with a sample taken from that file. A warning that a position
 is far from Switzerland is not a label: the station is left out, and a person
 checks the file.
 
+To see a parser change against a delivery of OFCOM's antenna database, parse
+a workbook of the archive:
+
+```sh
+(set -o pipefail; curl -sSfL https://github.com/mathieumaf/swisscoverage-data/releases/download/antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx | go run -C backend ./cmd/swisscoverage parse -)
+```
+
+It prints `116412 cells, 0 warnings`, then the counts per operator,
+technology, band and kind, and the rows that repeat a cell. Sunrise's,
+`antenna-database_sunrise_2026-09-02.xlsx`, prints `60525 cells, 0 warnings`.
+A warning about a value means the same as for the public file. A warning
+that a column holds values the parser does not read, such as K or W, means
+OFCOM now delivers that column: reading it is a change to the parser and to
+`docs/data-sources.md`.
+
 To show that a parser change alters nothing else, save that file once, run
 `swisscoverage parse -json <file>` before and after the change, and compare the
 two outputs.
 
 `go test ./internal/ofcom -update`, run in `backend/`, rewrites the golden
-file from what the parser returns. Its diff is then part of the change: read
+files from what the parsers return. Its diff is then part of the change: read
 it.
 
 `openapi.json`, at the root, is the API's contract as
@@ -206,7 +221,30 @@ database, in the `images` job.
 
 The images reach the registry from CI only: on `main`, once every check has
 passed, the `publish` job of `.github/workflows/ci.yml` pushes them to
-`ghcr.io`, tagged with the commit they were built from.
+`ghcr.io`, tagged with the commit they were built from, and, for the commit
+of a release, with its version too.
+
+Releases are prepared by release-please, in the `release` job of the same
+workflow, which runs on `main` after `publish` (decision 39). It keeps a
+pull request open, `chore: release X.Y.Z`, with `CHANGELOG.md`, drawn from
+the titles of the commits since the last release, and the version in both
+charts. GitHub runs the checks of what that job pushes only once someone
+with write access selects "Approve workflows to run" on the pull request:
+the maintainer does before merging it. Merging it is the release: in the
+run of that commit, `publish` tags its images `X.Y.Z`, then `release` tags
+the commit `vX.Y.Z` and publishes the release on GitHub. When that run
+fails, running it again makes the release: no other run does, and
+release-please opens no other release pull request meanwhile. A release
+deploys nothing.
+To see what release-please would propose, without writing anything, run
+its command line, at the version the action bundles, in dry run against a
+pushed branch:
+
+```sh
+bunx release-please@17.6.0 release-pr --dry-run --repo-url mathieumaf/swisscoverage --target-branch <branch> --token "$(gh auth token)"
+```
+
+It prints `Would open 1 pull requests`, the next version and its changelog.
 
 To see a change to the Helm charts of `deploy/charts`, or to the operators
 they need, install them in a throwaway Kubernetes cluster, which kind runs in
@@ -312,6 +350,10 @@ Off limits:
   `docker run -p 8080:8080`.
 - Pushing an image to `ghcr.io`, or to any registry, by hand. CI publishes the
   images, from `main` only.
+- Creating a tag `v*` or a GitHub release by hand, editing `CHANGELOG.md`,
+  `.release-please-manifest.json` or the charts' versions outside the
+  release pull request, or running release-please without `--dry-run`. The
+  `release` job makes releases, once the maintainer merges its pull request.
 - Setting `SWISSCOVERAGE_API_URL` or `SWISSCOVERAGE_SERVER_API_URL` to an API
   you do not run yourself.
 - Running `deploy/operators.sh`, `deploy/cluster/setup.sh`, `helm` or
@@ -401,6 +443,9 @@ Flag a change when:
   `.dockerignore` that lets the repository's history, local data or `.env`
   files into the build. Or a job other than `publish` gets
   `packages: write`, or `publish` runs on anything but `main` after `check`.
+  Or a job other than `release` gets `contents: write` or
+  `pull-requests: write`, `release` runs on anything but `main` after
+  `publish`, or a run creates a release for another commit than its own.
 - **It loosens the deployment.** A chart writes a password into a
   manifest, a value or a release, instead of naming a secret created in the
   cluster. A program connects to the database without TLS or without
@@ -434,6 +479,10 @@ parser's vocabularies, which it lists. `web/src/api/schema.ts` is generated
 from it: check that it changed only with `openapi.json`. The code under
 `backend/internal/store/query/` is generated: review `queries.sql` and the
 migrations it comes from, and check that it changed only with them.
+`CHANGELOG.md` and `.release-please-manifest.json` are written by
+release-please: check that they change only in its release pull request,
+with the charts' versions, and review that pull request's version and
+changelog against the commits since the last release.
 
 Cite file:line for every finding, and post at most 3 nits.
 
@@ -445,6 +494,8 @@ When paths overlap, the higher tier wins.
 
 - `.github/workflows/**`, `.github/dependabot.yml`: what runs with the
   repository's token, and what may merge.
+- `release-please-config.json`, `.release-please-manifest.json`,
+  `CHANGELOG.md`: what a release is, and its version.
 - `backend/go.mod`, `backend/go.sum`, `package.json`, `bun.lock`: the Go
   version and the dependencies that run.
 - `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, `docs/security/**`: they steer

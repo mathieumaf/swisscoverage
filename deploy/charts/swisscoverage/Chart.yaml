@@ -5,7 +5,10 @@ description: >-
   migrations before each installation and upgrade, the API and the website
   behind a Gateway, and the daily import.
 type: application
-version: 0.1.0
+# The version of the repository, which release-please sets at each release,
+# for the chart and for the images it runs, which CI tags with it too.
+version: 0.1.0 # x-release-please-version
+appVersion: "0.1.0" # x-release-please-version
 home: https://github.com/mathieumaf/swisscoverage
 sources:
   - https://github.com/mathieumaf/swisscoverage

@@ -19,27 +19,56 @@ context="kind-$name"
 namespace=swisscoverage
 kubectl=(kubectl --context "$context")
 helm=(helm --kube-context "$context" --namespace "$namespace")
+work="$(mktemp -d)"
+# What still runs in the background stops with the script.
+trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
+
+# The images, built for this machine, as docker compose builds them, side
+# by side and while the cluster starts and the operators install. Each
+# build's output goes to a file, printed if it fails, and its image's
+# identifier to another, which the tag below names rather than the shared
+# tag :local, that a build from another working tree may move meanwhile.
+programs=(backend web)
+builds=()
+for image in "${programs[@]}"; do
+  docker build --quiet --iidfile "$work/$image.id" -f "$image/Dockerfile" \
+    -t "swisscoverage-$image:local" . >"$work/build-$image.log" 2>&1 &
+  builds+=($!)
+done
 
 if ! kind get clusters | grep -qx "$name"; then
   kind create cluster --config deploy/kind/cluster.yaml
 fi
 
+# The images of the database, the archive and the object store, pulled by
+# the cluster's node while the operators install, rather than when their
+# pods start: the database's is the largest the cluster runs. Nothing waits
+# for them: a pod whose image is not there yet pulls it too.
+for image in $(sed -n 's/^image: //p' deploy/charts/database/values.yaml) \
+  $(sed -n 's/^ *image: //p' deploy/kind/archive.yaml deploy/kind/object-store.yaml); do
+  docker exec "$name-control-plane" crictl pull "$image" >/dev/null 2>&1 &
+done
+
 deploy/operators.sh "$context"
 "${kubectl[@]}" apply -f deploy/kind/cluster-setup.yaml >/dev/null
 "${kubectl[@]}" -n cert-manager wait certificate/kind-ca --for=condition=Ready --timeout=5m
 
-# The images, built for this machine, as docker compose builds them, and
-# tagged with what they hold: an image that changed replaces the pods of the
-# one before, and one that did not leaves them. They take the name of the
-# published images, the only ones GitHub's access may run
-# (deploy/cluster/github-policy.yaml), with a tag the registry never holds:
-# kind loads them, and nothing pushes them.
+# The images, once built, tagged with what they hold: an image that changed
+# replaces the pods of the one before, and one that did not leaves them.
+# They take the name of the published images, the only ones GitHub's access
+# may run (deploy/cluster/github-policy.yaml), with a tag the registry never
+# holds: kind loads them, and nothing pushes them.
 images=()
-for image in backend web; do
-  docker build --quiet -f "$image/Dockerfile" -t "swisscoverage-$image:local" . >/dev/null
-  id="$(docker image inspect --format '{{.Id}}' "swisscoverage-$image:local")"
+for i in "${!programs[@]}"; do
+  image="${programs[i]}"
+  wait "${builds[i]}" || {
+    echo "The image of the $image did not build:"
+    cat "$work/build-$image.log"
+    exit 1
+  }
+  id="$(cat "$work/$image.id")"
   tag="ghcr.io/mathieumaf/swisscoverage-$image:kind-${id:7:12}"
-  docker tag "swisscoverage-$image:local" "$tag"
+  docker tag "$id" "$tag"
   kind load docker-image --name "$name" "$tag"
   images+=("$tag")
 done
@@ -47,8 +76,6 @@ done
 # The archive: the sample of OFCOM's file, compressed, and its line of the
 # index, which gives its checksum and the number of its features.
 sample=backend/internal/ofcom/testdata/mobile-stations.sample.json
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
 gzip -n -c "$sample" >"$work/snapshot"
 jq -c -n \
   --arg sha256 "$(shasum -a 256 "$sample" | cut -d' ' -f1)" \
