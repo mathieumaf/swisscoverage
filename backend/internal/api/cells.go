@@ -87,7 +87,8 @@ type DataSheetExemption ofcom.DataSheetExemption
 type NoStation store.NoSite
 
 func (CellOperator) Schema(huma.Registry) *huma.Schema {
-	return enumSchema("An operator whose files of the antenna database OFCOM is asked for.",
+	return enumSchema("Swisscom, Sunrise or Salt: the operators whose files of OFCOM's antenna "+
+		"database the project requests.",
 		store.CellOperators())
 }
 

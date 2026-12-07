@@ -497,7 +497,7 @@ export interface components {
             /** @description The operator's latest file, whose cells are shown. Null when none is loaded: the operator's cells are missing from every answer. */
             file: components["schemas"]["LatestCellFile"];
             /**
-             * @description An operator whose files of the antenna database OFCOM is asked for.
+             * @description Swisscom, Sunrise or Salt: the operators whose files of OFCOM's antenna database the project requests.
              * @enum {string}
              */
             operator: "swisscom" | "sunrise" | "salt";
