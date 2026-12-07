@@ -266,6 +266,40 @@ Loaded 1 workbook. The database holds 3 workbooks of the antenna database.
 	}
 }
 
+// A workbook the parser refuses, here for an address over the bound of a
+// text value, stops that workbook only. The refusal names the row, the
+// column and the length, never the value.
+func TestIngestRefusesAWorkbookTheParserRefuses(t *testing.T) {
+	address := migrated(t)
+	archive := newArchive(t)
+	archive.add(23, sampleWith(t, unchanged))
+	archive.addWorkbook("sunrise", "2026-09-02", "2026-10-20", sampleWorkbook(t, "sunrise", nil))
+	// Row 3's address, made of 1,001 escaped backslashes.
+	long := editWorkbook(t, sampleWorkbook(t, "swisscom", nil), "xl/sharedStrings.xml", func(text string) string {
+		return strings.Replace(text, "<t>Thun Lachenweg 19</t>", "<t>"+strings.Repeat("_x005C_", 1001)+"</t>", 1)
+	})
+	archive.listWorkbook("swisscom", "2026-10-12", "2026-10-20", long, 24)
+
+	stdout, stderr, status := callWith(t, address, archive.arguments()...)
+
+	const want = `2026-10-23T22:01:35Z: 9 sites, 9 appeared, 0 disappeared, 0 changed, 0 warnings
+Loaded 1 snapshot. The database holds the 1 snapshot of the archive.
+antenna-database-2026-10-20/antenna-database_sunrise_2026-09-02.xlsx: 21 rows, 21 cells, 0 warnings
+Loaded 1 workbook. The database holds 1 workbook of the antenna database.
+`
+	if stdout != want || status != 1 {
+		t.Errorf("got status %d and output:\n%s\nwant:\n%s", status, stdout, want)
+	}
+	const wantError = "swisscoverage ingest: antenna-database-2026-10-20/antenna-database_swisscom_2026-10-12.xlsx: " +
+		"row 3, column A: a value of 1001 characters, more than the 1000 a value may have\n"
+	if stderr != wantError {
+		t.Errorf("got stderr:\n%q\nwant:\n%q", stderr, wantError)
+	}
+	if got := cellCounts(t, address); got != "1 21" {
+		t.Errorf("got %s files and cells, want Sunrise's file only", got)
+	}
+}
+
 func TestIngestChecksAllowDrop(t *testing.T) {
 	archive := newArchive(t)
 	for _, value := range []string{

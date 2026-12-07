@@ -109,7 +109,8 @@ openapi.json           the API contract, generated and committed
 - **A new label never stops the import.** The station is kept, the unknown
   value becomes unknown, null or empty, and a warning says what was found.
 - **A broken file does stop it.** Not the dataset, another coordinate system,
-  a missing required field, or more than ten positions far from Switzerland.
+  a missing required field, more than ten positions far from Switzerland, or,
+  in a workbook, a text value over 1,000 characters.
 - **A position far from Switzerland is left out**, with a warning. "Far"
   means outside Switzerland's LV95 extent widened by about 15 km, which keeps
   the sites OFCOM publishes just across the border.

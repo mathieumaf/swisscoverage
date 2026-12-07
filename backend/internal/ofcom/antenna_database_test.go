@@ -523,10 +523,12 @@ func TestParseAntennaDatabaseWorkbook(t *testing.T) {
 		}), "holds more than 4194304 strings")
 	})
 	t.Run("more text than any extract", func(t *testing.T) {
-		// One string of 32,767 bytes, the most a cell holds, in 8,193 rows.
+		// One string of 32,767 bytes, the most a cell holds, in 8,193 rows,
+		// in column K: a column the parser does not keep has no bound of its
+		// own per value.
 		var rows strings.Builder
 		for row := 2; row <= maxText/32767+2; row++ {
-			fmt.Fprintf(&rows, `<row r="%d"><c r="A%d" t="s"><v>5</v></c></row>`, row, row)
+			fmt.Fprintf(&rows, `<row r="%d"><c r="K%d" t="s"><v>5</v></c></row>`, row, row)
 		}
 		wantAntennaFormatError(t, workbook(t, nil, map[string]string{
 			"xl/sharedStrings.xml": `<sst><si><t>Stationscode/Zelle</t></si><si><t>Technology</t></si>` +
@@ -619,4 +621,92 @@ func TestPartBound(t *testing.T) {
 			t.Error("a part past its bound was read")
 		}
 	}
+}
+
+func TestParseAntennaDatabaseTextBound(t *testing.T) {
+	columns := []int{colAddress, colNote, colCode, colHorizontalDiagram, colVerticalDiagram, colCanton}
+	for _, column := range columns {
+		name := columnName(column)
+		t.Run(name+" at the bound is kept", func(t *testing.T) {
+			// Two bytes a character: the bound counts characters.
+			value := strings.Repeat("é", maxValue)
+			parsed := parseRows(t, cellRow(func(row []string) { row[column] = value }))
+			wantEqual(t, len(parsed.Cells), 1)
+			cell := parsed.Cells[0]
+			kept := map[int]string{
+				colAddress: cell.Address, colNote: cell.Note, colCode: cell.Code,
+				colHorizontalDiagram: cell.HorizontalDiagram, colVerticalDiagram: cell.VerticalDiagram,
+			}
+			if column == colCanton {
+				// Not a canton: left empty, with a warning that quotes 100 bytes.
+				wantEqual(t, cell.Canton, "")
+				wantEqual(t, len(parsed.Warnings), 1)
+			} else {
+				wantEqual(t, kept[column], value)
+			}
+		})
+		t.Run(name+" over the bound refuses the workbook", func(t *testing.T) {
+			value := strings.Repeat("é", maxValue+1)
+			data := workbook(t, [][]string{headers(), cellRow(nil), cellRow(func(row []string) { row[column] = value })}, nil)
+			wantAntennaFormatError(t, data,
+				"row 3, column "+name+": a value of 1001 characters, more than the 1000 a value may have")
+			_, err := ParseAntennaDatabase(data)
+			if strings.Contains(err.Error(), "éé") {
+				t.Errorf("the error quotes the value: %v", err)
+			}
+		})
+	}
+
+	// Excel's escapes count as the character they stand for, in inline
+	// strings and in the shared ones.
+	escaped := func(count int) string { return strings.Repeat(`_x005C_`, count) }
+	t.Run("escapes at the bound are kept", func(t *testing.T) {
+		parsed := parseRows(t, cellRow(func(row []string) { row[colAddress] = escaped(maxValue) }))
+		wantEqual(t, parsed.Cells[0].Address, strings.Repeat(`\`, maxValue))
+	})
+	t.Run("escapes over the bound refuse the workbook", func(t *testing.T) {
+		wantAntennaFormatError(t,
+			workbook(t, [][]string{headers(), cellRow(func(row []string) { row[colNote] = escaped(maxValue + 1) })}, nil),
+			"row 2, column B: a value of 1001 characters")
+	})
+	sharedSheet := func(count int) map[string]string {
+		var sheet strings.Builder
+		sheet.WriteString(`<worksheet><sheetData><row r="1">`)
+		for column, header := range headers() {
+			if header != "" {
+				fmt.Fprintf(&sheet, `<c r="%s1" t="inlineStr"><is><t>%s</t></is></c>`, columnName(column), header)
+			}
+		}
+		sheet.WriteString(`</row><row r="2"><c r="A2" t="s"><v>0</v></c>`)
+		for column, value := range cellRow(nil) {
+			if value != "" {
+				fmt.Fprintf(&sheet, `<c r="%s2" t="inlineStr"><is><t>%s</t></is></c>`, columnName(column), value)
+			}
+		}
+		sheet.WriteString(`</row></sheetData></worksheet>`)
+		return map[string]string{
+			"xl/worksheets/sheet1.xml": sheet.String(),
+			"xl/sharedStrings.xml":     `<sst><si><t>` + escaped(count) + `</t></si></sst>`,
+		}
+	}
+	t.Run("shared escapes at the bound are kept", func(t *testing.T) {
+		parsed, err := ParseAntennaDatabase(workbook(t, nil, sharedSheet(maxValue)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantEqual(t, parsed.Cells[0].Address, strings.Repeat(`\`, maxValue))
+	})
+	t.Run("shared escapes over the bound refuse the workbook", func(t *testing.T) {
+		wantAntennaFormatError(t, workbook(t, nil, sharedSheet(maxValue+1)),
+			"row 2, column A: a value of 1001 characters")
+	})
+
+	t.Run("a row left out for its position is checked too", func(t *testing.T) {
+		wantAntennaFormatError(t,
+			workbook(t, [][]string{headers(), cellRow(func(row []string) {
+				row[colEast] = ""
+				row[colAddress] = strings.Repeat("a", maxValue+1)
+			})}, nil),
+			"row 2, column A: a value of 1001 characters")
+	})
 }

@@ -172,6 +172,11 @@ C, F, G, I and J.
 - **Columns by letter**, as Sunrise leaves empty columns' headers blank.
 - **Text** (A, B, C, M, N) kept as written. Excel escapes such as `_x000D_`
   become their character. An unknown canton is left empty, with a warning.
+- **At most 1,000 characters** in each value of A, B, C, M, N and Q, counted
+  once escapes are read: about 15 times the longest seen, an address of 65. A
+  longer one refuses the workbook, naming its row, column and length, never
+  the value: no real file comes near it, so the file is broken, not a new
+  label.
 - **Units read off**: frequency in kHz exactly (`3649.98 MHz` = 3,649,980),
   azimuth in degrees, heights in metres. Dates become `YYYY-MM-DD`; `1` means
   no date.
