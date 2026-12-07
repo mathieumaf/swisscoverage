@@ -110,11 +110,12 @@ access.
    - Lists capped at 1,000 items; a point search reaches 50 km at most. The
      full station list (about 6 MB) is the one unbounded response, by design.
      A page of 1,000 cells is about 0.9 MB, built in about 0.3 s. A cell has
-     at most about 6,000 characters of text (boundary 1: five columns of
-     1,000, the code's two parts, a canton), and JSON escapes a character into
-     6 bytes at most, so a page is at most about 37 MB. Built from values
-     made to escape that way, one took about 200 MB of memory at its peak,
-     against the API pod's 512 MiB.
+     at most about 7,000 characters of text (boundary 1: five columns of
+     1,000, the code's two parts, a canton, and in a search the station's
+     identifier, which holds the code), and JSON escapes a character into 6
+     bytes at most, so a page is at most about 43 MB. Built from values made
+     to escape that way, one took about 220 MB of memory at its peak, against
+     the API pod's 512 MiB.
    - Statements stop at 10 s, requests at 20 s. Headers get 10 s and 16 KB.
    - Errors a client cannot act on are logged and answered without details.
    - Responses are held in memory for their ETag, safe given their bounds.
