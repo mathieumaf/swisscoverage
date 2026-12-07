@@ -497,10 +497,11 @@ comments, is checked by hand first.
 
 _7 Dec 2026._ The roadmap names its milestones and orders them as Now, Next
 and Later, without version numbers or dates. The maintainer releases when a
-step changes what users see. 1.0 is released when the contract's rule
-already in force, that `openapi.json` may add but never remove or change, is
-promised on the API page, with a policy for deprecations. The cells come
-before the MCP server, now that Swisscom's and Sunrise's files are in.
+step changes what users see, or when fixes are worth shipping. 1.0 is
+released when the contract's rule already in force, that `openapi.json` may
+add but never remove or change, is promised on the API page, with a policy
+for deprecations. The cells come before the MCP server, now that Swisscom's
+and Sunrise's files are in.
 
 - **Why:** release-please computes each number from the commits, so a number
   promised in the roadmap is soon wrong (`0.2.0` was about to ship the

@@ -6,7 +6,9 @@ was made is in [decisions.md](decisions.md).
 ## At a glance
 
 Milestones carry names, not version numbers: release-please numbers each
-release from the commits ([decision 39](decisions.md#39-releases-by-release-please-one-version)), and 1.0 is the stable API
+release from the commits
+([decision 39](decisions.md#39-releases-by-release-please-one-version)), and
+1.0 is the stable API
 ([decision 42](decisions.md#42-milestones-have-names-10-is-a-stable-api)).
 
 | When      | Milestone            | Goal                                                              | Steps       |
