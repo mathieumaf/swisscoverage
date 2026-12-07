@@ -366,10 +366,14 @@ func TestParseDeliveriesReadsTheRealIndex(t *testing.T) {
 	}
 }
 
+// An index that lists nothing is refused, as the archive's check.sh refuses
+// it: an empty answer is not an archive without deliveries.
 func TestParseDeliveriesOfNothing(t *testing.T) {
-	files, err := ParseDeliveries([]byte("\n"))
-	if err != nil || len(files) != 0 {
-		t.Errorf("got %v and %v, want no file and no error", files, err)
+	for _, index := range []string{"", "\n"} {
+		files, err := ParseDeliveries([]byte(index))
+		if err == nil || !strings.Contains(err.Error(), "the index lists no file") {
+			t.Errorf("%q: got %v and %v, want an error", index, files, err)
+		}
 	}
 	if workbooks := Workbooks(nil); len(workbooks) != 0 {
 		t.Errorf("Workbooks of nothing: got %v", workbooks)
@@ -435,6 +439,25 @@ func TestParseDeliveriesAcceptsTheLinesOfTheTest(t *testing.T) {
 	}
 }
 
+// What the archive's check.sh accepts and changes no meaning is read as
+// written: a refusal would stop every import.
+func TestParseDeliveriesAcceptsWhatTheArchiveAccepts(t *testing.T) {
+	long := strings.Repeat("Erläuterungen ", 30) + ".xlsx"
+	index := workbookLine(map[string]string{
+		"reference": `" BAKOM-D-03003501/274 "`,
+		"original":  `{"file":"` + long + `","sha256":"` + originalSum + `"}`,
+		"columns":   `["C","C"]`,
+	})
+	files, err := ParseDeliveries([]byte(index))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files[0].Reference != " BAKOM-D-03003501/274 " || files[0].Original.File != long ||
+		!reflect.DeepEqual(files[0].Columns, []string{"C", "C"}) {
+		t.Errorf("got %+v, want the values as written", files[0])
+	}
+}
+
 func TestParseDeliveriesRefusesWhatItDoesNotExpect(t *testing.T) {
 	type changes = map[string]string
 	tests := []struct {
@@ -442,7 +465,21 @@ func TestParseDeliveriesRefusesWhatItDoesNotExpect(t *testing.T) {
 	}{
 		{"a line that is not JSON", "not json", "line 1: not a line of the index"},
 		{"two objects on a line", workbookLine(nil) + workbookLine(nil), "more than one JSON object"},
+		{"a line that is not an object", `["cells"]`, "not a JSON object"},
+		{"a field without a value", `{"received":}`, "not a line of the index: invalid character"},
+		{"a line cut short", `{"received":"2026-12-04"`, "not a line of the index: unexpected end of JSON input"},
+		{"a line that is not UTF-8", workbookLine(changes{"reference": "\"BAKOM\xff\""}), "not UTF-8"},
+		{"an empty line between two", guideLine(nil) + "\n\n" + workbookLine(nil), "line 2: empty"},
+		{"an empty line at the end", guideLine(nil) + "\n\n", "line 2: empty"},
 		{"a field it does not know", workbookLine(changes{"extra": `true`}), `unknown field "extra"`},
+		{"a field in capitals", strings.Replace(workbookLine(nil), `"sha256"`, `"SHA256"`, 1), `unknown field "SHA256"`},
+		{"a field given twice", strings.Replace(workbookLine(nil), `"content"`, `"rows":1,"content"`, 1),
+			`field "rows" given twice`},
+		{"a field of the original given twice", workbookLine(changes{
+			"original": `{"file":"a.xlsx","sha256":"` + originalSum + `","file":"b.xlsx"}`,
+		}), `the original: field "file" given twice`},
+		{"an original that is not an object", workbookLine(changes{"original": `"a.xlsx"`}),
+			"the original: not a JSON object"},
 		{"a field of the original it does not know", workbookLine(changes{
 			"original": `{"file":"a.xlsx","sha256":"` + originalSum + `","size":1}`,
 		}), `unknown field "size"`},
@@ -461,11 +498,8 @@ func TestParseDeliveriesRefusesWhatItDoesNotExpect(t *testing.T) {
 			"unexpected checksum"},
 		{"a short checksum", workbookLine(changes{"sha256": `"abc"`}), `unexpected checksum "abc"`},
 		{"no reference", workbookLine(changes{"reference": ""}), `unexpected reference ""`},
-		{"a reference with a line break", workbookLine(changes{"reference": `"BAKOM\nD"`}), "unexpected reference"},
-		{"a reference with spaces around", workbookLine(changes{"reference": `" BAKOM"`}), "unexpected reference"},
-		{"a reference too long", workbookLine(changes{"reference": `"` + strings.Repeat("a", 257) + `"`}),
-			"unexpected reference"},
 		{"no original", workbookLine(changes{"original": ""}), "no original file"},
+		{"a null original", workbookLine(changes{"original": "null"}), "no original file"},
 		{"an original without a name", workbookLine(changes{"original": `{"sha256":"` + originalSum + `"}`}),
 			`unexpected original file name ""`},
 		{"an original without a checksum", workbookLine(changes{"original": `{"file":"a.xlsx"}`}),
@@ -492,10 +526,11 @@ func TestParseDeliveriesRefusesWhatItDoesNotExpect(t *testing.T) {
 		{"an empty list of columns", workbookLine(changes{"columns": "[]"}), "no columns"},
 		{"a column in lower case", workbookLine(changes{"columns": `["a"]`}), `unexpected column "a"`},
 		{"a column of three letters", workbookLine(changes{"columns": `["AAA"]`}), `unexpected column "AAA"`},
-		{"a column twice", workbookLine(changes{"columns": `["C","C"]`}), `column "C" given twice`},
+		{"a column that is not text", workbookLine(changes{"columns": `["C",null]`}), `unexpected column ""`},
 		{"a guide with an operator", guideLine(changes{"operator": `"swisscom"`}),
-			"a guide with an operator, a state, rows or columns"},
-		{"a guide with rows", guideLine(changes{"rows": "1"}), "a guide with an operator, a state, rows or columns"},
+			`a guide with the field "operator" of a workbook`},
+		{"a guide with rows", guideLine(changes{"rows": "1"}), `a guide with the field "rows" of a workbook`},
+		{"a guide with no rows", guideLine(changes{"rows": "null"}), `a guide with the field "rows" of a workbook`},
 		{"a guide that is a workbook", guideLine(changes{"file": `"antenna-database_guide_2026-12-04.xlsx"`}),
 			"not a PDF"},
 		{"a guide changed", guideLine(changes{"sha256": `"` + workbookSum + `"`}),
@@ -655,13 +690,10 @@ func TestClientRefusesAWorkbookThatIsNotTheOneListed(t *testing.T) {
 // A workbook larger than the bound is refused before its checksum is
 // computed, and the download stops there.
 func TestClientStopsAWorkbookAtTheLimit(t *testing.T) {
-	sent := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		chunk := make([]byte, 1<<20)
-		for sent <= maxWorkbookBytes+(8<<20) {
-			n, err := w.Write(chunk)
-			sent += n
-			if err != nil {
+		for range maxWorkbookBytes>>20 + 8 {
+			if _, err := w.Write(chunk); err != nil {
 				return
 			}
 		}

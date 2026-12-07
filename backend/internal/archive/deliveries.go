@@ -10,15 +10,15 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 )
 
 // Where the archive of the public instance lists the files of OFCOM's antenna
-// database. They are attached to the same releases as the snapshots'
-// originals, under DefaultReleasesURL.
+// database. Each delivery has a release of its own, found like the
+// snapshots' under DefaultReleasesURL.
 const DefaultDeliveriesURL = "https://raw.githubusercontent.com/mathieumaf/swisscoverage-data/main/ofcom/antenna-database/deliveries.ndjson"
 
 // The most a workbook may weigh. The delivery of 4 Dec 2026 holds Swisscom's
@@ -27,10 +27,6 @@ const DefaultDeliveriesURL = "https://raw.githubusercontent.com/mathieumaf/swiss
 // for a larger network, and for Salt's, and still fits in memory, where the
 // checksum and then the parser read it whole.
 const maxWorkbookBytes = 64 << 20
-
-// The most a text of the index may hold: OFCOM's reference and the name of
-// the file as sent.
-const maxTextBytes = 256
 
 // What a delivered file holds, as the index says.
 const (
@@ -145,13 +141,19 @@ func (c *Client) DownloadWorkbook(ctx context.Context, file DeliveryFile) ([]byt
 }
 
 // ParseDeliveries reads the deliveries' index: one JSON object per line, in
-// the order of the day the file arrived, then of its name. It checks every
-// value, the fields a line may hold, and that order.
+// the order of the day the file arrived, then of its name. It checks what the
+// archive's check.sh checks: every value, the fields a line holds, that order,
+// and that the index lists something. It also refuses a field it does not
+// know, a field given twice, and a day that does not exist.
 func ParseDeliveries(data []byte) ([]DeliveryFile, error) {
+	text := strings.TrimSuffix(string(data), "\n")
+	if text == "" {
+		return nil, errors.New("the index lists no file")
+	}
 	var files []DeliveryFile
-	for number, line := range strings.Split(string(data), "\n") {
+	for number, line := range strings.Split(text, "\n") {
 		if strings.TrimSpace(line) == "" {
-			continue
+			return nil, fmt.Errorf("line %d: empty", number+1)
 		}
 		file, err := parseDeliveryLine(line)
 		if err != nil {
@@ -172,7 +174,31 @@ func ParseDeliveries(data []byte) ([]DeliveryFile, error) {
 	return files, nil
 }
 
+// The fields of a line, and of its original. Names are compared exactly: the
+// archive's check.sh reads them so, where encoding/json ignores case.
+var (
+	deliveryFields  = []string{"received", "release", "file", "sha256", "content", "reference", "original"}
+	workbookFields  = []string{"operator", "state", "rows", "columns"}
+	originalFields  = []string{"file", "sha256"}
+	allDeliveryKeys = slices.Concat(deliveryFields, workbookFields)
+)
+
 func parseDeliveryLine(line string) (DeliveryFile, error) {
+	// encoding/json would replace what is not UTF-8.
+	if !utf8.ValidString(line) {
+		return DeliveryFile{}, errors.New("not a line of the index: not UTF-8")
+	}
+	// A field the reader does not know could change what a line means: it is
+	// refused, not ignored.
+	fields, err := objectFields([]byte(line), allDeliveryKeys)
+	if err != nil {
+		return DeliveryFile{}, fmt.Errorf("not a line of the index: %w", err)
+	}
+	if original, ok := fields["original"]; ok && string(original) != "null" {
+		if _, err := objectFields(original, originalFields); err != nil {
+			return DeliveryFile{}, fmt.Errorf("not a line of the index: the original: %w", err)
+		}
+	}
 	var entry struct {
 		Received  string `json:"received"`
 		Release   string `json:"release"`
@@ -189,22 +215,16 @@ func parseDeliveryLine(line string) (DeliveryFile, error) {
 		Rows     *int      `json:"rows"`
 		Columns  *[]string `json:"columns"`
 	}
-	// A field the reader does not know could change what a line means: it is
-	// refused, not ignored.
-	decoder := json.NewDecoder(bytes.NewReader([]byte(line)))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&entry); err != nil {
+	if err := json.Unmarshal([]byte(line), &entry); err != nil {
 		return DeliveryFile{}, fmt.Errorf("not a line of the index: %w", err)
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return DeliveryFile{}, errors.New("not a line of the index: more than one JSON object")
 	}
 
 	received, err := parseDay(entry.Received)
 	if err != nil {
 		return DeliveryFile{}, fmt.Errorf("unexpected day received %q", entry.Received)
 	}
-	if entry.Release != "antenna-database-"+entry.Received || !deliveryReleasePattern.MatchString(entry.Release) {
+	// The day received has the form YYYY-MM-DD, and so the release its pattern.
+	if entry.Release != "antenna-database-"+entry.Received {
 		return DeliveryFile{}, fmt.Errorf("unexpected release %q for a file received %s", entry.Release, entry.Received)
 	}
 	if !deliveryFilePattern.MatchString(entry.File) {
@@ -213,13 +233,13 @@ func parseDeliveryLine(line string) (DeliveryFile, error) {
 	if !sha256Pattern.MatchString(entry.SHA256) {
 		return DeliveryFile{}, fmt.Errorf("unexpected checksum %q", entry.SHA256)
 	}
-	if !plainText(entry.Reference) {
+	if entry.Reference == "" {
 		return DeliveryFile{}, fmt.Errorf("unexpected reference %q", entry.Reference)
 	}
 	if entry.Original == nil {
 		return DeliveryFile{}, errors.New("no original file")
 	}
-	if !plainText(entry.Original.File) {
+	if entry.Original.File == "" {
 		return DeliveryFile{}, fmt.Errorf("unexpected original file name %q", entry.Original.File)
 	}
 	if !sha256Pattern.MatchString(entry.Original.SHA256) {
@@ -237,8 +257,10 @@ func parseDeliveryLine(line string) (DeliveryFile, error) {
 
 	switch entry.Content {
 	case ContentGuide:
-		if entry.Operator != nil || entry.State != nil || entry.Rows != nil || entry.Columns != nil {
-			return DeliveryFile{}, errors.New("a guide with an operator, a state, rows or columns")
+		for _, name := range workbookFields {
+			if _, ok := fields[name]; ok {
+				return DeliveryFile{}, fmt.Errorf("a guide with the field %q of a workbook", name)
+			}
 		}
 		if !strings.HasSuffix(entry.File, ".pdf") {
 			return DeliveryFile{}, fmt.Errorf("a guide named %q, not a PDF", entry.File)
@@ -278,15 +300,10 @@ func parseDeliveryLine(line string) (DeliveryFile, error) {
 	if entry.Columns == nil || len(*entry.Columns) == 0 {
 		return DeliveryFile{}, errors.New("no columns")
 	}
-	seen := map[string]bool{}
 	for _, column := range *entry.Columns {
 		if !columnPattern.MatchString(column) {
 			return DeliveryFile{}, fmt.Errorf("unexpected column %q", column)
 		}
-		if seen[column] {
-			return DeliveryFile{}, fmt.Errorf("column %q given twice", column)
-		}
-		seen[column] = true
 	}
 	file.Operator = *entry.Operator
 	file.State = state
@@ -300,18 +317,39 @@ func parseDay(value string) (time.Time, error) {
 	return time.Parse(time.DateOnly, value)
 }
 
-// plainText reports whether value is a short text of printable characters,
-// without spaces around it.
-func plainText(value string) bool {
-	if value == "" || len(value) > maxTextBytes || !utf8.ValidString(value) || strings.TrimSpace(value) != value {
-		return false
+// objectFields returns the fields of data, which must be one JSON object
+// whose keys are among known, each once.
+func objectFields(data []byte, known []string) (map[string]json.RawMessage, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return nil, errors.New("not a JSON object")
 	}
-	for _, r := range value {
-		if !unicode.IsPrint(r) {
-			return false
+	fields := map[string]json.RawMessage{}
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, err
 		}
+		name, _ := token.(string)
+		if !slices.Contains(known, name) {
+			return nil, fmt.Errorf("unknown field %q", name)
+		}
+		if _, ok := fields[name]; ok {
+			return nil, fmt.Errorf("field %q given twice", name)
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return nil, err
+		}
+		fields[name] = value
 	}
-	return true
+	if _, err := decoder.Token(); err != nil {
+		return nil, err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return nil, errors.New("more than one JSON object")
+	}
+	return fields, nil
 }
 
 func quoted(value *string) string {
