@@ -187,11 +187,13 @@ The website's server reads two settings:
 
 ## Data model
 
-| Table           | One row is                                           |
-| --------------- | ---------------------------------------------------- |
-| `snapshot`      | A file published by OFCOM, by its publication time   |
-| `station`       | A site: label + position, what never changes         |
-| `station_state` | A period during which a site's published values held |
+| Table           | One row is                                                     |
+| --------------- | -------------------------------------------------------------- |
+| `snapshot`      | A file published by OFCOM, by its publication time             |
+| `station`       | A site: label + position, what never changes                   |
+| `station_state` | A period during which a site's published values held           |
+| `cell_file`     | An operator's workbook of the antenna database, loaded whole   |
+| `cell`          | A cell the parser returned from a workbook: its row and values |
 
 A site stable for a year is one row of `station_state`, not 365. A site
 published today has a period without an end ([decision 18](decisions.md)).
@@ -199,9 +201,13 @@ The view `current_station` gives today's sites. `incoming_station` is the
 import's scratch table. The migrations in `backend/internal/store/migrations`
 are the reference.
 
-Step 14 adds the antenna database: each file loaded and each cell it holds,
-without periods, and no stored link to a site. The API finds a cell's site
-when it reads ([decisions 43 to 46](decisions.md)).
+Cells have no periods, and no stored link to a site
+([decisions 44 and 46](decisions.md)). A file is loaded once, in one
+transaction, and never changed. The view `current_cell` gives the cells of
+each operator's latest file, and the function `cell_site` finds a cell's site
+among today's when the API reads, as
+[decision 43](decisions.md#43-a-cell-finds-its-site-by-code-then-by-position)
+says.
 
 ## Production
 

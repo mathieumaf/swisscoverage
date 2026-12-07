@@ -49,6 +49,40 @@ func (q *Queries) CloseOutdatedStates(ctx context.Context, publishedAt pgtype.Ti
 	return result.RowsAffected(), nil
 }
 
+type CopyCellsParams struct {
+	FileID                 int64
+	SheetRow               int32
+	Address                string
+	Note                   string
+	Code                   string
+	StationCode            string
+	CellCode               string
+	Unit                   pgtype.Int8
+	Standard               pgtype.Int8
+	Technology             pgtype.Text
+	Operator               pgtype.Text
+	FrequencyKhz           pgtype.Int8
+	Band                   pgtype.Text
+	East                   float64
+	North                  float64
+	Azimuth                pgtype.Float8
+	HorizontalDiagram      string
+	VerticalDiagram        string
+	Height                 pgtype.Float8
+	Altitude               pgtype.Float8
+	Canton                 string
+	Commissioned           pgtype.Date
+	Adaptive               pgtype.Bool
+	PowerLock              pgtype.Bool
+	SubArrays              pgtype.Int8
+	Pci                    pgtype.Int8
+	StartOfOperation       pgtype.Date
+	InstallationLimitValue pgtype.Float8
+	DataSheetDate          pgtype.Date
+	DataSheetExemption     pgtype.Text
+	Kind                   string
+}
+
 type CopyIncomingStationsParams struct {
 	Name                   string
 	Operator               string
@@ -127,6 +161,57 @@ func (q *Queries) CountCurrentStationsBy(ctx context.Context) ([]CountCurrentSta
 	return items, nil
 }
 
+const findCellFiles = `-- name: FindCellFiles :many
+SELECT operator, state_date, received, name, sha256, original_sha256
+FROM cell_file
+WHERE sha256 IN ($1::text, $2::text)
+   OR original_sha256 IN ($1::text, $2::text)
+ORDER BY operator, state_date, received
+`
+
+type FindCellFilesParams struct {
+	Sha256         string
+	OriginalSha256 string
+}
+
+type FindCellFilesRow struct {
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
+	Name           string
+	Sha256         string
+	OriginalSha256 string
+}
+
+// The files loaded that a checksum of the archived file or of the original
+// names.
+func (q *Queries) FindCellFiles(ctx context.Context, arg FindCellFilesParams) ([]FindCellFilesRow, error) {
+	rows, err := q.db.Query(ctx, findCellFiles, arg.Sha256, arg.OriginalSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FindCellFilesRow
+	for rows.Next() {
+		var i FindCellFilesRow
+		if err := rows.Scan(
+			&i.Operator,
+			&i.StateDate,
+			&i.Received,
+			&i.Name,
+			&i.Sha256,
+			&i.OriginalSha256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getStation = `-- name: GetStation :many
 SELECT s.id, s.name, s.operator, s.code, s.east, s.north,
        ST_Y(s.position)::float8 AS latitude, ST_X(s.position)::float8 AS longitude,
@@ -189,6 +274,39 @@ func (q *Queries) GetStation(ctx context.Context, arg GetStationParams) ([]GetSt
 	return items, nil
 }
 
+const insertCellFile = `-- name: InsertCellFile :one
+INSERT INTO cell_file (operator, state_date, received, name, sha256, original_sha256, rows, cells)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id
+`
+
+type InsertCellFileParams struct {
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
+	Name           string
+	Sha256         string
+	OriginalSha256 string
+	Rows           int32
+	Cells          int32
+}
+
+func (q *Queries) InsertCellFile(ctx context.Context, arg InsertCellFileParams) (int64, error) {
+	row := q.db.QueryRow(ctx, insertCellFile,
+		arg.Operator,
+		arg.StateDate,
+		arg.Received,
+		arg.Name,
+		arg.Sha256,
+		arg.OriginalSha256,
+		arg.Rows,
+		arg.Cells,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertNewStations = `-- name: InsertNewStations :execrows
 INSERT INTO station (name, operator, code, east, north, first_seen)
 SELECT i.name, i.operator, i.code, i.east, i.north, $1
@@ -225,6 +343,58 @@ func (q *Queries) InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) 
 	return err
 }
 
+const latestCellFiles = `-- name: LatestCellFiles :many
+
+SELECT operator, state_date, received, name, sha256, original_sha256, rows, cells
+FROM current_cell_file
+ORDER BY operator
+`
+
+type LatestCellFilesRow struct {
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
+	Name           string
+	Sha256         string
+	OriginalSha256 string
+	Rows           int32
+	Cells          int32
+}
+
+// The queries below are the API's, read as the stations' are. The cells are
+// those of each operator's latest file, linked to the sites of the latest
+// snapshot by cell_site (decision 44).
+// Each operator's latest file: the latest state, then day received. An
+// operator without a file has no row.
+func (q *Queries) LatestCellFiles(ctx context.Context) ([]LatestCellFilesRow, error) {
+	rows, err := q.db.Query(ctx, latestCellFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestCellFilesRow
+	for rows.Next() {
+		var i LatestCellFilesRow
+		if err := rows.Scan(
+			&i.Operator,
+			&i.StateDate,
+			&i.Received,
+			&i.Name,
+			&i.Sha256,
+			&i.OriginalSha256,
+			&i.Rows,
+			&i.Cells,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const latestSnapshot = `-- name: LatestSnapshot :many
 
 SELECT published_at, sha256, sites
@@ -253,6 +423,114 @@ func (q *Queries) LatestSnapshot(ctx context.Context) ([]LatestSnapshotRow, erro
 	for rows.Next() {
 		var i LatestSnapshotRow
 		if err := rows.Scan(&i.PublishedAt, &i.Sha256, &i.Sites); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCellFiles = `-- name: ListCellFiles :many
+
+SELECT operator, state_date, received, name, sha256, original_sha256, rows, cells, loaded_at
+FROM cell_file
+ORDER BY operator, state_date, received
+`
+
+type ListCellFilesRow struct {
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
+	Name           string
+	Sha256         string
+	OriginalSha256 string
+	Rows           int32
+	Cells          int32
+	LoadedAt       time.Time
+}
+
+// The cells of OFCOM's antenna database, file by file (decision 46).
+// Every file loaded, by operator, then state and day received.
+func (q *Queries) ListCellFiles(ctx context.Context) ([]ListCellFilesRow, error) {
+	rows, err := q.db.Query(ctx, listCellFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCellFilesRow
+	for rows.Next() {
+		var i ListCellFilesRow
+		if err := rows.Scan(
+			&i.Operator,
+			&i.StateDate,
+			&i.Received,
+			&i.Name,
+			&i.Sha256,
+			&i.OriginalSha256,
+			&i.Rows,
+			&i.Cells,
+			&i.LoadedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCellFilesPage = `-- name: ListCellFilesPage :many
+SELECT operator, state_date, received, name, sha256, original_sha256, rows, cells,
+       count(*) OVER () AS total
+FROM cell_file
+ORDER BY operator, state_date DESC, received DESC
+LIMIT $2 OFFSET $1
+`
+
+type ListCellFilesPageParams struct {
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListCellFilesPageRow struct {
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
+	Name           string
+	Sha256         string
+	OriginalSha256 string
+	Rows           int32
+	Cells          int32
+	Total          int64
+}
+
+// The files loaded, by operator, then the latest state and day received
+// first, with how many there are in all.
+func (q *Queries) ListCellFilesPage(ctx context.Context, arg ListCellFilesPageParams) ([]ListCellFilesPageRow, error) {
+	rows, err := q.db.Query(ctx, listCellFilesPage, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCellFilesPageRow
+	for rows.Next() {
+		var i ListCellFilesPageRow
+		if err := rows.Scan(
+			&i.Operator,
+			&i.StateDate,
+			&i.Received,
+			&i.Name,
+			&i.Sha256,
+			&i.OriginalSha256,
+			&i.Rows,
+			&i.Cells,
+			&i.Total,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -463,6 +741,102 @@ func (q *Queries) ListSnapshotsPage(ctx context.Context, arg ListSnapshotsPagePa
 	return items, nil
 }
 
+const listStationCells = `-- name: ListStationCells :many
+SELECT cc.file_operator, cc.file_name, cc.state_date, cc.received, cc.file_id, cc.sheet_row, cc.address, cc.note, cc.code, cc.station_code, cc.cell_code, cc.unit, cc.standard, cc.technology, cc.operator, cc.frequency_khz, cc.band, cc.east, cc.north, cc.latitude, cc.longitude, cc.azimuth, cc.horizontal_diagram, cc.vertical_diagram, cc.height, cc.altitude, cc.canton, cc.commissioned, cc.adaptive, cc.power_lock, cc.sub_arrays, cc.pci, cc.start_of_operation, cc.installation_limit_value, cc.data_sheet_date, cc.data_sheet_exemption, cc.kind, site.distance::float8 AS distance, count(*) OVER () AS total
+FROM current_cell cc
+CROSS JOIN LATERAL cell_site(cc.file_operator, cc.station_code, cc.east, cc.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+WHERE cc.file_operator = $1::text
+  AND cc.station_code = $2::text
+  AND site.station_id = $3::bigint
+ORDER BY cc.sheet_row
+LIMIT $5 OFFSET $4
+`
+
+type ListStationCellsParams struct {
+	Operator  string
+	Code      string
+	StationID int64
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListStationCellsRow struct {
+	CurrentCell CurrentCell
+	Distance    float64
+	Total       int64
+}
+
+// The cells whose site is the given one, by row in their file, with their
+// distance to it on the LV95 grid, in metres, and how many there are in all.
+// Only the cells of the site's operator and code can be its own: the index
+// on the code finds them, and cell_site keeps those whose nearest site it is.
+func (q *Queries) ListStationCells(ctx context.Context, arg ListStationCellsParams) ([]ListStationCellsRow, error) {
+	rows, err := q.db.Query(ctx, listStationCells,
+		arg.Operator,
+		arg.Code,
+		arg.StationID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStationCellsRow
+	for rows.Next() {
+		var i ListStationCellsRow
+		if err := rows.Scan(
+			&i.CurrentCell.FileOperator,
+			&i.CurrentCell.FileName,
+			&i.CurrentCell.StateDate,
+			&i.CurrentCell.Received,
+			&i.CurrentCell.FileID,
+			&i.CurrentCell.SheetRow,
+			&i.CurrentCell.Address,
+			&i.CurrentCell.Note,
+			&i.CurrentCell.Code,
+			&i.CurrentCell.StationCode,
+			&i.CurrentCell.CellCode,
+			&i.CurrentCell.Unit,
+			&i.CurrentCell.Standard,
+			&i.CurrentCell.Technology,
+			&i.CurrentCell.Operator,
+			&i.CurrentCell.FrequencyKhz,
+			&i.CurrentCell.Band,
+			&i.CurrentCell.East,
+			&i.CurrentCell.North,
+			&i.CurrentCell.Latitude,
+			&i.CurrentCell.Longitude,
+			&i.CurrentCell.Azimuth,
+			&i.CurrentCell.HorizontalDiagram,
+			&i.CurrentCell.VerticalDiagram,
+			&i.CurrentCell.Height,
+			&i.CurrentCell.Altitude,
+			&i.CurrentCell.Canton,
+			&i.CurrentCell.Commissioned,
+			&i.CurrentCell.Adaptive,
+			&i.CurrentCell.PowerLock,
+			&i.CurrentCell.SubArrays,
+			&i.CurrentCell.Pci,
+			&i.CurrentCell.StartOfOperation,
+			&i.CurrentCell.InstallationLimitValue,
+			&i.CurrentCell.DataSheetDate,
+			&i.CurrentCell.DataSheetExemption,
+			&i.CurrentCell.Kind,
+			&i.Distance,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStationStates = `-- name: ListStationStates :many
 SELECT valid_from, valid_to, kind, power_class, technologies, adaptive,
        permit_type, permit_date, installation_limit_value,
@@ -563,6 +937,275 @@ func (q *Queries) OpenNewStates(ctx context.Context, publishedAt time.Time) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const searchCellsAround = `-- name: SearchCellsAround :many
+SELECT cc.file_operator, cc.file_name, cc.state_date, cc.received, cc.file_id, cc.sheet_row, cc.address, cc.note, cc.code, cc.station_code, cc.cell_code, cc.unit, cc.standard, cc.technology, cc.operator, cc.frequency_khz, cc.band, cc.east, cc.north, cc.latitude, cc.longitude, cc.azimuth, cc.horizontal_diagram, cc.vertical_diagram, cc.height, cc.altitude, cc.canton, cc.commissioned, cc.adaptive, cc.power_lock, cc.sub_arrays, cc.pci, cc.start_of_operation, cc.installation_limit_value, cc.data_sheet_date, cc.data_sheet_exemption, cc.kind,
+       -- When no_site is not empty, the cell has no site, and the four before it
+       -- mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site,
+       page.from_center, page.total
+FROM (
+    SELECT c.file_id, c.sheet_row,
+           ST_Distance(c.position::geography, center.point)::float8 AS from_center,
+           count(*) OVER () AS total
+    FROM cell c
+    JOIN current_cell_file f ON f.id = c.file_id
+    CROSS JOIN (
+        SELECT ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography AS point
+    ) center
+    WHERE ST_DWithin(c.position::geography, center.point, $3::float8)
+      AND (cardinality($4::text[]) = 0 OR f.operator = ANY ($4::text[]))
+      AND (cardinality($5::text[]) = 0 OR c.band = ANY ($5::text[]))
+      AND (cardinality($6::text[]) = 0 OR c.technology = ANY ($6::text[]))
+      AND (cardinality($7::text[]) = 0 OR c.kind = ANY ($7::text[]))
+    ORDER BY from_center, f.operator, c.sheet_row
+    LIMIT $9 OFFSET $8
+) page
+JOIN current_cell cc ON cc.file_id = page.file_id AND cc.sheet_row = page.sheet_row
+CROSS JOIN LATERAL cell_site(cc.file_operator, cc.station_code, cc.east, cc.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+ORDER BY page.from_center, cc.file_operator, cc.sheet_row
+`
+
+type SearchCellsAroundParams struct {
+	Longitude    float64
+	Latitude     float64
+	Radius       float64
+	Operators    []string
+	Bands        []string
+	Technologies []string
+	Kinds        []string
+	RowOffset    int32
+	RowLimit     int32
+}
+
+type SearchCellsAroundRow struct {
+	CurrentCell  CurrentCell
+	StationName  string
+	StationEast  float64
+	StationNorth float64
+	Distance     float64
+	NoSite       string
+	FromCenter   float64
+	Total        int64
+}
+
+// The cells whose own position is within a distance of a point in WGS84,
+// nearest first, then by operator and row in their file, that match every
+// filter as in SearchCellsInBox. Distances are in metres, on the ellipsoid.
+func (q *Queries) SearchCellsAround(ctx context.Context, arg SearchCellsAroundParams) ([]SearchCellsAroundRow, error) {
+	rows, err := q.db.Query(ctx, searchCellsAround,
+		arg.Longitude,
+		arg.Latitude,
+		arg.Radius,
+		arg.Operators,
+		arg.Bands,
+		arg.Technologies,
+		arg.Kinds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchCellsAroundRow
+	for rows.Next() {
+		var i SearchCellsAroundRow
+		if err := rows.Scan(
+			&i.CurrentCell.FileOperator,
+			&i.CurrentCell.FileName,
+			&i.CurrentCell.StateDate,
+			&i.CurrentCell.Received,
+			&i.CurrentCell.FileID,
+			&i.CurrentCell.SheetRow,
+			&i.CurrentCell.Address,
+			&i.CurrentCell.Note,
+			&i.CurrentCell.Code,
+			&i.CurrentCell.StationCode,
+			&i.CurrentCell.CellCode,
+			&i.CurrentCell.Unit,
+			&i.CurrentCell.Standard,
+			&i.CurrentCell.Technology,
+			&i.CurrentCell.Operator,
+			&i.CurrentCell.FrequencyKhz,
+			&i.CurrentCell.Band,
+			&i.CurrentCell.East,
+			&i.CurrentCell.North,
+			&i.CurrentCell.Latitude,
+			&i.CurrentCell.Longitude,
+			&i.CurrentCell.Azimuth,
+			&i.CurrentCell.HorizontalDiagram,
+			&i.CurrentCell.VerticalDiagram,
+			&i.CurrentCell.Height,
+			&i.CurrentCell.Altitude,
+			&i.CurrentCell.Canton,
+			&i.CurrentCell.Commissioned,
+			&i.CurrentCell.Adaptive,
+			&i.CurrentCell.PowerLock,
+			&i.CurrentCell.SubArrays,
+			&i.CurrentCell.Pci,
+			&i.CurrentCell.StartOfOperation,
+			&i.CurrentCell.InstallationLimitValue,
+			&i.CurrentCell.DataSheetDate,
+			&i.CurrentCell.DataSheetExemption,
+			&i.CurrentCell.Kind,
+			&i.StationName,
+			&i.StationEast,
+			&i.StationNorth,
+			&i.Distance,
+			&i.NoSite,
+			&i.FromCenter,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchCellsInBox = `-- name: SearchCellsInBox :many
+SELECT cc.file_operator, cc.file_name, cc.state_date, cc.received, cc.file_id, cc.sheet_row, cc.address, cc.note, cc.code, cc.station_code, cc.cell_code, cc.unit, cc.standard, cc.technology, cc.operator, cc.frequency_khz, cc.band, cc.east, cc.north, cc.latitude, cc.longitude, cc.azimuth, cc.horizontal_diagram, cc.vertical_diagram, cc.height, cc.altitude, cc.canton, cc.commissioned, cc.adaptive, cc.power_lock, cc.sub_arrays, cc.pci, cc.start_of_operation, cc.installation_limit_value, cc.data_sheet_date, cc.data_sheet_exemption, cc.kind,
+       -- When no_site is not empty, the cell has no site, and the four before it
+       -- mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site,
+       page.total
+FROM (
+    SELECT c.file_id, c.sheet_row, count(*) OVER () AS total
+    FROM cell c
+    JOIN current_cell_file f ON f.id = c.file_id
+    -- As for the stations: the index finds the boxes that overlap, and the
+    -- coordinates then decide exactly.
+    WHERE c.position && ST_MakeEnvelope($1::float8, $2::float8, $3::float8, $4::float8, 4326)
+      AND ST_X(c.position) BETWEEN $1::float8 AND $3::float8
+      AND ST_Y(c.position) BETWEEN $2::float8 AND $4::float8
+      AND (cardinality($5::text[]) = 0 OR f.operator = ANY ($5::text[]))
+      AND (cardinality($6::text[]) = 0 OR c.band = ANY ($6::text[]))
+      AND (cardinality($7::text[]) = 0 OR c.technology = ANY ($7::text[]))
+      AND (cardinality($8::text[]) = 0 OR c.kind = ANY ($8::text[]))
+    ORDER BY f.operator, c.sheet_row
+    LIMIT $10 OFFSET $9
+) page
+JOIN current_cell cc ON cc.file_id = page.file_id AND cc.sheet_row = page.sheet_row
+CROSS JOIN LATERAL cell_site(cc.file_operator, cc.station_code, cc.east, cc.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+ORDER BY cc.file_operator, cc.sheet_row
+`
+
+type SearchCellsInBoxParams struct {
+	West         float64
+	South        float64
+	East         float64
+	North        float64
+	Operators    []string
+	Bands        []string
+	Technologies []string
+	Kinds        []string
+	RowOffset    int32
+	RowLimit     int32
+}
+
+type SearchCellsInBoxRow struct {
+	CurrentCell  CurrentCell
+	StationName  string
+	StationEast  float64
+	StationNorth float64
+	Distance     float64
+	NoSite       string
+	Total        int64
+}
+
+// The cells whose own position is inside a rectangle in WGS84, edges
+// included, that match every filter, by operator, then row in their file. An
+// empty filter matches every cell; a cell without a band or a technology
+// matches only a filter left empty. Each comes with its site, or why it has
+// none: cell_site runs for the page's cells only.
+func (q *Queries) SearchCellsInBox(ctx context.Context, arg SearchCellsInBoxParams) ([]SearchCellsInBoxRow, error) {
+	rows, err := q.db.Query(ctx, searchCellsInBox,
+		arg.West,
+		arg.South,
+		arg.East,
+		arg.North,
+		arg.Operators,
+		arg.Bands,
+		arg.Technologies,
+		arg.Kinds,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchCellsInBoxRow
+	for rows.Next() {
+		var i SearchCellsInBoxRow
+		if err := rows.Scan(
+			&i.CurrentCell.FileOperator,
+			&i.CurrentCell.FileName,
+			&i.CurrentCell.StateDate,
+			&i.CurrentCell.Received,
+			&i.CurrentCell.FileID,
+			&i.CurrentCell.SheetRow,
+			&i.CurrentCell.Address,
+			&i.CurrentCell.Note,
+			&i.CurrentCell.Code,
+			&i.CurrentCell.StationCode,
+			&i.CurrentCell.CellCode,
+			&i.CurrentCell.Unit,
+			&i.CurrentCell.Standard,
+			&i.CurrentCell.Technology,
+			&i.CurrentCell.Operator,
+			&i.CurrentCell.FrequencyKhz,
+			&i.CurrentCell.Band,
+			&i.CurrentCell.East,
+			&i.CurrentCell.North,
+			&i.CurrentCell.Latitude,
+			&i.CurrentCell.Longitude,
+			&i.CurrentCell.Azimuth,
+			&i.CurrentCell.HorizontalDiagram,
+			&i.CurrentCell.VerticalDiagram,
+			&i.CurrentCell.Height,
+			&i.CurrentCell.Altitude,
+			&i.CurrentCell.Canton,
+			&i.CurrentCell.Commissioned,
+			&i.CurrentCell.Adaptive,
+			&i.CurrentCell.PowerLock,
+			&i.CurrentCell.SubArrays,
+			&i.CurrentCell.Pci,
+			&i.CurrentCell.StartOfOperation,
+			&i.CurrentCell.InstallationLimitValue,
+			&i.CurrentCell.DataSheetDate,
+			&i.CurrentCell.DataSheetExemption,
+			&i.CurrentCell.Kind,
+			&i.StationName,
+			&i.StationEast,
+			&i.StationNorth,
+			&i.Distance,
+			&i.NoSite,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const searchStationsAround = `-- name: SearchStationsAround :many

@@ -72,6 +72,27 @@ func TestTheImportsRoleLoadsSnapshots(t *testing.T) {
 	}
 }
 
+// The import's role adds files of cells, and lists those loaded.
+func TestTheImportsRoleLoadsCells(t *testing.T) {
+	_, address := storetest.Open(t)
+	ingest, err := store.Open(context.Background(), asRole(t, address, "swisscoverage_ingest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ingest.Close()
+
+	loadWorkbook(t, ingest, ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
+		storetest.Cell("BIFO 1A", 2676878, 1246069))
+	file, parsed := storetest.Workbook(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
+		storetest.Cell("BIFO 1A", 2676878, 1246069))
+	if _, err := ingest.LoadCellFile(context.Background(), file, parsed); !errors.Is(err, store.ErrFileAlreadyLoaded) {
+		t.Errorf("loaded twice: got %v", err)
+	}
+	if files, err := ingest.CellFiles(context.Background()); err != nil || len(files) != 1 {
+		t.Errorf("files: got %d and %v, want 1", len(files), err)
+	}
+}
+
 // The import's role cannot change what is recorded, other than ending a
 // period, nor the schema.
 func TestTheImportsRoleRewritesNothing(t *testing.T) {
@@ -93,11 +114,31 @@ func TestTheImportsRoleRewritesNothing(t *testing.T) {
 	)
 }
 
+// Nor can it change or remove a file of cells, or a cell, once added.
+func TestTheImportsRoleRewritesNoCell(t *testing.T) {
+	database, address := storetest.Open(t)
+	loadWorkbook(t, database, ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
+		storetest.Cell("BIFO 1A", 2676878, 1246069))
+
+	refused(t, address, "swisscoverage_ingest",
+		`UPDATE cell_file SET rows = 0`,
+		`UPDATE cell SET band = '700'`,
+		`DELETE FROM cell`,
+		`DELETE FROM cell_file`,
+		`TRUNCATE cell`,
+		`SELECT count(*) FROM cell`,
+		`DROP VIEW current_cell`,
+		`DROP FUNCTION cell_site`,
+	)
+}
+
 // The API's role reads everything the API serves, and writes nothing, even on
 // a connection that is not read-only.
 func TestTheAPIsRoleOnlyReads(t *testing.T) {
 	database, address := storetest.Open(t)
 	load(t, database, storetest.Day1, bifo, dibh)
+	loadWorkbook(t, database, ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
+		storetest.Cell("BIFO 1A", bifo.LV95.East, bifo.LV95.North))
 
 	api, err := store.OpenReadOnly(context.Background(), asRole(t, address, "swisscoverage_api"), time.Second)
 	if err != nil {
@@ -125,6 +166,20 @@ func TestTheAPIsRoleOnlyReads(t *testing.T) {
 	if _, err := api.SnapshotPage(ctx, store.Page{Limit: 10}); err != nil {
 		t.Errorf("snapshots: %v", err)
 	}
+	if cells, _, err := api.StationCells(ctx, site, store.Page{Limit: 10}); err != nil || len(cells.Cells) != 1 {
+		t.Errorf("a station's cells: got %d and %v, want 1", len(cells.Cells), err)
+	}
+	if _, err := api.SearchCells(ctx, store.CellSearch{Around: around, Page: store.Page{Limit: 10}}); err != nil {
+		t.Errorf("cells around a point: %v", err)
+	}
+	box := &store.Box{West: 5, South: 45, East: 11, North: 48.5}
+	if found, err := api.SearchCells(ctx, store.CellSearch{Box: box, Page: store.Page{Limit: 10}}); err != nil ||
+		len(found.Cells) != 1 || found.Cells[0].Station == nil {
+		t.Errorf("cells in a box: got %+v and %v, want 1 with its site", found.Cells, err)
+	}
+	if files, err := api.CellFilePage(ctx, store.Page{Limit: 10}); err != nil || files.Total != 1 {
+		t.Errorf("files of cells: got %+v and %v, want 1", files, err)
+	}
 
 	refused(t, address, "swisscoverage_api",
 		`INSERT INTO snapshot (published_at, sha256, sites) VALUES (now(), repeat('0', 64), 0)`,
@@ -132,5 +187,12 @@ func TestTheAPIsRoleOnlyReads(t *testing.T) {
 		`DELETE FROM station`,
 		`SELECT count(*) FROM incoming_station`,
 		`CREATE TABLE another (id integer)`,
+		`INSERT INTO cell_file (operator, state_date, received, name, sha256, original_sha256, rows, cells)
+		 VALUES ('salt', '2026-12-01', '2026-12-01', 'x', repeat('0', 64), repeat('1', 64), 0, 0)`,
+		`INSERT INTO cell (file_id, sheet_row, address, note, code, station_code, cell_code, east, north,
+		                   horizontal_diagram, vertical_diagram, canton, kind)
+		 SELECT id, 99, '', '', '', '', '', 2600000, 1200000, '', '', '', 'unknown' FROM cell_file`,
+		`UPDATE cell SET band = '700'`,
+		`DELETE FROM cell_file`,
 	)
 }

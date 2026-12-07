@@ -220,3 +220,143 @@ SELECT 'technology'::text, technology, count(*)
 FROM station_state st, unnest(st.technologies) AS technology
 WHERE st.valid_to IS NULL
 GROUP BY technology;
+
+-- The cells of OFCOM's antenna database, file by file (decision 46).
+
+-- name: ListCellFiles :many
+-- Every file loaded, by operator, then state and day received.
+SELECT operator, state_date, received, name, sha256, original_sha256, rows, cells, loaded_at
+FROM cell_file
+ORDER BY operator, state_date, received;
+
+-- name: FindCellFiles :many
+-- The files loaded that a checksum of the archived file or of the original
+-- names.
+SELECT operator, state_date, received, name, sha256, original_sha256
+FROM cell_file
+WHERE sha256 IN (@sha256::text, @original_sha256::text)
+   OR original_sha256 IN (@sha256::text, @original_sha256::text)
+ORDER BY operator, state_date, received;
+
+-- name: InsertCellFile :one
+INSERT INTO cell_file (operator, state_date, received, name, sha256, original_sha256, rows, cells)
+VALUES (@operator, @state_date, @received, @name, @sha256, @original_sha256, @rows, @cells)
+RETURNING id;
+
+-- name: CopyCells :copyfrom
+INSERT INTO cell (
+    file_id, sheet_row, address, note, code, station_code, cell_code,
+    unit, standard, technology, operator, frequency_khz, band, east, north,
+    azimuth, horizontal_diagram, vertical_diagram, height, altitude, canton,
+    commissioned, adaptive, power_lock, sub_arrays, pci, start_of_operation,
+    installation_limit_value, data_sheet_date, data_sheet_exemption, kind
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+    $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31
+);
+
+-- The queries below are the API's, read as the stations' are. The cells are
+-- those of each operator's latest file, linked to the sites of the latest
+-- snapshot by cell_site (decision 44).
+
+-- name: LatestCellFiles :many
+-- Each operator's latest file: the latest state, then day received. An
+-- operator without a file has no row.
+SELECT operator, state_date, received, name, sha256, original_sha256, rows, cells
+FROM current_cell_file
+ORDER BY operator;
+
+-- name: ListCellFilesPage :many
+-- The files loaded, by operator, then the latest state and day received
+-- first, with how many there are in all.
+SELECT operator, state_date, received, name, sha256, original_sha256, rows, cells,
+       count(*) OVER () AS total
+FROM cell_file
+ORDER BY operator, state_date DESC, received DESC
+LIMIT @row_limit OFFSET @row_offset;
+
+-- name: ListStationCells :many
+-- The cells whose site is the given one, by row in their file, with their
+-- distance to it on the LV95 grid, in metres, and how many there are in all.
+-- Only the cells of the site's operator and code can be its own: the index
+-- on the code finds them, and cell_site keeps those whose nearest site it is.
+SELECT sqlc.embed(cc), site.distance::float8 AS distance, count(*) OVER () AS total
+FROM current_cell cc
+CROSS JOIN LATERAL cell_site(cc.file_operator, cc.station_code, cc.east, cc.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+WHERE cc.file_operator = @operator::text
+  AND cc.station_code = @code::text
+  AND site.station_id = @station_id::bigint
+ORDER BY cc.sheet_row
+LIMIT @row_limit OFFSET @row_offset;
+
+-- name: SearchCellsInBox :many
+-- The cells whose own position is inside a rectangle in WGS84, edges
+-- included, that match every filter, by operator, then row in their file. An
+-- empty filter matches every cell; a cell without a band or a technology
+-- matches only a filter left empty. Each comes with its site, or why it has
+-- none: cell_site runs for the page's cells only.
+SELECT sqlc.embed(cc),
+       -- When no_site is not empty, the cell has no site, and the four before it
+       -- mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site,
+       page.total
+FROM (
+    SELECT c.file_id, c.sheet_row, count(*) OVER () AS total
+    FROM cell c
+    JOIN current_cell_file f ON f.id = c.file_id
+    -- As for the stations: the index finds the boxes that overlap, and the
+    -- coordinates then decide exactly.
+    WHERE c.position && ST_MakeEnvelope(@west::float8, @south::float8, @east::float8, @north::float8, 4326)
+      AND ST_X(c.position) BETWEEN @west::float8 AND @east::float8
+      AND ST_Y(c.position) BETWEEN @south::float8 AND @north::float8
+      AND (cardinality(@operators::text[]) = 0 OR f.operator = ANY (@operators::text[]))
+      AND (cardinality(@bands::text[]) = 0 OR c.band = ANY (@bands::text[]))
+      AND (cardinality(@technologies::text[]) = 0 OR c.technology = ANY (@technologies::text[]))
+      AND (cardinality(@kinds::text[]) = 0 OR c.kind = ANY (@kinds::text[]))
+    ORDER BY f.operator, c.sheet_row
+    LIMIT @row_limit OFFSET @row_offset
+) page
+JOIN current_cell cc ON cc.file_id = page.file_id AND cc.sheet_row = page.sheet_row
+CROSS JOIN LATERAL cell_site(cc.file_operator, cc.station_code, cc.east, cc.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+ORDER BY cc.file_operator, cc.sheet_row;
+
+-- name: SearchCellsAround :many
+-- The cells whose own position is within a distance of a point in WGS84,
+-- nearest first, then by operator and row in their file, that match every
+-- filter as in SearchCellsInBox. Distances are in metres, on the ellipsoid.
+SELECT sqlc.embed(cc),
+       -- When no_site is not empty, the cell has no site, and the four before it
+       -- mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site,
+       page.from_center, page.total
+FROM (
+    SELECT c.file_id, c.sheet_row,
+           ST_Distance(c.position::geography, center.point)::float8 AS from_center,
+           count(*) OVER () AS total
+    FROM cell c
+    JOIN current_cell_file f ON f.id = c.file_id
+    CROSS JOIN (
+        SELECT ST_SetSRID(ST_MakePoint(@longitude::float8, @latitude::float8), 4326)::geography AS point
+    ) center
+    WHERE ST_DWithin(c.position::geography, center.point, @radius::float8)
+      AND (cardinality(@operators::text[]) = 0 OR f.operator = ANY (@operators::text[]))
+      AND (cardinality(@bands::text[]) = 0 OR c.band = ANY (@bands::text[]))
+      AND (cardinality(@technologies::text[]) = 0 OR c.technology = ANY (@technologies::text[]))
+      AND (cardinality(@kinds::text[]) = 0 OR c.kind = ANY (@kinds::text[]))
+    ORDER BY from_center, f.operator, c.sheet_row
+    LIMIT @row_limit OFFSET @row_offset
+) page
+JOIN current_cell cc ON cc.file_id = page.file_id AND cc.sheet_row = page.sheet_row
+CROSS JOIN LATERAL cell_site(cc.file_operator, cc.station_code, cc.east, cc.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+ORDER BY page.from_center, cc.file_operator, cc.sheet_row;
