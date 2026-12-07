@@ -94,7 +94,7 @@ Warnings do not change the exit status: **read the first line**.
 ```sh
 export DATABASE_URL=postgres://swisscoverage:swisscoverage@127.0.0.1:54320/swisscoverage
 go run -C backend ./cmd/swisscoverage migrate
-go run -C backend ./cmd/swisscoverage ingest   # downloads each snapshot once, from the archive
+go run -C backend ./cmd/swisscoverage ingest   # downloads each snapshot and antenna file once, from the archive
 go run -C backend ./cmd/swisscoverage serve    # Serving the API on http://127.0.0.1:8080/v1/
 ```
 
@@ -116,8 +116,8 @@ curl -sS http://127.0.0.1:8080/readyz   # ok, or 503 when the database is down
 ```
 
 A wrong or unknown parameter answers 422. `serve` only reads: its connections
-refuse every write. The cells' answers are empty lists, every operator with
-`null`, until the antenna files are loaded.
+refuse every write. Before `ingest` loads an antenna file, the cells' answers
+are empty lists, with every operator `null`.
 
 #### Website
 
