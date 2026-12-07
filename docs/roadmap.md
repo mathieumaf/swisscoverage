@@ -5,43 +5,56 @@ was made is in [decisions.md](decisions.md).
 
 ## At a glance
 
-| Version   | Goal                                                      | Status                                       |
-| --------- | --------------------------------------------------------- | -------------------------------------------- |
-| **0.1**   | OFCOM's public file on a map, behind a public API         | **Done.** Online since 30 Nov 2026, `v0.1.0` |
-| **0.2**   | MCP server, visible history, statistics                   | **Next:** step 7                             |
-| **1.0**   | Detailed data from OFCOM's antenna database: cells, bands | **Started:** steps 11 to 13 done             |
-| **Later** | Estimated coverage, speed tests, community features       | Not planned                                  |
+Milestones carry names, not version numbers: release-please numbers each
+release from the commits
+([decision 39](decisions.md#39-releases-by-release-please-one-version)), and
+1.0 is the stable API
+([decision 42](decisions.md#42-milestones-have-names-10-is-a-stable-api)).
 
-- **Next:** [step 7](#step-7-mcp-server), the MCP server.
-- **Alongside:** [step 14](#step-14-cells-in-the-database-and-the-api), the
-  cells in the database and the API.
+| When      | Milestone            | Goal                                                              | Steps       |
+| --------- | -------------------- | ----------------------------------------------------------------- | ----------- |
+| Done      | **Public map**       | OFCOM's public file on a map, behind a public API                 | 1 to 6, 10  |
+| Done      | **Antenna files**    | OFCOM's antenna database documented, archived and parsed          | 11 to 13    |
+| **Now**   | **Cells**            | Cells and bands from the files OFCOM sent, in the API and the map | 14, 15      |
+| **Next**  | **History**          | What changed, and statistics over time                            | 8, 9        |
+| **Next**  | **MCP server**       | AI assistants query the same data, cells included                 | 7           |
+| **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
+| **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
+
+- **Now:** [step 14](#step-14-cells-in-the-database-and-the-api), the cells in
+  the database and the API.
 - **Waiting on OFCOM:** Salt's file, Sunrise's six empty columns, and columns
   AB to AG, asked again on 5 Dec 2026. Power (K) and correction factor (W)
   wait for a judgment of the Federal Administrative Court. Details in
-  [data-sources.md](data-sources.md).
+  [data-sources.md](data-sources.md). None of it blocks a milestone.
 
-Version numbers name milestones. Release numbers follow the commit titles
-([decision 39](decisions.md)), so a `0.3.0` may ship before 1.0.
+The maintainer merges release-please's pull request when a step changes what
+users see, or when fixes are worth shipping. The released versions and what
+each holds are in [CHANGELOG.md](../CHANGELOG.md).
 
 ## All steps
 
-| #   | Step                                  | Version | Status   |
-| --- | ------------------------------------- | ------- | -------- |
-| 1   | Go foundation: `parse` and the parser | 0.1     | Done     |
-| 2   | Database and import                   | 0.1     | Done     |
-| 3   | Public API                            | 0.1     | Done     |
-| 4   | Website and map                       | 0.1     | Done     |
-| 5   | API documentation page                | 0.1     | Done     |
-| 6   | Online at swisscoverage.ch            | 0.1     | Done     |
-| 7   | MCP server                            | 0.2     | **Next** |
-| 8   | Visible history                       | 0.2     | Planned  |
-| 9   | Statistics and downloads              | 0.2     | Planned  |
-| 10  | Releases with release-please          | 0.2     | Done     |
-| 11  | Antenna database documented           | 1.0     | Done     |
-| 12  | Antenna database archived             | 1.0     | Done     |
-| 13  | Parser for the antenna database       | 1.0     | Done     |
-| 14  | Cells in the database and the API     | 1.0     | Planned  |
-| 15  | Cells on the map                      | 1.0     | Planned  |
+Numbers never change, since pull requests and commits cite them; the order
+below is the order of work.
+
+| #   | Step                                  | Milestone     | Status  |
+| --- | ------------------------------------- | ------------- | ------- |
+| 1   | Go foundation: `parse` and the parser | Public map    | Done    |
+| 2   | Database and import                   | Public map    | Done    |
+| 3   | Public API                            | Public map    | Done    |
+| 4   | Website and map                       | Public map    | Done    |
+| 5   | API documentation page                | Public map    | Done    |
+| 6   | Online at swisscoverage.ch            | Public map    | Done    |
+| 10  | Releases with release-please          | Public map    | Done    |
+| 11  | Antenna database documented           | Antenna files | Done    |
+| 12  | Antenna database archived             | Antenna files | Done    |
+| 13  | Parser for the antenna database       | Antenna files | Done    |
+| 14  | Cells in the database and the API     | Cells         | **Now** |
+| 15  | Cells on the map                      | Cells         | Planned |
+| 8   | Visible history                       | History       | Planned |
+| 9   | Statistics and downloads              | History       | Planned |
+| 7   | MCP server                            | MCP server    | Planned |
+| 16  | Stable API                            | Stable API    | Planned |
 
 What each finished step added, measured and proved is in its pull requests
 and in [CHANGELOG.md](../CHANGELOG.md).
@@ -51,31 +64,6 @@ and in [CHANGELOG.md](../CHANGELOG.md).
 Each step is one pull request, or a short series. It is done when its "Done
 when" is true on `main`, and the pull request that finishes it updates this
 page.
-
-### Step 7. MCP server
-
-- **Adds:** the `mcp` command, with a client generated from `openapi.json`; a
-  test that fails if `internal/mcp` imports the API, the store or a database
-  driver; its deployment, without database credentials.
-- **Done when:** an assistant connected over Streamable HTTP answers "which
-  sites are within 1 km of these coordinates, and from which operators" from
-  live data.
-
-### Step 8. Visible history
-
-- **Adds:** endpoints for what was added, removed or changed between two
-  dates; the deployment map on the website.
-- **Done when:** the site shows, for any period since the archive started,
-  the sites that appeared, disappeared or changed.
-
-### Step 9. Statistics and downloads
-
-- **Adds:** charts per operator and technology over time; downloads of the
-  current data and of each chart's series, in open formats.
-- **Decides:** the source of cantons and municipalities. It goes into
-  [data-sources.md](data-sources.md) before any code uses it.
-- **Done when:** each chart's series can be downloaded, every value with the
-  snapshot it comes from.
 
 ### Step 14. Cells in the database and the API
 
@@ -102,10 +90,45 @@ page.
   points, with the date of their file, and the map says when an operator's
   data is missing.
 
-**Rule for 1.0:** nothing of the detailed data reaches the API or the website
-before Salt's file is in, unless each of them says that Salt's data is
-missing. A map of two
-operators out of three, shown without saying so, would mislead.
+**Rule for the cells:** the API and the website say, wherever they show
+cells, which operators have none, Salt included until its file is in. A map of
+two operators out of three, shown without saying so, would mislead.
+
+### Step 8. Visible history
+
+- **Adds:** endpoints for what was added, removed or changed between two
+  dates; the deployment map on the website.
+- **Done when:** the site shows, for any period since the archive started,
+  the sites that appeared, disappeared or changed.
+
+### Step 9. Statistics and downloads
+
+- **Adds:** charts per operator and technology over time; downloads of the
+  current data and of each chart's series, in open formats.
+- **Decides:** the source of cantons and municipalities. It goes into
+  [data-sources.md](data-sources.md) before any code uses it.
+- **Done when:** each chart's series can be downloaded, every value with the
+  snapshot it comes from.
+
+### Step 7. MCP server
+
+- **Adds:** the `mcp` command, with a client generated from `openapi.json`; a
+  test that fails if `internal/mcp` imports the API, the store or a database
+  driver; its deployment, without database credentials.
+- **Done when:** an assistant connected over Streamable HTTP answers "which
+  sites are within 1 km of these coordinates, from which operators, and on
+  which bands" from live data.
+
+### Step 16. Stable API
+
+- **Adds:** a review of `openapi.json` for anything that should not be
+  promised as it is; on the API page, the rule the contract already follows
+  (it may add, never remove or change) and a policy for deprecating a field or
+  an endpoint, with its notice period; `Release-As: 1.0.0` in the step's
+  commit, so that release-please proposes `1.0.0`.
+- **Done when:** the API page says what 1.0 promises and how a change to it
+  is announced. Merging the release pull request that follows releases
+  `v1.0.0`.
 
 ## Later
 

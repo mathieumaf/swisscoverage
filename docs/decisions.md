@@ -57,6 +57,7 @@ copy.
 | 39  | [Releases by release-please, one version](#39-releases-by-release-please-one-version)                    | Releases |
 | 40  | [A cell is its code and frequency, every row kept](#40-a-cell-is-its-code-and-frequency-every-row-kept)  | Data     |
 | 41  | [Antenna files archived without personal names](#41-antenna-files-archived-without-personal-names)       | Data     |
+| 42  | [Milestones have names; 1.0 is a stable API](#42-milestones-have-names-10-is-a-stable-api)               | Releases |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -458,7 +459,8 @@ _5 Dec 2026._ One version `vX.Y.Z` for the whole repository. release-please
 keeps a release pull request open with `CHANGELOG.md`, both charts' `version`
 and the `swisscoverage` chart's `appVersion`; merging it tags the commit and
 its images. Before 1.0, `feat` and breaking changes make a minor version, `fix`
-a patch; 1.0 is a choice, written as `Release-As: 1.0.0` in a commit.
+a patch; 1.0 is a choice, written as `Release-As: 1.0.0` in a commit
+([decision 42](#42-milestones-have-names-10-is-a-stable-api)).
 
 - **Why:** commit titles are already Conventional Commits; no version is typed
   by hand, and the release is reviewed like any change.
@@ -490,3 +492,26 @@ comments, is checked by hand first.
   anyone can still verify the cells.
 - **Revisit when:** OFCOM sends another format, or a part the script does not
   know.
+
+### 42. Milestones have names; 1.0 is a stable API
+
+_7 Dec 2026._ The roadmap names its milestones and orders them as Now, Next
+and Later, without version numbers or dates. The maintainer releases when a
+step changes what users see, or when fixes are worth shipping. 1.0 is
+released when the contract's rule already in force, that `openapi.json` may
+add but never remove or change, is promised on the API page, with a policy
+for deprecations. The cells come before the MCP server, now that Swisscom's
+and Sunrise's files are in.
+
+- **Why:** release-please computes each number from the commits, so a number
+  promised in the roadmap is soon wrong (`0.2.0` was about to ship the
+  workbook parser, while the roadmap called 0.2 the MCP server). In
+  semantic versioning, 1.0 says the public API is stable, not that the data
+  is complete; tying it to Salt's file would make OFCOM set the date. The MCP
+  server built on the API with cells answers more, and is not rewritten
+  after.
+- **Cost:** the roadmap no longer says which number a feature ships in; the
+  changelog does, once released.
+- **Instead of:** version numbers as milestones, merging release pull
+  requests only at a milestone's end, 1.0 waiting on Salt's file.
+- **Revisit when:** someone builds on the API and needs dates.
