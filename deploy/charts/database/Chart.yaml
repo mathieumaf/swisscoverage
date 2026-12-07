@@ -6,7 +6,7 @@ description: >-
   object storage through the Barman Cloud plugin.
 type: application
 # The version of the repository, which release-please sets at each release.
-version: 0.2.0 # x-release-please-version
+version: 0.3.0 # x-release-please-version
 home: https://github.com/mathieumaf/swisscoverage
 sources:
   - https://github.com/mathieumaf/swisscoverage

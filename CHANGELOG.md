@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/mathieumaf/swisscoverage/compare/v0.2.0...v0.3.0) (2026-12-07)
+
+
+### Features
+
+* **api:** serve the cells, per station, by area and per file (step 14) ([#59](https://github.com/mathieumaf/swisscoverage/issues/59)) ([7226b9b](https://github.com/mathieumaf/swisscoverage/commit/7226b9b195cfb070139d6e2831837ce4fda09606))
+* **archive:** read the antenna database deliveries (step 14) ([#53](https://github.com/mathieumaf/swisscoverage/issues/53)) ([9545106](https://github.com/mathieumaf/swisscoverage/commit/95451062d52ac3868e536cb63ca1c5f126f68868))
+* **ingest:** load the cells of OFCOM's antenna files (step 14) ([#58](https://github.com/mathieumaf/swisscoverage/issues/58)) ([ea9aca7](https://github.com/mathieumaf/swisscoverage/commit/ea9aca777989f56a22e730e450090868cc26c284))
+* **ingest:** plan which antenna files to load (step 14) ([#56](https://github.com/mathieumaf/swisscoverage/issues/56)) ([f670c0d](https://github.com/mathieumaf/swisscoverage/commit/f670c0d12731bc01737dac5f2b51492049da3450))
+* **store:** keep the cells of OFCOM's antenna files (step 14) ([#57](https://github.com/mathieumaf/swisscoverage/issues/57)) ([f97bfb4](https://github.com/mathieumaf/swisscoverage/commit/f97bfb4bac4b3f48d7229f18f02be397bad2b168))
+
+
+### Bug Fixes
+
+* **ofcom:** refuse a workbook with a text value over 1,000 characters ([#61](https://github.com/mathieumaf/swisscoverage/issues/61)) ([a40d8d0](https://github.com/mathieumaf/swisscoverage/commit/a40d8d0c88a729f84d00eb318773f63bba30dbd8))
+
 ## [0.2.0](https://github.com/mathieumaf/swisscoverage/compare/v0.1.0...v0.2.0) (2026-12-07)
 
 
