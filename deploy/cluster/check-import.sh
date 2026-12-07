@@ -15,10 +15,10 @@
 # that is missing: the import failed, did not run, or refused it, or the
 # API does not answer. It stays red until what makes the import succeed is
 # done: the maintainer settles the conflict in the index, or loads the
-# latest file, refused for its rows, with `ingest -allow-drop <sha256>`. An
-# older file refused for its rows fails the import, not this check. It exits 0 when
-# everything is served, and 1 otherwise. The workflow "Import is current"
-# runs it every hour.
+# latest file, refused for its rows, with `ingest -allow-drop <sha256>`.
+# An older file refused for its rows fails the import, not this check. It
+# exits 0 when everything is served, and 1 otherwise. The workflow "Import
+# is current" runs it every hour.
 #
 #   deploy/cluster/check-import.sh [--archive <directory>] <origin of the API>
 #
@@ -30,9 +30,6 @@
 # the archive's repository, as they are, and takes now as the import's
 # time: deploy/kind/check.sh does, with the throwaway archive.
 set -euo pipefail
-# A command that fails inside $(...) fails the script too, rather than
-# passing for an index that lists nothing.
-shopt -s inherit_errexit
 
 usage="usage: deploy/cluster/check-import.sh [--archive <directory>] <origin of the API>"
 archive=""
@@ -72,10 +69,13 @@ else
   # GitHub caches the files the import reads for up to five minutes. An
   # index that did not exist yet lists nothing.
   cutoff="$(jq -n -r --arg run "$run" '$run | fromdateiso8601 - 600 | todateiso8601')"
-  # index <path> [<until>]: the index at its last commit before <until>, or now.
+  # index <path> [<until>]: the index at its last commit before <until>, or
+  # now. A failed call fails, rather than passing for an index that lists
+  # nothing: set -e does not reach inside $(...).
   index() {
     local commit
-    commit="$(gh api "repos/$repository/commits?sha=main&path=$1${2:+&until=$2}&per_page=1" --jq '.[0].sha // ""')"
+    commit="$(gh api "repos/$repository/commits?sha=main&path=$1${2:+&until=$2}&per_page=1" --jq '.[0].sha // ""')" ||
+      return 1
     [[ -z "$commit" ]] || curl -sSf --max-time 60 "https://raw.githubusercontent.com/$repository/$commit/$1"
   }
   snapshots="$(index "$snapshots_index" "$cutoff")"
@@ -129,6 +129,12 @@ jq -n -r --arg deliveries "$deliveries" --arg now "$deliveries_now" --arg run "$
         as [$i, $j] ([range($n)];
       .[$i] as $a | .[$j] as $b | ([$a, $b] | min) as $m
       | map(if . == $a or . == $b then $m else . end));
+  # Whether the API serves the file whose first line is $f, as the import
+  # loads it: the archived copy of any of its lines, received on the day of
+  # the first.
+  def serves($s; $lines; $first; $f):
+    $s.state == $lines[$f].state and $s.received == $lines[$f].received
+    and any(range($lines | length); $first[.] == $f and $lines[.].sha256 == $s.sha256);
 
   if ($page.latestFiles | type) != "array" then
     "FAIL: the API does not list the latest file of each operator.\n" | halt_error(1)
@@ -157,28 +163,27 @@ jq -n -r --arg deliveries "$deliveries" --arg now "$deliveries_now" --arg run "$
           {files: [.], why: "\($f | name) was received on \($f.received), more than a day after the import"}
         else empty end] as $dates
   | [($conflicts + $dates)[].files[]] as $refused
-  # The files the archive lists now, each with its first day received.
+  # The files the archive lists now.
   | ($now | workbooks) as $now_lines
   | ($now_lines | firsts) as $now_first
-  | [range($now_lines | length) | select($now_first[.] == .) | $now_lines[.]] as $listed
   | [
       (($conflicts + $dates)[]
         | {ok: false, text: "the archive held files that the import refuses \($when): \(.why). The import loads no such file that is not loaded yet, and fails, until the maintainer settles it in the index."}),
       (("swisscom", "sunrise", "salt") as $operator
       | [$page.latestFiles[] | select(.operator == $operator)] as $entries
       | ($entries | first | .file) as $served
-        | ([$files[] | select(IN($refused[]) | not) | $lines[.] | select(.operator == $operator)]
-            | max_by([.state, .received])) as $expected
+        | ([$files[] | select(IN($refused[]) | not) | select($lines[.].operator == $operator)]
+            | max_by($lines[.] | [.state, .received])) as $latest
+        | (if $latest == null then null else $lines[$latest] end) as $expected
         | if ($entries | length) != 1 or ($entries[0] | has("file") | not) then
             {ok: false, text: "\($operator): the API does not give its latest file, or none, once."}
           elif $expected == null and $served == null then
             {ok: true, text: "\($operator): the API serves no file, and the archive held none \($when)."}
-          elif $expected != null and $served != null
-              and $served.state == $expected.state and $served.sha256 == $expected.sha256 then
+          elif $expected != null and $served != null and serves($served; $lines; $first; $latest) then
             {ok: true, text: "\($operator): the API serves \($served | describe), the latest file the archive held \($when)."}
           elif $served != null and ($expected == null or later($served; $expected))
-              and any($listed[]; .operator == $operator and .state == $served.state and .sha256 == $served.sha256
-                and .received == $served.received) then
+              and any(range($now_lines | length); $now_first[.] == . and $now_lines[.].operator == $operator
+                and serves($served; $now_lines; $now_first; .)) then
             {ok: true, text: "\($operator): the API serves \($served | describe), \(if $expected == null then "while the archive held no file of \($operator) that the import loads" else "later than the latest file the archive held" end) \($when); the archive lists it now."}
           elif $expected == null then
             {ok: false, text: "\($operator): the API serves \($served | describe), but the archive held no file of \($operator) \($when), and does not list that one now."}
