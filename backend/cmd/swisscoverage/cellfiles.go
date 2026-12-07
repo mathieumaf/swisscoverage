@@ -63,17 +63,24 @@ type cellFileRefusal struct {
 // an empty database makes them agree again.
 func planCellFiles(index []archive.DeliveryFile, loaded []loadedCellFile, now time.Time) (cellFilePlan, error) {
 	lines := archive.Workbooks(index)
-	analysis := analyseCellLines(lines)
+	// One pass: before each line is added, the analysis describes the lines
+	// above it, which is all its baseline reads.
+	analysis := newCellLines(lines)
+	baselines := make([]*archive.DeliveryFile, len(lines))
+	for line := range lines {
+		baselines[line] = analysis.baseline(line)
+		analysis.add(line)
+	}
 
 	var refused []refusalAt
 	refusedFile := make([]bool, len(lines))
-	for _, conflict := range analysis.conflicts {
+	for _, conflict := range analysis.conflicts() {
 		refused = append(refused, refusalAt{conflict.first, cellFileRefusal{lines[conflict.first], conflict.reason}})
-		refusedFile[analysis.file[conflict.first]] = true
-		refusedFile[analysis.file[conflict.second]] = true
+		refusedFile[analysis.file(conflict.first)] = true
+		refusedFile[analysis.file(conflict.second)] = true
 	}
 	for line, file := range lines {
-		if analysis.file[line] != line {
+		if analysis.file(line) != line {
 			continue
 		}
 		if reason := checkCellFileDates(file, now); reason != "" {
@@ -81,7 +88,9 @@ func planCellFiles(index []archive.DeliveryFile, loaded []loadedCellFile, now ti
 			refusedFile[line] = true
 		}
 	}
-	slices.SortStableFunc(refused, func(a, b refusalAt) int { return cmp.Compare(a.line, b.line) })
+	slices.SortFunc(refused, func(a, b refusalAt) int {
+		return cmp.Or(cmp.Compare(a.line, b.line), cmp.Compare(a.refusal.Reason, b.refusal.Reason))
+	})
 
 	isLoaded, err := matchLoadedCellFiles(lines, analysis, loaded)
 	if err != nil {
@@ -90,17 +99,13 @@ func planCellFiles(index []archive.DeliveryFile, loaded []loadedCellFile, now ti
 
 	var plan cellFilePlan
 	for line, file := range lines {
-		if analysis.file[line] != line || refusedFile[line] || isLoaded[line] {
+		if analysis.file(line) != line || refusedFile[line] || isLoaded[line] {
 			continue
 		}
-		plan.Load = append(plan.Load, plannedCellFile{File: file, Baseline: cellFileBaseline(lines, line)})
+		plan.Load = append(plan.Load, plannedCellFile{File: file, Baseline: baselines[line]})
 	}
 	slices.SortFunc(plan.Load, func(a, b plannedCellFile) int {
-		return cmp.Or(
-			cmp.Compare(a.File.Operator, b.File.Operator),
-			compareCellFiles(a.File, b.File),
-			cmp.Compare(a.File.Release, b.File.Release),
-		)
+		return cmp.Or(cmp.Compare(a.File.Operator, b.File.Operator), compareCellFiles(a.File, b.File))
 	})
 	for _, refusal := range refused {
 		plan.Refused = append(plan.Refused, refusal.refusal)
@@ -113,107 +118,163 @@ type refusalAt struct {
 	refusal cellFileRefusal
 }
 
-// cellLines is what the lines of an index, or of its beginning, say once the
-// same file sent again is settled.
+// cellLines settles, line after line, what the workbook lines of an index
+// say: which lines are one file, and which files are in conflict. Once the
+// lines above one are added, it describes them as if they were the whole
+// index.
 type cellLines struct {
-	// file gives, for each line, the first line that lists the same file:
-	// same operator and state, and a SHA-256 in common, of the archived copy
-	// or of the file as sent. The index lists files by the day they arrived,
-	// so the first is received on the earliest of their days.
-	file []int
-	// conflicts are between files, each named by one of its lines.
-	conflicts []cellConflict
-	// inConflict tells, for each line, whether its file is in a conflict.
-	inConflict []bool
+	lines []archive.DeliveryFile
+	// parent leads each line added to the first line that lists the same
+	// file: same operator and state, and a SHA-256 in common, of the archived
+	// copy or of the file as sent. The index lists files by the day they
+	// arrived, so the first is received on the earliest of their days.
+	parent []int
+	// bySum lists the lines added, by each of their checksums.
+	bySum map[string][]int
+	// sharesSum tells, by first line, whether a file has a checksum in common
+	// with a file of another operator or state. Such files never become one,
+	// so it stays true. sumConflicts names each such file at least once.
+	sharesSum    []bool
+	sumConflicts []cellConflict
+	named        map[[2]int]bool
+	// firsts lists the first lines of the files added, by operator, state
+	// and day received: two or more are in conflict.
+	firsts map[seriesDay]map[int]bool
 }
+
+type seriesDay struct{ operator, state, received string }
 
 type cellConflict struct {
 	first, second int
 	reason        string
 }
 
-func analyseCellLines(lines []archive.DeliveryFile) cellLines {
-	analysis := cellLines{file: make([]int, len(lines)), inConflict: make([]bool, len(lines))}
-	for line := range lines {
-		analysis.file[line] = line
-	}
-	// The lines that are one file. The first line of a file is the smallest,
-	// so that following file twice always reaches it.
-	var root func(int) int
-	root = func(line int) int {
-		if analysis.file[line] == line {
-			return line
-		}
-		return root(analysis.file[line])
-	}
-	for second := range lines {
-		for first := range second {
-			if sameSeries(lines[first], lines[second]) && sharedSHA256(lines[first], lines[second]) != "" {
-				a, b := root(first), root(second)
-				analysis.file[max(a, b)] = min(a, b)
-			}
-		}
+func newCellLines(lines []archive.DeliveryFile) *cellLines {
+	analysis := &cellLines{
+		lines:     lines,
+		parent:    make([]int, len(lines)),
+		bySum:     map[string][]int{},
+		sharesSum: make([]bool, len(lines)),
+		named:     map[[2]int]bool{},
+		firsts:    map[seriesDay]map[int]bool{},
 	}
 	for line := range lines {
-		analysis.file[line] = root(line)
-	}
-
-	seen := map[[2]int]bool{}
-	conflict := func(first, second int, reason string) {
-		files := [2]int{min(analysis.file[first], analysis.file[second]), max(analysis.file[first], analysis.file[second])}
-		if seen[files] {
-			return
-		}
-		seen[files] = true
-		analysis.conflicts = append(analysis.conflicts, cellConflict{first, second, reason})
-	}
-	for second, b := range lines {
-		for first := range second {
-			a := lines[first]
-			switch {
-			case analysis.file[first] == analysis.file[second]:
-				// One file.
-			case sameSeries(a, b):
-				// Two files of one state, both first of their file, received
-				// the same day.
-				if analysis.file[first] == first && analysis.file[second] == second && a.Received.Equal(b.Received) {
-					conflict(first, second, fmt.Sprintf("%s and %s are two files of %s's state of %s, "+
-						"both received on %s: neither is loaded until the index keeps one",
-						describeLine(a), describeLine(b), a.Operator, day(a.State), day(a.Received)))
-				}
-			default:
-				if sum := sharedSHA256(a, b); sum != "" {
-					conflict(first, second, fmt.Sprintf("%s and %s have the same SHA-256, %s, for two "+
-						"operators or states: neither is loaded until the index keeps one",
-						describeLine(a), describeLine(b), sum))
-				}
-			}
-		}
-	}
-	for _, c := range analysis.conflicts {
-		for line := range lines {
-			if analysis.file[line] == analysis.file[c.first] || analysis.file[line] == analysis.file[c.second] {
-				analysis.inConflict[line] = true
-			}
-		}
+		analysis.parent[line] = line
 	}
 	return analysis
+}
+
+// file returns the first line of a line's file.
+func (c *cellLines) file(line int) int {
+	for c.parent[line] != line {
+		c.parent[line] = c.parent[c.parent[line]]
+		line = c.parent[line]
+	}
+	return line
+}
+
+func (c *cellLines) key(line int) seriesDay {
+	file := c.lines[line]
+	return seriesDay{file.Operator, day(file.State), day(file.Received)}
+}
+
+// add takes in the next line of the index.
+func (c *cellLines) add(line int) {
+	file := c.lines[line]
+	if c.firsts[c.key(line)] == nil {
+		c.firsts[c.key(line)] = map[int]bool{}
+	}
+	c.firsts[c.key(line)][line] = true
+	sums := []string{file.SHA256}
+	if file.Original.SHA256 != file.SHA256 {
+		sums = append(sums, file.Original.SHA256)
+	}
+	for _, sum := range sums {
+		named := false
+		for _, other := range c.bySum[sum] {
+			if sameSeries(c.lines[other], file) {
+				c.join(other, line)
+				continue
+			}
+			c.sharesSum[c.file(other)] = true
+			c.sharesSum[c.file(line)] = true
+			pair := [2]int{c.file(other), c.file(line)}
+			if !named && !c.named[pair] {
+				named, c.named[pair] = true, true
+				c.sumConflicts = append(c.sumConflicts, cellConflict{other, line, fmt.Sprintf(
+					"%s and %s have the same SHA-256, %s, for two operators or states: "+
+						"until the index keeps one, neither is loaded, unless it already is",
+					describeLine(c.lines[other]), describeLine(file), sum)})
+			}
+		}
+		c.bySum[sum] = append(c.bySum[sum], line)
+	}
+}
+
+// join makes two lines one file, whose first line is the smaller.
+func (c *cellLines) join(a, b int) {
+	a, b = c.file(a), c.file(b)
+	if a == b {
+		return
+	}
+	first, other := min(a, b), max(a, b)
+	c.parent[other] = first
+	c.sharesSum[first] = c.sharesSum[first] || c.sharesSum[other]
+	delete(c.firsts[c.key(other)], other)
+}
+
+// inConflict tells whether the file of a line added is in a conflict.
+func (c *cellLines) inConflict(line int) bool {
+	first := c.file(line)
+	return c.sharesSum[first] || len(c.firsts[c.key(first)]) > 1
+}
+
+// conflicts returns the conflicts between the files added, each naming two
+// of their lines: every file in a conflict is named at least once.
+func (c *cellLines) conflicts() []cellConflict {
+	conflicts := slices.Clone(c.sumConflicts)
+	for _, firsts := range c.firsts {
+		if len(firsts) < 2 {
+			continue
+		}
+		sorted := slices.Sorted(maps.Keys(firsts))
+		a := c.lines[sorted[0]]
+		for _, second := range sorted[1:] {
+			b := c.lines[second]
+			conflicts = append(conflicts, cellConflict{sorted[0], second, fmt.Sprintf(
+				"%s (SHA-256 %s) and %s (SHA-256 %s) are two files of %s's state of %s, both received on %s: "+
+					"until the index keeps one, neither is loaded, unless it already is",
+				describeLine(a), a.SHA256, describeLine(b), b.SHA256, a.Operator, day(a.State), day(a.Received))})
+		}
+	}
+	return conflicts
+}
+
+// baseline returns the line whose rows a line's file are compared with,
+// once the lines above it, and only those, are added: among them, those of
+// its operator not in conflict with another, that come before it by state
+// date, then day received, the latest. A line added at the end of the index
+// never changes it.
+func (c *cellLines) baseline(line int) *archive.DeliveryFile {
+	file := c.lines[line]
+	var baseline *archive.DeliveryFile
+	for candidate := range line {
+		// The first line of each file: its day received is the file's.
+		other := c.lines[candidate]
+		if other.Operator != file.Operator || c.file(candidate) != candidate || c.inConflict(candidate) ||
+			compareCellFiles(other, file) >= 0 {
+			continue
+		}
+		if baseline == nil || compareCellFiles(other, *baseline) > 0 {
+			baseline = &c.lines[candidate]
+		}
+	}
+	return baseline
 }
 
 // sameSeries tells whether two lines are of one operator and state.
 func sameSeries(a, b archive.DeliveryFile) bool {
 	return a.Operator == b.Operator && a.State.Equal(b.State)
-}
-
-// sharedSHA256 returns a checksum two lines have in common, of the archived
-// copy or of the file as sent, or "" when they have none.
-func sharedSHA256(a, b archive.DeliveryFile) string {
-	for _, sum := range []string{a.SHA256, a.Original.SHA256} {
-		if sum == b.SHA256 || sum == b.Original.SHA256 {
-			return sum
-		}
-	}
-	return ""
 }
 
 // compareCellFiles orders two files of one operator: by state date, then
@@ -241,14 +302,14 @@ func checkCellFileDates(file archive.DeliveryFile, now time.Time) string {
 // database holds that file. It fails when the database holds a file the index
 // does not list, holds it as received another day, or holds it twice.
 func matchLoadedCellFiles(
-	lines []archive.DeliveryFile, analysis cellLines, loaded []loadedCellFile,
+	lines []archive.DeliveryFile, analysis *cellLines, loaded []loadedCellFile,
 ) ([]bool, error) {
 	isLoaded := make([]bool, len(lines))
 	for _, held := range loaded {
 		match := -1
 		for line, file := range lines {
 			if file.Operator == held.Operator && file.State.Equal(held.State) && file.SHA256 == held.SHA256 {
-				match = analysis.file[line]
+				match = analysis.file(line)
 				break
 			}
 		}
@@ -268,31 +329,6 @@ func matchLoadedCellFiles(
 		isLoaded[match] = true
 	}
 	return isLoaded, nil
-}
-
-// cellFileBaseline returns the line whose rows a file's are compared with:
-// among the lines above it, those of its operator not in conflict with
-// another line above it, that come before it by state date, then day
-// received, the latest. It reads only the lines above, so a line added at
-// the end of the index never changes it.
-func cellFileBaseline(lines []archive.DeliveryFile, line int) *archive.DeliveryFile {
-	file := lines[line]
-	above := analyseCellLines(lines[:line])
-	var baseline *archive.DeliveryFile
-	for candidate := range line {
-		// The first line of each file: its day received is the file's.
-		if above.file[candidate] != candidate || above.inConflict[candidate] {
-			continue
-		}
-		other := lines[candidate]
-		if other.Operator != file.Operator || compareCellFiles(other, file) >= 0 {
-			continue
-		}
-		if baseline == nil || compareCellFiles(other, *baseline) > 0 {
-			baseline = &lines[candidate]
-		}
-	}
-	return baseline
 }
 
 // cellFileCounts is what the parser made of a workbook, counted.
@@ -328,7 +364,7 @@ func checkParsedCellFile(planned plannedCellFile, counts cellFileCounts, allowDr
 		return fmt.Errorf("%s has %d rows, and the index says %d", describeLine(file), counts.Rows, file.Rows)
 	}
 	for _, operator := range slices.Sorted(maps.Keys(counts.Operators)) {
-		if string(operator) != file.Operator && counts.Operators[operator] > 0 {
+		if string(operator) != file.Operator {
 			return fmt.Errorf("%s is %s's file, and %d of its cells name %s in column G",
 				describeLine(file), file.Operator, counts.Operators[operator], operator)
 		}

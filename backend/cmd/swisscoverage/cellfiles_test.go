@@ -365,9 +365,10 @@ func TestPlanCellFilesRefusesConflicts(t *testing.T) {
 		plan := mustPlan(t, []archive.DeliveryFile{sunrise, a, b})
 		// Neither is loaded; the rest is.
 		wantLoads(t, plan, sunrise)
-		want := []string{"antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx and " +
-			"antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx are two files of swisscom's " +
-			"state of 2026-10-12, both received on 2026-12-04: neither is loaded until the index keeps one"}
+		want := []string{"antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx (SHA-256 " +
+			a.SHA256 + ") and antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx (SHA-256 " +
+			b.SHA256 + ") are two files of swisscom's state of 2026-10-12, both received on 2026-12-04: " +
+			"until the index keeps one, neither is loaded, unless it already is"}
 		if got := refusals(plan); !slices.Equal(got, want) {
 			t.Errorf("refuses %q, want %q", got, want)
 		}
@@ -380,7 +381,8 @@ func TestPlanCellFilesRefusesConflicts(t *testing.T) {
 		wantLoads(t, plan, sunrise)
 		want := []string{"antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx and " +
 			"antenna-database-2027-01-10/antenna-database_swisscom_2026-11-20.xlsx have the same SHA-256, " +
-			october.SHA256 + ", for two operators or states: neither is loaded until the index keeps one"}
+			october.SHA256 + ", for two operators or states: until the index keeps one, neither is loaded, " +
+			"unless it already is"}
 		if got := refusals(plan); !slices.Equal(got, want) {
 			t.Errorf("refuses %q, want %q", got, want)
 		}
@@ -404,6 +406,22 @@ func TestPlanCellFilesRefusesConflicts(t *testing.T) {
 		wantLoads(t, plan)
 		if len(plan.Refused) != 1 {
 			t.Errorf("refuses %q, want one refusal", refusals(plan))
+		}
+	})
+
+	t.Run("every file in conflict named", func(t *testing.T) {
+		a := workbook("swisscom", "2026-09-01", "2026-12-04", 100, "a")
+		d := workbook("swisscom", "2026-10-01", "2026-12-05", 100, "d")
+		// Archived as a's copy, sent as d's file.
+		c := workbook("swisscom", "2026-11-01", "2026-12-06", 100, "c")
+		c.SHA256, c.Original.SHA256 = a.SHA256, d.Original.SHA256
+		plan := mustPlan(t, []archive.DeliveryFile{a, d, c})
+		wantLoads(t, plan)
+		got := refusals(plan)
+		if len(got) != 2 ||
+			!strings.HasPrefix(got[0], describeLine(a)+" and "+describeLine(c)) ||
+			!strings.HasPrefix(got[1], describeLine(d)+" and "+describeLine(c)) {
+			t.Errorf("refuses %q, want a with c, then d with c", got)
 		}
 	})
 
