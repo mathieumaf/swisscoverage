@@ -174,8 +174,9 @@ openapi.json           the API contract, generated and committed
 - **Cached:** ETag from the body, `max-age=300`, 304 on revalidation, errors
   never cached ([decision 23](decisions.md)). Gzip, and CORS for any origin,
   `If-None-Match` included.
-- **Tiles:** binary, so their credit is in the header `Attribution`, and the
-  files and the operators without one in `GET /v1/cells/files`
+- **Tiles:** binary, so their credit is in the header `Attribution`, the
+  snapshot they link to in `Snapshot`, and the files and the operators
+  without one in `GET /v1/cells/files`
   ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
 - **Consistent:** each request that reads the database does so in one
   read-only transaction, so it sees one state of the data even while the

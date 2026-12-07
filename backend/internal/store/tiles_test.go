@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
 	"github.com/mathieumaf/swisscoverage/backend/internal/store"
@@ -190,6 +191,7 @@ func TestCellTile(t *testing.T) {
 			want := map[string]any{
 				"operator": string(key.operator),
 				"file":     members[0].Source.Name,
+				"received": members[0].Source.Received.Format(time.DateOnly),
 				"cells":    int64(len(members)),
 			}
 			for _, cell := range members {
@@ -260,6 +262,7 @@ func checkCellFeature(t *testing.T, id store.TileID, feature storetest.TileFeatu
 	want := map[string]any{
 		"operator": string(cell.Source.Operator),
 		"file":     cell.Source.Name,
+		"received": cell.Source.Received.Format(time.DateOnly),
 		"row":      int64(cell.Row),
 		"kind":     string(cell.Kind),
 	}

@@ -17,7 +17,7 @@ WITH bounds AS (
     SELECT ST_TileEnvelope($1::int, $2::int, $3::int) AS tile,
            ST_Transform(ST_TileEnvelope($1::int, $2::int, $3::int, margin => 64.0 / 4096), 4326) AS area
 ), grouped AS (
-    SELECT f.operator, f.name AS file, c.station_code, c.east, c.north,
+    SELECT f.operator, f.name AS file, f.received, c.station_code, c.east, c.north,
            count(*)::int AS cells,
            bool_or(c.band = '700') AS band700, bool_or(c.band = '800') AS band800,
            bool_or(c.band = '900') AS band900, bool_or(c.band = '1400') AS band1400,
@@ -28,15 +28,15 @@ WITH bounds AS (
     FROM bounds
     JOIN cell c ON c.position && bounds.area
     JOIN current_cell_file f ON f.id = c.file_id
-    GROUP BY f.operator, f.name, c.station_code, c.east, c.north
+    GROUP BY f.operator, f.name, f.received, c.station_code, c.east, c.north
 )
-SELECT coalesce(ST_AsMVT(feature, 'positions', 4096, 'geom'), ''::bytea)::bytea AS tile
+SELECT coalesce(ST_AsMVT(feature, 'positions', 4096, 'geom' ORDER BY feature), ''::bytea)::bytea AS tile
 FROM (
     SELECT ST_AsMVTGeom(
                ST_Transform(ST_SetSRID(ST_MakePoint(g.east, g.north), 2056), 3857),
                bounds.tile, 4096, 64, true
            ) AS geom,
-           g.operator, g.file, g.cells,
+           g.operator, g.file, to_char(g.received, 'YYYY-MM-DD') AS received, g.cells,
            -- Only the bands and technologies that are there: a property
            -- left out is one the cells do not have.
            nullif(g.band700, false) AS "band700", nullif(g.band800, false) AS "band800",
@@ -50,7 +50,6 @@ FROM (
     CROSS JOIN grouped g
     CROSS JOIN LATERAL cell_site(g.operator, g.station_code, g.east, g.north)
         AS site (station_id, station_name, station_east, station_north, distance, no_site)
-    ORDER BY g.operator, g.station_code, g.east, g.north
 ) feature
 WHERE feature.geom IS NOT NULL
 `
@@ -62,10 +61,12 @@ type CellPositionTileParams struct {
 }
 
 // Below zoom 12: one feature per operator, station code and position of the
-// cells of the operators' latest files in the tile, by operator, code and
-// position. It says how many cells are there, in which bands and
-// technologies, and why they have no site, when they have none: the cells
-// of one code at one position share their site.
+// cells of the operators' latest files in the tile. It says how many cells
+// are there, in which bands and technologies, and why they have no site,
+// when they have none: the cells of one code at one position share their
+// site. A band and a technology may be those of two different cells.
+// By every value of the feature, its point first: features that could come
+// in either order are the same bytes.
 func (q *Queries) CellPositionTile(ctx context.Context, arg CellPositionTileParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, cellPositionTile, arg.Z, arg.X, arg.Y)
 	var tile []byte
@@ -78,10 +79,14 @@ WITH bounds AS (
     SELECT ST_TileEnvelope($1::int, $2::int, $3::int) AS tile,
            ST_Transform(ST_TileEnvelope($1::int, $2::int, $3::int, margin => 64.0 / 4096), 4326) AS area
 )
-SELECT coalesce(ST_AsMVT(feature, 'cells', 4096, 'geom'), ''::bytea)::bytea AS tile
+SELECT coalesce(
+           ST_AsMVT(feature, 'cells', 4096, 'geom' ORDER BY feature.operator, feature.row),
+           ''::bytea
+       )::bytea AS tile
 FROM (
     SELECT ST_AsMVTGeom(ST_Transform(c.position, 3857), bounds.tile, 4096, 64, true) AS geom,
-           f.operator, f.name AS file, c.sheet_row AS row, c.band, c.technology, c.azimuth, c.kind,
+           f.operator, f.name AS file, to_char(f.received, 'YYYY-MM-DD') AS received,
+           c.sheet_row AS row, c.band, c.technology, c.azimuth, c.kind,
            site.station_east::text || '_' || site.station_north::text || '_' || site.station_name
                AS "stationId",
            site.no_site AS "noStation"
@@ -92,7 +97,6 @@ FROM (
     JOIN current_cell_file f ON f.id = c.file_id
     CROSS JOIN LATERAL cell_site(f.operator, c.station_code, c.east, c.north)
         AS site (station_id, station_name, station_east, station_north, distance, no_site)
-    ORDER BY f.operator, c.sheet_row
 ) feature
 WHERE feature.geom IS NOT NULL
 `
@@ -1504,8 +1508,10 @@ SELECT set_config('extra_float_digits', '1', true)
 // the map draws them. A tile is z/x/y in the Web Mercator grid
 // (EPSG:3857), as ST_TileEnvelope reads it. Each holds the points within 64
 // units of its edges too (of 4096), so that what a client draws around a
-// point near an edge is not cut off. Features come in a set order, so that
-// one tile is always the same bytes, and its ETag the same.
+// point near an edge is not cut off. ST_AsMVT reads its features in a set
+// order, so that one tile is always the same bytes, and its ETag the same.
+// A file is named by its name and the day it was received: a correction of
+// the same state has the same name.
 // A number written as text, for the rest of the transaction, is the
 // shortest that reads back as the same number, as Go's strconv writes it
 // with -1 digits: the identifier of a station that a tile builds is the

@@ -178,7 +178,6 @@ describe("the examples", () => {
       status: "200",
       description: "The tile, possibly empty.",
       contentType: "application/vnd.mapbox-vector-tile",
-      type: { text: "string" },
     });
     expect(exampleCommand(origin, tile)).toBe(
       "curl -sS --compressed -o tile.mvt 'http://127.0.0.1:8080/v1/cells/tiles/14/8530/5767'",

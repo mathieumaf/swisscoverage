@@ -84,14 +84,19 @@ func TestCellTiles(t *testing.T) {
 	file := "antenna-database_swisscom_2026-10-12.xlsx"
 	wantEqual(t, "cells", properties, []map[string]any{
 		{
-			"operator": "swisscom", "file": file, "row": int64(2), "band": "800", "technology": "4G",
+			"operator": "swisscom", "file": file, "received": "2026-12-04", "row": int64(2),
+			"band": "800", "technology": "4G",
 			"azimuth": 120.0, "kind": "outdoor", "stationId": id,
 		},
 		{
-			"operator": "swisscom", "file": file, "row": int64(3), "band": "3600", "technology": "5G",
+			"operator": "swisscom", "file": file, "received": "2026-12-04", "row": int64(3),
+			"band": "3600", "technology": "5G",
 			"azimuth": 237.5, "kind": "outdoor", "stationId": id,
 		},
-		{"operator": "swisscom", "file": file, "row": int64(4), "kind": "indoor", "noStation": "unknown_code"},
+		{
+			"operator": "swisscom", "file": file, "received": "2026-12-04", "row": int64(4),
+			"kind": "indoor", "noStation": "unknown_code",
+		},
 	})
 
 	// Below zoom 12, the cells of one code at one position are one point.
@@ -102,41 +107,36 @@ func TestCellTiles(t *testing.T) {
 	}
 	wantEqual(t, "positions", positions, []map[string]any{
 		{
-			"operator": "swisscom", "file": file, "cells": int64(2),
+			"operator": "swisscom", "file": file, "received": "2026-12-04", "cells": int64(2),
 			"band800": true, "band3600": true, "technology4G": true, "technology5G": true,
 		},
-		{"operator": "swisscom", "file": file, "cells": int64(1), "noStation": "unknown_code"},
+		{
+			"operator": "swisscom", "file": file, "received": "2026-12-04", "cells": int64(1),
+			"noStation": "unknown_code",
+		},
 	})
 
-	// Its headers: the credit, and caching as for the other answers.
-	response, body = f.get(path)
+	// Its headers: the credit, the snapshot, and caching as for the other
+	// answers.
+	response, _ = f.get(path)
 	wantEqual(t, "Attribution", response.Header.Get("Attribution"),
 		cellAttribution+"; stations: "+api.Attribution)
 	wantEqual(t, "api.TileAttribution", api.TileAttribution, response.Header.Get("Attribution"))
-	wantEqual(t, "exposed to browsers", response.Header.Get("Access-Control-Expose-Headers"), "ETag, Attribution")
+	wantEqual(t, "Snapshot", response.Header.Get("Snapshot"), "2026-11-23T22:01:35.611529Z")
+	wantEqual(t, "exposed to browsers", response.Header.Get("Access-Control-Expose-Headers"),
+		"ETag, Attribution, Snapshot")
 	wantEqual(t, "Cache-Control", response.Header.Get("Cache-Control"), "public, max-age=300")
 	etag := response.Header.Get("ETag")
 	again, empty := f.get(path, "If-None-Match", etag)
 	wantEqual(t, "revalidated", []any{again.StatusCode, len(empty)}, []any{http.StatusNotModified, 0})
 
-	// Compressed, the same tile.
-	compressed, gzipped := f.get(tilePath(6, at), "Accept-Encoding", "gzip")
-	plain, whole := f.get(tilePath(6, at))
-	if len(whole) >= 1024 {
-		wantEqual(t, "Content-Encoding", compressed.Header.Get("Content-Encoding"), "gzip")
-		reader, err := gzip.NewReader(bytes.NewReader(gzipped))
-		if err != nil {
-			t.Fatal(err)
-		}
-		decompressed, err := io.ReadAll(reader)
-		if err != nil || !bytes.Equal(decompressed, whole) {
-			t.Errorf("the compressed tile is not the tile: %v", err)
-		}
-	} else {
-		wantEqual(t, "small tile, uncompressed", compressed.Header.Get("Content-Encoding"), "")
-		wantEqual(t, "small tile", gzipped, whole)
-	}
-	wantEqual(t, "same ETag", compressed.Header.Get("ETag"), plain.Header.Get("ETag"))
+	// A small tile is sent as it is, with the same ETag whether gzip is
+	// asked for or not.
+	small, smallBody := f.get(tilePath(6, at), "Accept-Encoding", "gzip")
+	plain, plainBody := f.get(tilePath(6, at))
+	wantEqual(t, "a small tile, uncompressed", small.Header.Get("Content-Encoding"), "")
+	wantEqual(t, "a small tile", smallBody, plainBody)
+	wantEqual(t, "same ETag", small.Header.Get("ETag"), plain.Header.Get("ETag"))
 
 	// More cells, enough for gzip.
 	many := []ofcom.Cell{}
@@ -144,7 +144,7 @@ func TestCellTiles(t *testing.T) {
 		many = append(many, storetest.Cell(fmt.Sprintf("BMAO %dA", number), 2600640.5, 1199640.25))
 	}
 	f.cells(ofcom.OperatorSwisscom, "2026-11-12", "2026-12-05", many...)
-	compressed, gzipped = f.get(path, "Accept-Encoding", "gzip")
+	compressed, gzipped := f.get(path, "Accept-Encoding", "gzip")
 	wantEqual(t, "Content-Encoding", compressed.Header.Get("Content-Encoding"), "gzip")
 	if compressed.Header.Get("ETag") == etag {
 		t.Error("the ETag did not change with the file")
@@ -162,8 +162,18 @@ func TestCellTiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantEqual(t, "cells of the latest file", len(layers["cells"].Features), 60)
-	wantEqual(t, "their file", layers["cells"].Features[0].Properties["file"],
-		any("antenna-database_swisscom_2026-11-12.xlsx"))
+	wantEqual(t, "their file", []any{
+		layers["cells"].Features[0].Properties["file"], layers["cells"].Features[0].Properties["received"],
+	}, []any{"antenna-database_swisscom_2026-11-12.xlsx", "2026-12-05"})
+
+	// A correction of the same state has the same name: the day it was
+	// received tells it apart.
+	f.cells(ofcom.OperatorSwisscom, "2026-11-12", "2026-12-06", many[:2]...)
+	layers = f.tile(path)
+	wantEqual(t, "the correction", []any{
+		len(layers["cells"].Features), layers["cells"].Features[0].Properties["file"],
+		layers["cells"].Features[0].Properties["received"],
+	}, []any{2, "antenna-database_swisscom_2026-11-12.xlsx", "2026-12-06"})
 
 	// A tile without cells is empty, and cached as any other.
 	response, body = f.get("/v1/cells/tiles/14/0/0")

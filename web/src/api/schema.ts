@@ -53,13 +53,7 @@ export interface paths {
         };
         /**
          * The cells as a vector tile
-         * @description A tile of the cells of the operators' latest files, for a map, in Mapbox Vector Tile format (version 2.1), extent 4096, in the Web Mercator grid (EPSG:3857) that MapLibre and most maps use. Zooms go from 6 to 14; a map draws the tiles of zoom 14 beyond it. A tile also holds the points within 64 units of its edges. A tile without cells is empty. Properties a cell does not have are left out.
-         *
-         *     From zoom 12, the layer `cells` holds one point per cell, at its own position: `operator`, the file's operator; `file`, its name; `row`, the cell's row in it, which with the file identifies the cell; `band`; `technology`; `azimuth`, in degrees; `kind`; and `stationId`, its station among the sites of the latest snapshot, as GET /v1/stations/{id} reads it, or `noStation`, why it has none.
-         *
-         *     Below zoom 12, the layer `positions` holds one point per operator, station code and position of cells: `operator`; `file`; `cells`, how many; `band700` to `band3600` and `technology2G` to `technology5G`, true for each band and technology one of them has; and `noStation`, why they have no station, when they have none.
-         *
-         *     A tile cannot say which operators have no file: GET /v1/cells/files does, and gives the file each operator's cells come from. The credit for the data is in the header `Attribution`. Before the first snapshot, the answer is 503, as for the other answers that link cells to stations.
+         * @description A tile of the cells of the operators' latest files, for a map, in Mapbox Vector Tile format (version 2.1), extent 4096, in the Web Mercator grid (EPSG:3857) that MapLibre and most maps use. Zooms go from 6 to 14; a map draws the tiles of zoom 14 beyond it. A tile also holds the points within 64 units of its edges. A tile without cells is empty, and properties a cell does not have are left out. From zoom 12, the layer `cells` holds one point per cell, at its own position: `operator`, the file's operator; `file` and `received`, the file's name and the day it was received, which with `row`, the cell's row in it, identify the cell; `band`; `technology`; `azimuth`, in degrees; `kind`; and `stationId`, its station among the sites of the latest snapshot, as GET /v1/stations/{id} reads it, or `noStation`, why it has none. Below zoom 12, the layer `positions` holds one point per operator, station code and position of cells: `operator`; `file`; `received`; `cells`, how many; `band700` to `band3600` and `technology2G` to `technology5G`, true for each band and each technology one of them has, not necessarily the same one; and `noStation`, why they have no station, when they have none. A tile cannot say which operators have no file: GET /v1/cells/files does, and gives the file each operator's cells come from. The header `Attribution` gives the credit for the data, and `Snapshot` the snapshot whose sites the cells were linked to. Before the first snapshot, the answer is 503, as for the other answers that link cells to stations.
          */
         get: operations["get-cell-tile"];
         put?: never;
@@ -1123,10 +1117,12 @@ export interface operations {
                     "Cache-Control"?: string;
                     /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
                     ETag?: string;
+                    /** @description The publication time of the snapshot whose sites the cells were linked to: the latest. A cell's `stationId` is one of its sites. */
+                    Snapshot?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/vnd.mapbox-vector-tile": string;
+                    "application/vnd.mapbox-vector-tile": unknown;
                 };
             };
             /** @description Not modified: the response named by If-None-Match is still the current one. */

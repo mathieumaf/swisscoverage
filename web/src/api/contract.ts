@@ -421,16 +421,13 @@ export function exampleCommand(origin: string, endpoint: Endpoint): string {
   return `curl -sS --compressed${file === undefined ? "" : ` -o ${file}`} '${url}'`;
 }
 
-// Where the command saves an answer that is not text, such as a vector
-// tile, which curl refuses to print to a terminal.
+// Where the command saves a vector tile, which curl refuses to print to a
+// terminal. Other answers are text, printed as they come.
 function outputFile(endpoint: Endpoint): string | undefined {
   const type = endpoint.responses.find(
     (response) => response.status === "200",
   )?.contentType;
-  if (type === undefined || type.endsWith("json")) {
-    return undefined;
-  }
-  return type === "application/vnd.mapbox-vector-tile" ? "tile.mvt" : "answer";
+  return type === "application/vnd.mapbox-vector-tile" ? "tile.mvt" : undefined;
 }
 
 // A description as the page shows it: text, with what the contract writes

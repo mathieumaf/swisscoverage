@@ -64,11 +64,12 @@ func (s *Store) CellTile(ctx context.Context, id TileID) (CellTile, error) {
 		if result.Snapshot == nil {
 			return nil
 		}
-		if err := queries.WriteShortestFloats(ctx); err != nil {
-			return fmt.Errorf("setting how numbers are written: %w", err)
-		}
 		z, x, y := int32(id.Z), int32(id.X), int32(id.Y)
 		if id.Z >= CellTileCellsZoom {
+			// The stations' identifiers are written as text.
+			if err := queries.WriteShortestFloats(ctx); err != nil {
+				return fmt.Errorf("setting how numbers are written: %w", err)
+			}
 			result.Tile, err = queries.CellTile(ctx, query.CellTileParams{Z: z, X: x, Y: y})
 		} else {
 			result.Tile, err = queries.CellPositionTile(ctx, query.CellPositionTileParams{Z: z, X: x, Y: y})

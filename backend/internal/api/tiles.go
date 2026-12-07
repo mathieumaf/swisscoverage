@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -32,20 +33,21 @@ func registerTiles(humaAPI huma.API, h handlers) {
 			"Mapbox Vector Tile format (version 2.1), extent 4096, in the Web Mercator grid "+
 			"(EPSG:3857) that MapLibre and most maps use. Zooms go from %d to %d; a map draws the "+
 			"tiles of zoom %d beyond it. A tile also holds the points within 64 units of its edges. "+
-			"A tile without cells is empty. Properties a cell does not have are left out.\n\n"+
+			"A tile without cells is empty, and properties a cell does not have are left out. "+
 			"From zoom %d, the layer `cells` holds one point per cell, at its own position: "+
-			"`operator`, the file's operator; `file`, its name; `row`, the cell's row in it, which "+
-			"with the file identifies the cell; `band`; `technology`; `azimuth`, in degrees; `kind`; "+
-			"and `stationId`, its station among the sites of the latest snapshot, as "+
-			"GET /v1/stations/{id} reads it, or `noStation`, why it has none.\n\n"+
-			"Below zoom %d, the layer `positions` holds one point per operator, station code and "+
-			"position of cells: `operator`; `file`; `cells`, how many; `band700` to `band3600` "+
-			"and `technology2G` to `technology5G`, true for each band and technology one of them "+
-			"has; and `noStation`, why they have no station, when they have none.\n\n"+
-			"A tile cannot say which operators have no file: GET /v1/cells/files does, and "+
-			"gives the file each operator's cells come from. The credit for the data is in the "+
-			"header `Attribution`. Before the first snapshot, the answer is 503, as for the other "+
-			"answers that link cells to stations.",
+			"`operator`, the file's operator; `file` and `received`, the file's name and the day it "+
+			"was received, which with `row`, the cell's row in it, identify the cell; `band`; "+
+			"`technology`; `azimuth`, in degrees; `kind`; and `stationId`, its station among the "+
+			"sites of the latest snapshot, as GET /v1/stations/{id} reads it, or `noStation`, why it "+
+			"has none. Below zoom %d, the layer `positions` holds one point per operator, station "+
+			"code and position of cells: `operator`; `file`; `received`; `cells`, how many; "+
+			"`band700` to `band3600` and `technology2G` to `technology5G`, true for each band and "+
+			"each technology one of them has, not necessarily the same one; and `noStation`, why "+
+			"they have no station, when they have none. A tile cannot say which operators have no "+
+			"file: GET /v1/cells/files does, and gives the file each operator's cells come from. "+
+			"The header `Attribution` gives the credit for the data, and `Snapshot` the snapshot "+
+			"whose sites the cells were linked to. Before the first snapshot, the answer is 503, "+
+			"as for the other answers that link cells to stations.",
 			store.CellTileMinZoom, store.CellTileMaxZoom, store.CellTileMaxZoom,
 			store.CellTileCellsZoom, store.CellTileCellsZoom),
 		Tags:   []string{"Cells"},
@@ -53,14 +55,9 @@ func registerTiles(humaAPI huma.API, h handlers) {
 		Responses: map[string]*huma.Response{
 			"200": {
 				Description: "The tile, possibly empty.",
-				Content: map[string]*huma.MediaType{
-					// JSON Schema's way to say that the string is bytes of that
-					// type. Huma writes another one for the format binary.
-					TileContentType: {Schema: &huma.Schema{
-						Type:       huma.TypeString,
-						Extensions: map[string]any{"contentMediaType": TileContentType},
-					}},
-				},
+				// Bytes of that type, without a schema: OpenAPI 3.1's way to
+				// describe a binary body.
+				Content: map[string]*huma.MediaType{TileContentType: {}},
 			},
 		},
 	}, h.getCellTile)
@@ -70,6 +67,9 @@ func registerTiles(humaAPI huma.API, h handlers) {
 	ok.Headers["Attribution"].Description = "The credit for the data the tile shows: OFCOM's antenna " +
 		"database, obtained under the Freedom of Information Act, for the cells, and OFCOM's public " +
 		"file for the stations."
+	ok.Headers["Snapshot"].Description = "The publication time of the snapshot whose sites the " +
+		"cells were linked to: the latest. A cell's `stationId` is one of its sites."
+	ok.Headers["Snapshot"].Schema.Format = "date-time"
 }
 
 type getCellTileInput struct {
@@ -108,6 +108,7 @@ func (input *getCellTileInput) Resolve(huma.Context) []error {
 type getCellTileOutput struct {
 	ContentType string `header:"Content-Type" hidden:"true"`
 	Attribution string `header:"Attribution"`
+	Snapshot    string `header:"Snapshot"`
 	Body        []byte
 }
 
@@ -122,6 +123,7 @@ func (h handlers) getCellTile(ctx context.Context, input *getCellTileInput) (*ge
 	return &getCellTileOutput{
 		ContentType: TileContentType,
 		Attribution: TileAttribution,
+		Snapshot:    tile.Snapshot.PublishedAt.UTC().Format(time.RFC3339Nano),
 		Body:        tile.Tile,
 	}, nil
 }

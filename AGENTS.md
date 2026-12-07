@@ -111,7 +111,7 @@ curl -sS http://127.0.0.1:8080/v1/snapshots
 curl -sS http://127.0.0.1:8080/v1/cells/files                                                  # each operator's latest file; Salt: null
 curl -sS 'http://127.0.0.1:8080/v1/stations/2600640_1199640_Swisscom%20BMAO/cells?limit=2'     # its cells, each with its file, date and row
 curl -sS 'http://127.0.0.1:8080/v1/cells/search?lat=46.948&lon=7.4474&radius=300&band=3600&limit=2'
-curl -sS -o /dev/null -w '%{http_code} %{size_download} %{content_type}\n' http://127.0.0.1:8080/v1/cells/tiles/14/8530/5767   # 200 6894 application/vnd.mapbox-vector-tile
+curl -sS -o /dev/null -w '%{http_code} %{size_download} %{content_type}\n' http://127.0.0.1:8080/v1/cells/tiles/14/8530/5767   # 200 7259 application/vnd.mapbox-vector-tile
 curl -sS http://127.0.0.1:8080/livez    # ok
 curl -sS http://127.0.0.1:8080/readyz   # ok, or 503 when the database is down
 ```

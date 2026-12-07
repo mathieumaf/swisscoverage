@@ -733,13 +733,14 @@ built by PostGIS (`ST_AsMVT`) in one read-only transaction, from zoom 6 to
 within 64 units of its edges (of 4096), so a beam drawn near an edge is not
 cut off.
 
-| Zoom  | Layer       | One point per                       | Properties                                                                                                                |
-| ----- | ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 12–14 | `cells`     | cell, at its own position           | `operator`, `file`, `row`, `band`, `technology`, `azimuth`, `kind`, and `stationId` or `noStation`                        |
-| 6–11  | `positions` | operator, station code and position | `operator`, `file`, `cells` (how many), `band700`…`band3600` and `technology2G`…`technology5G` if any has it, `noStation` |
+| Zoom  | Layer       | One point per                       | Properties                                                                                                                            |
+| ----- | ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 12–14 | `cells`     | cell, at its own position           | `operator`, `file`, `received`, `row`, `band`, `technology`, `azimuth`, `kind`, and `stationId` or `noStation`                        |
+| 6–11  | `positions` | operator, station code and position | `operator`, `file`, `received`, `cells` (how many), `band700`…`band3600` and `technology2G`…`technology5G` if any has it, `noStation` |
 
-A value a cell lacks is left out. Below zoom 6 there is no tile: the map
-shows its stations, clustered up to zoom 8.
+A value a cell lacks is left out. `file` and `received` name the file: a
+correction of the same state keeps its name. Below zoom 6 there is no tile:
+the map shows its stations, clustered up to zoom 8.
 
 - **Why points, one per cell:** the map draws a beam from a point and its
   azimuth, and filters by band, technology and operator with MapLibre's
@@ -755,33 +756,37 @@ shows its stations, clustered up to zoom 8.
   depends on its code
   ([decision 43](#43-a-cell-finds-its-site-by-code-then-by-position)): the
   points keep why they have no station, so the map can mark them at any
-  zoom.
+  zoom. A band and a technology there may be those of two cells: a filter
+  on both is exact from zoom 12.
 - **Measured** with the files of 4 Dec 2026 (176,937 cells at 17,780
   positions, 35,315 azimuths at a position) and the snapshot of 6 Dec, on a
   laptop: the densest tile of each zoom, uncompressed, gzip as the API sends
   it, and the time of a request.
 
-  | Zoom | Features | Bytes   | Gzip    | Time   |
-  | ---- | -------- | ------- | ------- | ------ |
-  | 6    | 18,668   | 552,201 | 134,479 | 1.2 s  |
-  | 7    | 7,094    | 210,004 | 56,042  | 446 ms |
-  | 8    | 5,436    | 159,987 | 40,307  | 311 ms |
-  | 10   | 2,772    | 80,468  | 20,883  | 134 ms |
-  | 11   | 1,628    | 46,129  | 12,342  | 73 ms  |
-  | 12   | 5,885    | 254,863 | 68,092  | 143 ms |
-  | 13   | 3,255    | 142,460 | 39,485  | 77 ms  |
-  | 14   | 1,658    | 73,419  | 21,892  | 46 ms  |
+  | Zoom | Features | Bytes   | Gzip    | Time         |
+  | ---- | -------- | ------- | ------- | ------------ |
+  | 6    | 18,668   | 589,561 | 134,735 | 0.8 to 1.7 s |
+  | 7    | 7,094    | 224,216 | 56,666  | 298 ms       |
+  | 8    | 5,436    | 170,883 | 41,974  | 225 ms       |
+  | 10   | 2,772    | 86,036  | 22,209  | 103 ms       |
+  | 11   | 1,628    | 49,409  | 13,215  | 59 ms        |
+  | 12   | 5,885    | 266,669 | 68,623  | 145 ms       |
+  | 13   | 3,255    | 148,995 | 39,672  | 79 ms        |
+  | 14   | 1,658    | 76,766  | 22,001  | 37 ms        |
 
-  Cells from zoom 11 would make 448 KB (125 KB gzipped); with the stations'
-  identifiers, the positions would weigh about twice as much. Zoom 6 holds
-  the whole country: one tile, the heaviest work, under the 10 s a statement
-  may take.
+  Cells from zoom 11 would make about 450 KB (125 KB gzipped); with the
+  stations' identifiers, the positions would weigh about twice as much. Zoom
+  6 holds the whole country: one tile, the heaviest work, far under the 10 s
+  a statement may take.
 - **Where the rest comes from:** a tile cannot say which operators have no
   file. `GET /v1/cells/files` does, with the file each operator's cells come
-  from; each feature's `file` shows when a tile and that answer differ, for
-  the 5 minutes both may be cached. The credit is in the header
-  `Attribution`, which browsers may read: the antenna database for the
-  cells, the public file for the stations they are linked to. No TileJSON:
+  from; each feature's `file` and `received` show when a tile and that
+  answer differ, for the 5 minutes both may be cached. Two headers, which
+  browsers may read, say what the body cannot: `Attribution`, the credit
+  (the antenna database for the cells, the public file for the stations
+  they are linked to), and `Snapshot`, the snapshot whose sites they were
+  linked to, as [decision 44](#44-cells-are-linked-to-sites-when-read)
+  asks. No TileJSON:
   it would need the API to know its public address, and the website builds
   the tiles' address from `SWISSCOVERAGE_API_URL` and the contract's path,
   as for every call.
@@ -801,8 +806,8 @@ shows its stations, clustered up to zoom 8.
   features, but it groups rows the file does not group); tiles from zoom 0
   (Switzerland is in one tile up to zoom 6); `.mvt` at the end of the path
   (Go's router reads a segment whole); tiles built ahead of time (a job and
-  a store for 15 MB that change every few months, and a second path to the
-  data).
+  a store for tiles that change every few months, and a second path to the
+  data); a schema for the body (it is bytes: OpenAPI 3.1 gives none).
 - **Revisit when:** Salt's file arrives (its cells add to every tile: measure
   again), a tile passes 500 KB gzipped, or the database time of tiles shows
   in the API's load.
