@@ -117,11 +117,11 @@ the file: two files in conflict, or dates out of order. Each failure names
 the snapshot, or the operator and the file. It stays red, as the import's
 job does, until the maintainer acts:
 
-| It names                      | The maintainer                                                                                                                                                                                                                           |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a file the API does not serve | reads the import's log (below). A file refused for its rows: check it, then load it with `ingest -allow-drop <sha256>`. GitHub's access may not run the import with that argument (`github-policy.yaml`): no procedure for it exists yet |
-| files in conflict             | keeps one in the archive's index; keeping the one not loaded means reloading the archive                                                                                                                                                 |
-| dates out of order            | corrects the line in the archive's index                                                                                                                                                                                                 |
+| It names                      | The maintainer                                                                                                                                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a file the API does not serve | reads the import's log (below). The latest file, refused for its rows: check it, then load it with `ingest -allow-drop <sha256>`. GitHub's access may not run the import with that argument (`github-policy.yaml`): no procedure for it exists yet |
+| files in conflict             | keeps one in the archive's index; keeping the one not loaded means reloading the archive                                                                                                                                                           |
+| dates out of order            | corrects the line in the archive's index                                                                                                                                                                                                           |
 
 GitHub e-mails a failed run to whoever started it, or, for a scheduled run,
 to whoever last changed its schedule, if their Actions notifications are on:

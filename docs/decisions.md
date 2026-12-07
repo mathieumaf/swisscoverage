@@ -474,8 +474,8 @@ index), or a newer one, and fails (e-mailing the maintainer) when it does not.
   them, in `latestFiles` of `GET /v1/cells/files` (operator, state, SHA-256),
   or a later one the index lists now; no file for an operator without one.
   It also fails when the index holds what the import refuses from the index
-  alone: a conflict, or dates out of order. A file refused for its rows, or
-  a conflict, keeps it red, as it keeps the import red, until the maintainer
+  alone: a conflict, or dates out of order. An operator's latest file
+  refused for its rows, or a conflict, keeps it red, as it keeps the import red, until the maintainer
   acts: `ingest -allow-drop <sha256>` once the file is checked (the cluster
   has no procedure for that run yet), or one file kept in the index. Red is
   the signal; nothing silences it.

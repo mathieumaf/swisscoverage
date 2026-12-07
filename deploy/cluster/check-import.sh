@@ -14,8 +14,9 @@
 # of order. Each failure names the snapshot, or the operator and the file,
 # that is missing: the import failed, did not run, or refused it, or the
 # API does not answer. It stays red until what makes the import succeed is
-# done: the maintainer settles the conflict in the index, or loads a file
-# refused for its rows with `ingest -allow-drop <sha256>`. It exits 0 when
+# done: the maintainer settles the conflict in the index, or loads the
+# latest file, refused for its rows, with `ingest -allow-drop <sha256>`. An
+# older file refused for its rows fails the import, not this check. It exits 0 when
 # everything is served, and 1 otherwise. The workflow "Import is current"
 # runs it every hour.
 #
@@ -29,6 +30,9 @@
 # the archive's repository, as they are, and takes now as the import's
 # time: deploy/kind/check.sh does, with the throwaway archive.
 set -euo pipefail
+# A command that fails inside $(...) fails the script too, rather than
+# passing for an index that lists nothing.
+shopt -s inherit_errexit
 
 usage="usage: deploy/cluster/check-import.sh [--archive <directory>] <origin of the API>"
 archive=""
@@ -56,11 +60,11 @@ else
   fi
   minute="${BASH_REMATCH[1]}" hours="${BASH_REMATCH[2]}"
 
-  # The last run of the import that started 45 minutes ago or more, today
-  # or yesterday at one of its hours: by then it has finished.
+  # The last run of the import that started 45 minutes ago or more, at one
+  # of its hours of the last three days: by then it has finished.
   run="$(jq -n -r --arg minute "$minute" --arg hours "$hours" '
     (now | floor) as $now | ($now - $now % 86400) as $today
-    | [($today, $today - 86400) as $day | $hours | split(",")[]
+    | [($today, $today - 86400, $today - 2 * 86400) as $day | $hours | split(",")[]
         | $day + (tonumber * 60 + ($minute | tonumber)) * 60 | select(. <= $now - 45 * 60)]
     | max | todateiso8601')"
   when="at the import of $run"
@@ -112,9 +116,19 @@ jq -n -r --arg deliveries "$deliveries" --arg now "$deliveries_now" --arg run "$
   def sums: [.sha256, .original.sha256] | unique;
   def shares($a; $b): any(($a | sums)[]; IN(($b | sums)[]));
   def name: "\(.release)/\(.file)";
-  def describe: "\(.name // .file) (state of \(.state), received \(.received), SHA-256 \(.sha256))";
+  def describe: "\(.name) (state of \(.state), received \(.received), SHA-256 \(.sha256))";
   def later($a; $b): [$a.state, $a.received] > [$b.state, $b.received];
   def day: . + "T00:00:00Z" | fromdateiso8601;
+  # The first line of the file of each line: lines of one operator and
+  # state that share a SHA-256, of the archived copy or of the file as
+  # sent, are one file, received on the day of the first.
+  def firsts:
+    . as $lines | length as $n
+    | reduce (range($n) as $i | range($i + 1; $n) as $j | $lines[$i] as $a | $lines[$j] as $b
+          | select($a.operator == $b.operator and $a.state == $b.state and shares($a; $b)) | [$i, $j])
+        as [$i, $j] ([range($n)];
+      .[$i] as $a | .[$j] as $b | ([$a, $b] | min) as $m
+      | map(if . == $a or . == $b then $m else . end));
 
   if ($page.latestFiles | type) != "array" then
     "FAIL: the API does not list the latest file of each operator.\n" | halt_error(1)
@@ -122,14 +136,7 @@ jq -n -r --arg deliveries "$deliveries" --arg now "$deliveries_now" --arg run "$
   | ($deliveries | workbooks) as $lines
   | ($lines | length) as $n
   | [range($n) as $i | range($i + 1; $n) as $j | [$i, $j]] as $pairs
-  # The first line of the file of each line: lines of one operator and state
-  # that share a SHA-256, of the archived copy or of the file as sent, are
-  # one file, received on the day of the first.
-  | (reduce ($pairs[] | select($lines[.[0]].operator == $lines[.[1]].operator
-          and $lines[.[0]].state == $lines[.[1]].state and shares($lines[.[0]]; $lines[.[1]])))
-        as [$i, $j] ([range($n)];
-      .[$i] as $a | .[$j] as $b | ([$a, $b] | min) as $m
-      | map(if . == $a or . == $b then $m else . end))) as $first
+  | ($lines | firsts) as $first
   | [range($n) | select($first[.] == .)] as $files
   # What the import refuses from the index alone: a SHA-256 under two
   # operators or states; two files of one operator, state and day
@@ -150,21 +157,28 @@ jq -n -r --arg deliveries "$deliveries" --arg now "$deliveries_now" --arg run "$
           {files: [.], why: "\($f | name) was received on \($f.received), more than a day after the import"}
         else empty end] as $dates
   | [($conflicts + $dates)[].files[]] as $refused
-  | ($now | workbooks) as $listed
+  # The files the archive lists now, each with its first day received.
+  | ($now | workbooks) as $now_lines
+  | ($now_lines | firsts) as $now_first
+  | [range($now_lines | length) | select($now_first[.] == .) | $now_lines[.]] as $listed
   | [
       (($conflicts + $dates)[]
         | {ok: false, text: "the archive held files that the import refuses \($when): \(.why). The import loads no such file that is not loaded yet, and fails, until the maintainer settles it in the index."}),
       (("swisscom", "sunrise", "salt") as $operator
-      | ([$page.latestFiles[] | select(.operator == $operator) | .file] | first) as $served
+      | [$page.latestFiles[] | select(.operator == $operator)] as $entries
+      | ($entries | first | .file) as $served
         | ([$files[] | select(IN($refused[]) | not) | $lines[.] | select(.operator == $operator)]
             | max_by([.state, .received])) as $expected
-        | if $expected == null and $served == null then
+        | if ($entries | length) != 1 or ($entries[0] | has("file") | not) then
+            {ok: false, text: "\($operator): the API does not give its latest file, or none, once."}
+          elif $expected == null and $served == null then
             {ok: true, text: "\($operator): the API serves no file, and the archive held none \($when)."}
           elif $expected != null and $served != null
               and $served.state == $expected.state and $served.sha256 == $expected.sha256 then
             {ok: true, text: "\($operator): the API serves \($served | describe), the latest file the archive held \($when)."}
           elif $served != null and ($expected == null or later($served; $expected))
-              and any($listed[]; .operator == $operator and .state == $served.state and .sha256 == $served.sha256) then
+              and any($listed[]; .operator == $operator and .state == $served.state and .sha256 == $served.sha256
+                and .received == $served.received) then
             {ok: true, text: "\($operator): the API serves \($served | describe), \(if $expected == null then "while the archive held no file of \($operator) that the import loads" else "later than the latest file the archive held" end) \($when); the archive lists it now."}
           elif $expected == null then
             {ok: false, text: "\($operator): the API serves \($served | describe), but the archive held no file of \($operator) \($when), and does not list that one now."}
