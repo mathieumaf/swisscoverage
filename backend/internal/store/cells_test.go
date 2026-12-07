@@ -185,14 +185,23 @@ func TestLoadCellFileRefusesAFileLoadedTwice(t *testing.T) {
 		storetest.Cell("BIFO 1A", 2676878, 1246069), storetest.Cell("BIFO 1A", 2676878, 1246069))
 	loadCells(t, database, file, parsed)
 
+	// A correction of the same state, received later.
+	correction, corrected := storetest.Workbook(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-06",
+		storetest.Cell("BIFO 2A", 2676878, 1246069))
+	loadCells(t, database, correction, corrected)
+
 	again := file
 	again.Received = storetest.Day3
+	// The same file, listed again on the correction's day, is still received
+	// on its own first day (decision 45): it conflicts with nothing.
+	withTheCorrection := file
+	withTheCorrection.Received = correction.Received
 	archivedAgain := file
 	archivedAgain.SHA256 = strings.Repeat("a", 64)
 	sentAgain := file
 	sentAgain.Original.SHA256 = strings.Repeat("b", 64)
 	for name, same := range map[string]archive.DeliveryFile{
-		"the same line": file, "received another day": again,
+		"the same line": file, "received another day": again, "on the correction's day": withTheCorrection,
 		"archived again": archivedAgain, "sent again": sentAgain,
 	} {
 		_, err := database.LoadCellFile(context.Background(), same, parsed)
@@ -200,8 +209,15 @@ func TestLoadCellFileRefusesAFileLoadedTwice(t *testing.T) {
 			t.Errorf("%s: got %v, want ErrFileAlreadyLoaded", name, err)
 		}
 	}
+	// Its checksums name the file and the correction: one file cannot be two.
+	both := file
+	both.Original.SHA256 = correction.Original.SHA256
+	if _, err := database.LoadCellFile(context.Background(), both, parsed); err == nil ||
+		!strings.Contains(err.Error(), "conflicts with") {
+		t.Errorf("the checksums of two files: got %v, want a conflict", err)
+	}
 	wantEqual(t, testdb.Query(t, address, `SELECT (SELECT count(*) FROM cell_file), (SELECT count(*) FROM cell)`),
-		[][]string{{"1", "2"}})
+		[][]string{{"2", "3"}})
 }
 
 // Decision 45's conflicts: the index must keep one file, and the error names
@@ -320,6 +336,10 @@ func TestCellsFindTheirSite(t *testing.T) {
 		// Positions with decimals, equally far from the cell, though their
 		// squares differ in their last bits.
 		site("Swisscom DECI", 6000.1, 0), site("Swisscom DECI", 6000.3, 0),
+		// Exactly 100 m, and a hair further: the first wins, within the bound.
+		site("Swisscom EDGE", 7100, 0), site("Swisscom EDGE", 7000.0005, 100),
+		// Equally far, by decimals that are not halves.
+		site("Swisscom SYMM", 8000.0006, 1.0006), site("Swisscom SYMM", 7999.9996, -1.0004),
 	)
 	cell := func(code string, dx, dy float64) ofcom.Cell {
 		return storetest.Cell(code, east+dx, north+dy)
@@ -337,9 +357,11 @@ func TestCellsFindTheirSite(t *testing.T) {
 		cell("OTHR 1A", 5000, 0),   // a position alone never links
 		cell("ENDS 1A", 9000, 0),   // the latest snapshot no longer has it
 		cell("DECI 1A", 6000.2, 0), // a tie
-		cell("", 0, 0),             // no code
-		cell(" 1A", 0, 0),          // no code before the space
-		cell("SAME", 0, 0),         // a code that is all station
+		cell("EDGE 1A", 7000, 0),
+		cell("SYMM 1A", 8000.0001, 0.0001), // a tie
+		cell("", 0, 0),                     // no code
+		cell(" 1A", 0, 0),                  // no code before the space
+		cell("SAME", 0, 0),                 // a code that is all station
 	)
 
 	type link struct {
@@ -370,6 +392,8 @@ func TestCellsFindTheirSite(t *testing.T) {
 		"OTHR 1A": {NoSite: store.NoSiteUnknownCode},
 		"ENDS 1A": {NoSite: store.NoSiteUnknownCode},
 		"DECI 1A": {NoSite: store.NoSiteTie},
+		"EDGE 1A": {Station: "Swisscom EDGE at +7100 +0", Distance: 100},
+		"SYMM 1A": {NoSite: store.NoSiteTie},
 		"":        {NoSite: store.NoSiteEmptyCode},
 		" 1A":     {NoSite: store.NoSiteEmptyCode},
 		"SAME":    {Station: "Swisscom SAME at +0 +0"},

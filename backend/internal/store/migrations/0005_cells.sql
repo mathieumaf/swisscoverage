@@ -131,9 +131,9 @@ JOIN cell c ON c.file_id = f.id;
 -- order: 'empty_code', 'unknown_code' (no site has the code), 'too_far' (the
 -- nearest is more than 100 m away), 'tie' (two are equally near).
 --
--- Distances are compared squared, rounded to the square millimetre: OFCOM
--- gives whole metres, whose squares are exact, and a position with decimals
--- still ties with one as far, whatever its last bits.
+-- Distances are compared squared, in decimal arithmetic on the positions as
+-- written, which is exact: the order, the bound and a tie read one value,
+-- whatever the last bits of a position with decimals.
 CREATE FUNCTION cell_site(cell_operator text, cell_station_code text, cell_east float8, cell_north float8)
 RETURNS TABLE (
     station_id    bigint,
@@ -149,36 +149,36 @@ AS $$
            CASE WHEN found.reason IS NULL THEN found.name END,
            CASE WHEN found.reason IS NULL THEN found.east END,
            CASE WHEN found.reason IS NULL THEN found.north END,
-           CASE WHEN found.reason IS NULL THEN sqrt(found.squared) END,
+           CASE WHEN found.reason IS NULL THEN sqrt(found.squared)::float8 END,
            found.reason
     FROM (
         SELECT nearest.id, nearest.name, nearest.east, nearest.north, nearest.squared,
                CASE
                    WHEN cell_station_code = '' THEN 'empty_code'
                    WHEN nearest.id IS NULL THEN 'unknown_code'
-                   WHEN nearest.squared > 100.0 * 100.0 THEN 'too_far'
+                   WHEN nearest.squared > 100 * 100 THEN 'too_far'
                    WHEN nearest.sharing > 1 THEN 'tie'
                END AS reason
         FROM (VALUES (1)) AS one
         LEFT JOIN LATERAL (
             -- The two nearest are enough to see a tie.
-            SELECT two.*, count(*) OVER (PARTITION BY two.rounded) AS sharing
+            SELECT two.*, count(*) OVER (PARTITION BY two.squared) AS sharing
             FROM (
-                SELECT measured.*, round(measured.squared::numeric, 6) AS rounded
+                SELECT measured.*, east_gap * east_gap + north_gap * north_gap AS squared
                 FROM (
                     SELECT s.id, s.name, s.east, s.north,
-                           (s.east - cell_east) * (s.east - cell_east)
-                               + (s.north - cell_north) * (s.north - cell_north) AS squared
+                           s.east::numeric - cell_east::numeric AS east_gap,
+                           s.north::numeric - cell_north::numeric AS north_gap
                     FROM station s
                     JOIN station_state st ON st.station_id = s.id AND st.valid_to IS NULL
                     WHERE s.operator = cell_operator
                       AND s.code = cell_station_code
                       AND cell_station_code <> ''
                 ) measured
-                ORDER BY rounded, measured.id
+                ORDER BY squared, measured.id
                 LIMIT 2
             ) two
-            ORDER BY two.rounded, two.id
+            ORDER BY two.squared, two.id
             LIMIT 1
         ) nearest ON true
     ) found

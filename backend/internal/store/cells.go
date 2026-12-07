@@ -123,21 +123,38 @@ func (s *Store) LoadCellFile(
 	if err != nil {
 		return CellFile{}, fmt.Errorf("looking for the file among those loaded: %w", err)
 	}
-	// The same file is one of its operator and state that shares a checksum
-	// with it. Any other file found is a conflict, even beside the same file.
+	// The same file is settled first (decision 45): a file of its operator
+	// and state that shares a checksum with it, received on whichever day.
+	// A checksum under another operator or state, or a second such file, is
+	// a conflict; so is another file on its day, unless it is loaded already.
+	conflict := func(row query.FindCellFilesRow) error {
+		return fmt.Errorf("%s (SHA-256 %s, sent as %s) conflicts with "+
+			"%s (SHA-256 %s, sent as %s), loaded for %s as of %s, received %s: the index must keep one of them",
+			loaded.Name, loaded.SHA256, loaded.OriginalSHA256,
+			row.Name, row.Sha256, row.OriginalSha256, row.Operator,
+			formatDay(row.StateDate.Time), formatDay(row.Received.Time))
+	}
+	var same, sameDay []query.FindCellFilesRow
 	for _, row := range known {
 		checksums := []string{row.Sha256, row.OriginalSha256}
-		if ofcom.Operator(row.Operator) != loaded.Operator || !row.StateDate.Time.Equal(loaded.State) ||
-			!slices.Contains(checksums, loaded.SHA256) && !slices.Contains(checksums, loaded.OriginalSHA256) {
-			return CellFile{}, fmt.Errorf("%s (SHA-256 %s, sent as %s) conflicts with "+
-				"%s (SHA-256 %s, sent as %s), loaded for %s as of %s, received %s: the index must keep one of them",
-				loaded.Name, loaded.SHA256, loaded.OriginalSHA256,
-				row.Name, row.Sha256, row.OriginalSha256, row.Operator,
-				formatDay(row.StateDate.Time), formatDay(row.Received.Time))
+		shares := slices.Contains(checksums, loaded.SHA256) || slices.Contains(checksums, loaded.OriginalSHA256)
+		ours := ofcom.Operator(row.Operator) == loaded.Operator && row.StateDate.Time.Equal(loaded.State)
+		switch {
+		case shares && ours:
+			same = append(same, row)
+		case shares:
+			return CellFile{}, conflict(row)
+		default:
+			sameDay = append(sameDay, row)
 		}
 	}
-	if len(known) > 0 {
+	switch {
+	case len(same) > 1:
+		return CellFile{}, conflict(same[1])
+	case len(same) == 1:
 		return CellFile{}, ErrFileAlreadyLoaded
+	case len(sameDay) > 0:
+		return CellFile{}, conflict(sameDay[0])
 	}
 
 	fileID, err := queries.InsertCellFile(ctx, query.InsertCellFileParams{
