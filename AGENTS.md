@@ -108,12 +108,16 @@ curl -sS 'http://127.0.0.1:8080/v1/stations/search?lat=46.948&lon=7.4474&radius=
 curl -sS 'http://127.0.0.1:8080/v1/stations/2683328_1247916_Sunrise%20ZE416-1'
 curl -sS http://127.0.0.1:8080/v1/stations/counts
 curl -sS http://127.0.0.1:8080/v1/snapshots
+curl -sS http://127.0.0.1:8080/v1/cells/files                                                  # each operator's latest file; Salt: null
+curl -sS 'http://127.0.0.1:8080/v1/stations/2600640_1199640_Swisscom%20BMAO/cells?limit=2'     # its cells, each with its file, date and row
+curl -sS 'http://127.0.0.1:8080/v1/cells/search?lat=46.948&lon=7.4474&radius=300&band=3600&limit=2'
 curl -sS http://127.0.0.1:8080/livez    # ok
 curl -sS http://127.0.0.1:8080/readyz   # ok, or 503 when the database is down
 ```
 
 A wrong or unknown parameter answers 422. `serve` only reads: its connections
-refuse every write.
+refuse every write. The cells' answers are empty lists, every operator with
+`null`, until the antenna files are loaded.
 
 #### Website
 

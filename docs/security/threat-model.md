@@ -107,6 +107,7 @@ access.
    - Values reach SQL only as parameters of `queries.sql`.
    - Lists capped at 1,000 items; a point search reaches 50 km at most. The
      full station list (about 6 MB) is the one unbounded response, by design.
+     A page of 1,000 cells is about 0.9 MB, built in about 0.3 s.
    - Statements stop at 10 s, requests at 20 s. Headers get 10 s and 16 KB.
    - Errors a client cannot act on are logged and answered without details.
    - Responses are held in memory for their ETag, safe given their bounds.

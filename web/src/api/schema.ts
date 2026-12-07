@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/v1/cells/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files of cells
+         * @description The files of OFCOM's antenna database that were loaded, one per operator and delivery, by operator, then the latest state first. An operator's cells are those of its latest file: the latest state, then the latest day received.
+         */
+        get: operations["list-cell-files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cells/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cells in a rectangle or around a point
+         * @description The cells of the operators' latest files whose own position is inside a rectangle, given by `bbox`, or within `radius` metres of a point, given by `lat` and `lon`. Exactly one of the two is required. Each filter accepts several values, separated by commas, and keeps the cells that have one of them; filters combine with each other, and a cell without a band or a technology matches only when that filter is left out. Results are ordered by operator, then row in their file, or nearest first around a point. Each cell gives its station among the sites of the latest snapshot, or why it has none.
+         */
+        get: operations["search-cells"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/snapshots": {
         parameters: {
             query?: never;
@@ -104,10 +144,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stations/{id}/cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A station's cells
+         * @description The cells of the operators' latest files whose station this is, by row in their file. A cell finds its station by the code before the space in column C, among the sites of the latest snapshot: the nearest of that operator and code, within 100 m on the LV95 grid. A station the latest snapshot no longer shows has none. `latestFiles` says which file each operator's cells come from, or that it has none: a station without cells may be one whose operator's file is missing.
+         */
+        get: operations["list-station-cells"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CellFile: {
+            /**
+             * Format: int64
+             * @description The rows read as cells. The others were left out, for a position missing or far from Switzerland.
+             */
+            cells: number;
+            /** @description The file's name in the project's archive. */
+            name: string;
+            /**
+             * @description The operator whose file it is.
+             * @enum {string}
+             */
+            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+            /** @description The SHA-256 of the file as OFCOM sent it, before the names of OFCOM's staff were removed from it. */
+            originalSha256: string;
+            /**
+             * Format: date
+             * @description The day the file was received from OFCOM.
+             */
+            received: string;
+            /**
+             * Format: int64
+             * @description The rows of the sheet below the header that hold a value.
+             */
+            rows: number;
+            /** @description The SHA-256 of the archived file, in hexadecimal. */
+            sha256: string;
+            /**
+             * Format: date
+             * @description The day of the state of the data the file describes.
+             */
+            state: string;
+        };
+        CellFileList: {
+            /** @description The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act. */
+            attribution: string;
+            /** @description By operator, then the latest state and day received first. */
+            files: components["schemas"]["CellFile"][];
+            /** @description For Swisscom, Sunrise and Salt, in this order, the file their cells come from, or null when none is loaded. */
+            latestFiles: components["schemas"]["OperatorFile"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description How many files were loaded, on every page.
+             */
+            total: number;
+        };
+        CellSearchResult: {
+            /** @description The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act. */
+            attribution: string;
+            /** @description By operator, then row in their file, or nearest first around a point. */
+            cells: components["schemas"]["FoundCell"][];
+            /** @description For Swisscom, Sunrise and Salt, in this order, the file their cells come from, or null when none is loaded. */
+            latestFiles: components["schemas"]["OperatorFile"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** @description The snapshot whose sites the cells were linked to: the latest. */
+            snapshot: components["schemas"]["Snapshot"];
+            /** @description The credit OFCOM's terms require for the public file, whose snapshot gives the stations. */
+            snapshotAttribution: string;
+            /**
+             * Format: int64
+             * @description How many cells the search matched, on every page.
+             */
+            total: number;
+        };
+        CellSource: {
+            /** @description The file's name in the project's archive. */
+            name: string;
+            /**
+             * @description The operator whose file it is.
+             * @enum {string}
+             */
+            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+            /**
+             * Format: date
+             * @description The day the file was received from OFCOM.
+             */
+            received: string;
+            /**
+             * Format: date
+             * @description The day of the state of the data the file describes.
+             */
+            state: string;
+        };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
             location?: string;
@@ -149,6 +299,141 @@ export interface components {
              */
             type: string;
         };
+        FoundCell: {
+            /** @description Column S: whether the antenna is adaptive. */
+            adaptive: boolean | null;
+            /** @description Column A: the place, without postcode, and the address. */
+            address: string;
+            /**
+             * Format: double
+             * @description Column P: the altitude of the site, in metres.
+             */
+            altitude: number | null;
+            /**
+             * Format: double
+             * @description Column L: the main direction, in degrees.
+             */
+            azimuth: number | null;
+            /**
+             * @description The band of the frequency. Null when the frequency is in none.
+             * @enum {string|null}
+             */
+            band: "700" | "800" | "900" | "1400" | "1800" | "2100" | "2600" | "3600" | null;
+            /** @description Column Q: two letters, or FL, D or AUT for Liechtenstein, Germany or Austria. Empty when blank or another value. */
+            canton: string;
+            /** @description The code after the space. */
+            cellCode: string;
+            /** @description Column C as written, such as "HOSO 8P": the station code, a space, then the cell. */
+            code: string;
+            /**
+             * Format: date
+             * @description Column R: the day the cell went into service.
+             */
+            commissioned: string | null;
+            /**
+             * Format: date
+             * @description Column Z: the date of the site data sheet in force.
+             */
+            dataSheetDate: string | null;
+            /**
+             * @description Column Z, when it says that no site data sheet is required: why.
+             * @enum {string|null}
+             */
+            dataSheetExemption: "low_power" | "tunnel" | null;
+            /**
+             * Format: double
+             * @description Around a point only: the distance from it, in metres, on the ellipsoid.
+             */
+            distance?: number;
+            /**
+             * Format: double
+             * @description The distance between the cell's position and its station's, in metres on the LV95 grid. Null without a station.
+             */
+            distanceToStation: number | null;
+            /** @description The file the cell comes from. Its file and row identify the cell: OFCOM gives it no identifier. */
+            file: components["schemas"]["CellSource"];
+            /**
+             * Format: int64
+             * @description Column H: the transmission frequency, in kHz.
+             */
+            frequencyKHz: number | null;
+            /**
+             * Format: double
+             * @description Column O: the height of the antenna above ground, in metres, as written.
+             */
+            height: number | null;
+            /** @description Column M: the code of the antenna's normalised horizontal diagram. */
+            horizontalDiagram: string;
+            /**
+             * Format: double
+             * @description Column Y: the installation limit value, in V/m.
+             */
+            installationLimitValue: number | null;
+            /**
+             * @description The type of station the cell belongs to, as column AA gives it: outdoor above 6 W ERP, outdoor up to 6 W ERP, indoor, in a tunnel, temporary, a femtocell, or not given.
+             * @enum {string}
+             */
+            kind: "outdoor" | "outdoor_low_power" | "indoor" | "tunnel" | "temporary" | "femtocell" | "unknown";
+            /** @description Columns I and J: the cell's own position. */
+            lv95: components["schemas"]["LV95"];
+            /**
+             * @description Why the cell has no station. Null when it has one.
+             * @enum {string|null}
+             */
+            noStation: "empty_code" | "unknown_code" | "too_far" | "tie" | null;
+            /** @description Column B: a free note on the site, such as "Macrocell". */
+            note: string;
+            /**
+             * @description Column G: the operator the row names. Null when it is blank or not recognised; the file's operator is in file.
+             * @enum {string|null}
+             */
+            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other" | null;
+            /**
+             * Format: int64
+             * @description Column V: the physical cell identity (4G and 5G).
+             */
+            pci: number | null;
+            /** @description The same position in WGS84, computed with the rigorous transformation, to 7 decimals. */
+            position: components["schemas"]["Position"];
+            /** @description Column T: whether the power is locked. */
+            powerLock: boolean | null;
+            /**
+             * Format: int64
+             * @description The cell's row in the file's sheet, the header being row 1.
+             */
+            row: number;
+            /**
+             * Format: int64
+             * @description Column E: a number that goes with a band or a group of bands. It is not a channel number.
+             */
+            standard: number | null;
+            /**
+             * Format: date
+             * @description Column X: the start of operation according to the site data sheet.
+             */
+            startOfOperation: string | null;
+            /** @description The code before the space, which finds the cell's station. All of it when it has no space. */
+            stationCode: string;
+            /** @description The identifier of the cell's station, as GET /v1/stations/{id} reads it. Null when it has none. */
+            stationId: string | null;
+            /**
+             * Format: int64
+             * @description Column U: the number of sub-arrays the antenna uses.
+             */
+            subArrays: number | null;
+            /**
+             * @description Column F.
+             * @enum {string|null}
+             */
+            technology: "2G" | "3G" | "4G" | "5G" | null;
+            /**
+             * Format: int64
+             * @description Column D: the sequence number of the transmitting hardware.
+             */
+            unit: number | null;
+            /** @description Column N: the code of the antenna's normalised vertical diagram. */
+            verticalDiagram: string;
+        };
         KindCount: {
             /** Format: int64 */
             stations: number;
@@ -170,6 +455,39 @@ export interface components {
              */
             north: number;
         };
+        LatestCellFile: {
+            /**
+             * Format: int64
+             * @description The rows read as cells. The others were left out, for a position missing or far from Switzerland.
+             */
+            cells: number;
+            /** @description The file's name in the project's archive. */
+            name: string;
+            /**
+             * @description The operator whose file it is.
+             * @enum {string}
+             */
+            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+            /** @description The SHA-256 of the file as OFCOM sent it, before the names of OFCOM's staff were removed from it. */
+            originalSha256: string;
+            /**
+             * Format: date
+             * @description The day the file was received from OFCOM.
+             */
+            received: string;
+            /**
+             * Format: int64
+             * @description The rows of the sheet below the header that hold a value.
+             */
+            rows: number;
+            /** @description The SHA-256 of the archived file, in hexadecimal. */
+            sha256: string;
+            /**
+             * Format: date
+             * @description The day of the state of the data the file describes.
+             */
+            state: string;
+        } | null;
         OperatorCount: {
             /** Format: int64 */
             stations: number;
@@ -178,6 +496,15 @@ export interface components {
              * @enum {string}
              */
             value: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+        };
+        OperatorFile: {
+            /** @description The operator's latest file, whose cells are shown. Null when none is loaded: the operator's cells are missing from every answer. */
+            file: components["schemas"]["LatestCellFile"];
+            /**
+             * @description Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.
+             * @enum {string}
+             */
+            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
         };
         Period: {
             /** @description Whether at least part of the site runs adaptive antennas. Null when the file says something that is not recognised. */
@@ -344,6 +671,152 @@ export interface components {
              */
             total: number;
         };
+        StationCell: {
+            /** @description Column S: whether the antenna is adaptive. */
+            adaptive: boolean | null;
+            /** @description Column A: the place, without postcode, and the address. */
+            address: string;
+            /**
+             * Format: double
+             * @description Column P: the altitude of the site, in metres.
+             */
+            altitude: number | null;
+            /**
+             * Format: double
+             * @description Column L: the main direction, in degrees.
+             */
+            azimuth: number | null;
+            /**
+             * @description The band of the frequency. Null when the frequency is in none.
+             * @enum {string|null}
+             */
+            band: "700" | "800" | "900" | "1400" | "1800" | "2100" | "2600" | "3600" | null;
+            /** @description Column Q: two letters, or FL, D or AUT for Liechtenstein, Germany or Austria. Empty when blank or another value. */
+            canton: string;
+            /** @description The code after the space. */
+            cellCode: string;
+            /** @description Column C as written, such as "HOSO 8P": the station code, a space, then the cell. */
+            code: string;
+            /**
+             * Format: date
+             * @description Column R: the day the cell went into service.
+             */
+            commissioned: string | null;
+            /**
+             * Format: date
+             * @description Column Z: the date of the site data sheet in force.
+             */
+            dataSheetDate: string | null;
+            /**
+             * @description Column Z, when it says that no site data sheet is required: why.
+             * @enum {string|null}
+             */
+            dataSheetExemption: "low_power" | "tunnel" | null;
+            /**
+             * Format: double
+             * @description The distance between the cell's position and the station's, in metres on the LV95 grid.
+             */
+            distanceToStation: number;
+            /** @description The file the cell comes from. Its file and row identify the cell: OFCOM gives it no identifier. */
+            file: components["schemas"]["CellSource"];
+            /**
+             * Format: int64
+             * @description Column H: the transmission frequency, in kHz.
+             */
+            frequencyKHz: number | null;
+            /**
+             * Format: double
+             * @description Column O: the height of the antenna above ground, in metres, as written.
+             */
+            height: number | null;
+            /** @description Column M: the code of the antenna's normalised horizontal diagram. */
+            horizontalDiagram: string;
+            /**
+             * Format: double
+             * @description Column Y: the installation limit value, in V/m.
+             */
+            installationLimitValue: number | null;
+            /**
+             * @description The type of station the cell belongs to, as column AA gives it: outdoor above 6 W ERP, outdoor up to 6 W ERP, indoor, in a tunnel, temporary, a femtocell, or not given.
+             * @enum {string}
+             */
+            kind: "outdoor" | "outdoor_low_power" | "indoor" | "tunnel" | "temporary" | "femtocell" | "unknown";
+            /** @description Columns I and J: the cell's own position. */
+            lv95: components["schemas"]["LV95"];
+            /** @description Column B: a free note on the site, such as "Macrocell". */
+            note: string;
+            /**
+             * @description Column G: the operator the row names. Null when it is blank or not recognised; the file's operator is in file.
+             * @enum {string|null}
+             */
+            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other" | null;
+            /**
+             * Format: int64
+             * @description Column V: the physical cell identity (4G and 5G).
+             */
+            pci: number | null;
+            /** @description The same position in WGS84, computed with the rigorous transformation, to 7 decimals. */
+            position: components["schemas"]["Position"];
+            /** @description Column T: whether the power is locked. */
+            powerLock: boolean | null;
+            /**
+             * Format: int64
+             * @description The cell's row in the file's sheet, the header being row 1.
+             */
+            row: number;
+            /**
+             * Format: int64
+             * @description Column E: a number that goes with a band or a group of bands. It is not a channel number.
+             */
+            standard: number | null;
+            /**
+             * Format: date
+             * @description Column X: the start of operation according to the site data sheet.
+             */
+            startOfOperation: string | null;
+            /** @description The code before the space, which finds the cell's station. All of it when it has no space. */
+            stationCode: string;
+            /**
+             * Format: int64
+             * @description Column U: the number of sub-arrays the antenna uses.
+             */
+            subArrays: number | null;
+            /**
+             * @description Column F.
+             * @enum {string|null}
+             */
+            technology: "2G" | "3G" | "4G" | "5G" | null;
+            /**
+             * Format: int64
+             * @description Column D: the sequence number of the transmitting hardware.
+             */
+            unit: number | null;
+            /** @description Column N: the code of the antenna's normalised vertical diagram. */
+            verticalDiagram: string;
+        };
+        StationCellList: {
+            /** @description The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act. */
+            attribution: string;
+            /** @description By row in their file. */
+            cells: components["schemas"]["StationCell"][];
+            /** @description For Swisscom, Sunrise and Salt, in this order, the file their cells come from, or null when none is loaded. */
+            latestFiles: components["schemas"]["OperatorFile"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** @description The snapshot whose sites the cells were linked to: the latest. */
+            snapshot: components["schemas"]["Snapshot"];
+            /** @description The credit OFCOM's terms require for the public file, whose snapshot gives the stations. */
+            snapshotAttribution: string;
+            /** @description The station's identifier. */
+            stationId: string;
+            /**
+             * Format: int64
+             * @description How many cells the station has, on every page.
+             */
+            total: number;
+        };
         StationCollection: {
             /** @description The credit OFCOM's terms require. */
             attribution: string;
@@ -452,6 +925,154 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "list-cell-files": {
+        parameters: {
+            query?: {
+                /** @description The most items to return. */
+                limit?: number;
+                /** @description How many items to skip, for the next pages. */
+                offset?: number;
+            };
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellFileList"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "search-cells": {
+        parameters: {
+            query?: {
+                /** @description A rectangle in WGS84, as west,south,east,north in degrees: the longitude of its west edge, the latitude of its south edge, and so on. Edges are included. */
+                bbox?: number[];
+                /** @description The latitude of the point to search around, in WGS84 degrees. Requires lon. */
+                lat?: number;
+                /** @description The longitude of the point to search around, in WGS84 degrees. Requires lat. */
+                lon?: number;
+                /** @description Around a point: the distance to search within, in metres. */
+                radius?: number;
+                /** @description Keeps the cells of the files of one of these operators. */
+                operator?: ("swisscom" | "sunrise" | "salt" | "sbb" | "other")[];
+                /** @description Keeps the cells in one of these bands. */
+                band?: ("700" | "800" | "900" | "1400" | "1800" | "2100" | "2600" | "3600")[];
+                /** @description Keeps the cells of one of these technologies. */
+                technology?: ("2G" | "3G" | "4G" | "5G")[];
+                /** @description Keeps the cells of one of these kinds. */
+                kind?: ("outdoor" | "outdoor_low_power" | "indoor" | "tunnel" | "temporary" | "femtocell" | "unknown")[];
+                /** @description The most items to return. */
+                limit?: number;
+                /** @description How many items to skip, for the next pages. */
+                offset?: number;
+            };
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellSearchResult"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-snapshots": {
         parameters: {
             query?: {
@@ -753,6 +1374,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationHistory"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-station-cells": {
+        parameters: {
+            query?: {
+                /** @description The most items to return. */
+                limit?: number;
+                /** @description How many items to skip, for the next pages. */
+                offset?: number;
+            };
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The station's identifier, as east_north_label, such as 2683000_1247000_Sunrise ZH601-1, percent-encoded in the path. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationCellList"];
                 };
             };
             /** @description Not modified: the response named by If-None-Match is still the current one. */
