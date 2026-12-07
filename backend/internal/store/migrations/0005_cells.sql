@@ -131,9 +131,10 @@ JOIN cell c ON c.file_id = f.id;
 -- order: 'empty_code', 'unknown_code' (no site has the code), 'too_far' (the
 -- nearest is more than 100 m away), 'tie' (two are equally near).
 --
--- Distances are compared squared, in decimal arithmetic on the positions as
--- written, which is exact: the order, the bound and a tie read one value,
--- whatever the last bits of a position with decimals.
+-- Distances are compared squared, in decimal arithmetic, which is exact: the
+-- order, the bound and a tie read one value, whatever the last bits of a
+-- position with decimals. A position becomes a decimal of 15 significant
+-- digits, about 10 nanometres in LV95: OFCOM gives whole metres.
 CREATE FUNCTION cell_site(cell_operator text, cell_station_code text, cell_east float8, cell_north float8)
 RETURNS TABLE (
     station_id    bigint,
