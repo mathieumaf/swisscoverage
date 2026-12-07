@@ -177,6 +177,53 @@ describe("readFilters and writeFilters", () => {
   });
 });
 
+describe("the bands in the address", () => {
+  test("round-trip, as the map writes them", () => {
+    const filters = readFilters(
+      new URLSearchParams("operator=swisscom&band=3600"),
+    );
+    expect([...filters.bands]).toEqual(["3600"]);
+    expect([...filters.operators]).toEqual(["swisscom"]);
+    const search = new URLSearchParams();
+    writeFilters(filters, search);
+    expect(search.toString().replaceAll("%2C", ",")).toBe(
+      "operator=swisscom&band=3600",
+    );
+    expect(readFilters(search)).toEqual(filters);
+  });
+
+  test("are written in order, and an unknown band is ignored", () => {
+    const filters = readFilters(
+      new URLSearchParams("band=3600,800,5000,toString"),
+    );
+    expect([...filters.bands]).toEqual(["3600", "800"]);
+    const search = new URLSearchParams("station=abc");
+    writeFilters(filters, search);
+    expect(search.get("band")).toBe("800,3600");
+    expect(search.get("station")).toBe("abc");
+  });
+
+  test("leave every band in when the address names none", () => {
+    const filters = allFilters();
+    expect(filters.bands.size).toBe(8);
+    const search = new URLSearchParams("band=700");
+    writeFilters(filters, search);
+    expect(search.has("band")).toBe(false);
+  });
+
+  test("filter the cells only: the stations and finding one ignore them", () => {
+    const filters = readFilters(new URLSearchParams("band=3600"));
+    expect(isEveryStationShown(filters)).toBe(true);
+    expect(matches(station({}), filters)).toBe(true);
+    const narrowed = readFilters(
+      new URLSearchParams("band=3600&operator=swisscom"),
+    );
+    const widened = including(narrowed, station({}));
+    expect([...widened.bands]).toEqual(["3600"]);
+    expect([...widened.operators]).toEqual(["swisscom", "sunrise"]);
+  });
+});
+
 describe("searchStations", () => {
   const stations = [
     station({ id: "a", name: "Sunrise ZH601-1" }),

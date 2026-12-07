@@ -252,4 +252,25 @@ export const fr: Messages = {
   "direction.sw": "SO",
   "direction.w": "O",
   "direction.nw": "NO",
+  "filters.band": "Bande",
+  "mapCells.title": "Cellules",
+  "mapCells.loading": "Chargement des fichiers d’antennes…",
+  "mapCells.zoomIn": "Zoomez pour voir les cellules des fichiers d’antennes.",
+  "mapCells.positions":
+    "Cellules d’un même lieu : plus il y en a, plus le cercle est grand.",
+  "mapCells.zoomForBeams": "Zoomez pour voir où pointe chaque antenne.",
+  "mapCells.beams":
+    "Un faisceau par cellule, dans la direction de son antenne, par bande : plus la bande est basse, plus le faisceau est long.",
+  "mapCells.noStation":
+    "Évidé : cellules qu’aucun site du fichier public ne porte.",
+  "mapCells.noAzimuth": "Point : direction non indiquée.",
+  "mapCells.noBand": "Hors bande",
+  "mapCells.approximate":
+    "À ce zoom, la bande et la technologie d’un lieu peuvent être celles de deux cellules différentes : zoomez pour ne voir que les cellules qui ont les deux.",
+  "mapCells.missing":
+    "Pas encore de fichier d’antennes de {operators} : ces cellules manquent sur la carte.",
+  "mapCells.missingShort": "Pas de fichier de {operators}",
+  "mapCells.error": "Les cellules ne peuvent pas être chargées pour l’instant.",
+  "mapCells.attribution":
+    "Cellules : Office fédéral de la communication OFCOM, banque de données des antennes, obtenue en vertu de la loi sur la transparence",
 };

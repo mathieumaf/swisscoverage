@@ -1,6 +1,7 @@
 import {
   AttributionControl,
   type ExpressionSpecification,
+  type FilterSpecification,
   type GeoJSONSource,
   GeolocateControl,
   Map as MapLibreMap,
@@ -13,6 +14,22 @@ import { browserTimeoutMs, createApiClient } from "../api/client";
 import { formatNumber, type Locale } from "../i18n/locales";
 import { translate, translator } from "../i18n/translate";
 import { loadBaseMap } from "./basemap";
+import { CellsLegend } from "./CellsLegend";
+import {
+  bandColor,
+  beamImage,
+  beamLength,
+  beamOrder,
+  beamPixelRatio,
+  cellFilter,
+  cellZoom,
+  positionColor,
+  positionFilter,
+  tileBounds,
+  tileMaxZoom,
+  tileMinZoom,
+  tileUrl,
+} from "./cellLayers";
 import { FilterChips } from "./FilterChips";
 import {
   allFilters,
@@ -24,6 +41,7 @@ import {
   readFilters,
   writeFilters,
 } from "./filters";
+import { type CellFilesState, legendView } from "./legendView";
 import { MapPanel } from "./MapPanel";
 import "./map.css";
 import { type Place, placeAttribution } from "./places";
@@ -127,6 +145,14 @@ export default function StationMap({ locale, apiUrl }: Props) {
   // address keeps it until then.
   const [restored, setRestored] = useState(false);
   const [sourceReady, setSourceReady] = useState(false);
+  // The cells: which files are in, whether a tile failed, and the zoom, which
+  // decides what the map draws of them.
+  const [cellFiles, setCellFiles] = useState<CellFilesState>({
+    type: "loading",
+  });
+  const [tilesFailed, setTilesFailed] = useState(false);
+  const [cellLayersReady, setCellLayersReady] = useState(false);
+  const [zoom, setZoom] = useState(0);
   const shown = useMemo(
     () => stations.filter((station) => matches(station, filters)),
     [stations, filters],
@@ -155,6 +181,25 @@ export default function StationMap({ locale, apiUrl }: Props) {
         setStatus("error");
       }
     });
+    // Which operators have a file, and of which day: without it, the map
+    // cannot say whose cells are missing, and draws none (the rule for the
+    // cells, docs/roadmap.md). The first page holds them.
+    api
+      .GET("/v1/cells/files", { params: { query: { limit: 1 } } })
+      .then(({ data, response }) => {
+        if (data === undefined) {
+          throw new Error(`The API answered ${response.status}`);
+        }
+        if (!cancelled) {
+          setCellFiles({ type: "ready", latest: data.latestFiles });
+        }
+      })
+      .catch((cause: unknown) => {
+        console.error("Loading the antenna files failed:", cause);
+        if (!cancelled) {
+          setCellFiles({ type: "error" });
+        }
+      });
 
     // When the base map's style fails, the map is drawn on a plain
     // background and the stations stay on screen.
@@ -212,6 +257,22 @@ export default function StationMap({ locale, apiUrl }: Props) {
           ],
         }),
       );
+      // The credits grow with the cells' and wrap on a narrow map: what stands
+      // at the bottom of the map stays above them.
+      const credits = element?.querySelector<HTMLElement>(
+        ".maplibregl-ctrl-bottom-right",
+      );
+      if (credits && typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(() => {
+          // On the map's wrapper, which holds the pill and the legend too.
+          element?.parentElement?.style.setProperty(
+            "--attribution-height",
+            `${credits.offsetHeight}px`,
+          );
+        });
+        observer.observe(credits);
+        instance.once("remove", () => observer.disconnect());
+      }
       instance.addControl(
         new NavigationControl({ showCompass: false }),
         "top-right",
@@ -230,6 +291,15 @@ export default function StationMap({ locale, apiUrl }: Props) {
       // its sprites failed. The stations are still drawn, but the error stays
       // shown.
       instance.on("error", (event) => {
+        // A tile of the cells that fails leaves a hole the legend tells of;
+        // the stations stay.
+        if ("sourceId" in event && event.sourceId === "cells") {
+          if (!cancelled) {
+            setTilesFailed(true);
+          }
+          console.error("Loading a tile of the cells failed:", event.error);
+          return;
+        }
         if (!loaded && !("tile" in event) && !cancelled) {
           baseMapFailed = true;
           console.error("Loading the base map failed:", event.error);
@@ -252,6 +322,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
             );
           }
         }
+        addCellLayers(instance);
         instance.addSource("stations", {
           type: "geojson",
           data: { type: "FeatureCollection", features: [] },
@@ -364,6 +435,13 @@ export default function StationMap({ locale, apiUrl }: Props) {
         }
       });
 
+      setZoom(instance.getZoom());
+      instance.on("zoomend", () => {
+        if (!cancelled) {
+          setZoom(instance.getZoom());
+        }
+      });
+
       instance.on("click", "clusters", async (event) => {
         const feature = event.features?.[0];
         const clusterId = feature?.properties?.cluster_id;
@@ -409,9 +487,127 @@ export default function StationMap({ locale, apiUrl }: Props) {
       return instance;
     }
 
+    // The cells' tiles and how they are drawn, under the stations, hidden
+    // until the files are known. Their credit joins the map's attribution
+    // while they are drawn.
+    function addCellLayers(instance: MapLibreMap) {
+      instance.addImage("cell-beam", beamImage(), {
+        sdf: true,
+        pixelRatio: beamPixelRatio,
+      });
+      instance.addSource("cells", {
+        type: "vector",
+        tiles: [tileUrl(apiUrl)],
+        minzoom: tileMinZoom,
+        maxzoom: tileMaxZoom,
+        bounds: tileBounds,
+        attribution: translate(locale, "mapCells.attribution"),
+      });
+      const noStation: ExpressionSpecification = ["has", "noStation"];
+      // Below zoom 12: a circle per place, in its operator's colour, the
+      // larger the more cells; hollow when no station of the public file has
+      // them.
+      instance.addLayer({
+        id: "cell-positions",
+        type: "circle",
+        source: "cells",
+        "source-layer": "positions",
+        minzoom: tileMinZoom,
+        maxzoom: cellZoom,
+        layout: { visibility: "none" },
+        paint: {
+          "circle-color": ["case", noStation, "#ffffff", positionColor],
+          "circle-opacity": ["case", noStation, 0.9, 0.22],
+          "circle-radius": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            tileMinZoom,
+            ["min", 5, ["+", 1, ["*", 0.3, ["sqrt", ["get", "cells"]]]]],
+            9,
+            ["min", 12, ["+", 2, ["*", 0.9, ["sqrt", ["get", "cells"]]]]],
+            cellZoom,
+            ["min", 22, ["+", 4, ["*", 1.8, ["sqrt", ["get", "cells"]]]]],
+          ],
+          "circle-stroke-color": positionColor,
+          "circle-stroke-opacity": ["case", noStation, 1, 0.55],
+          "circle-stroke-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            tileMinZoom,
+            ["case", noStation, 1, 0.5],
+            cellZoom,
+            ["case", noStation, 2, 1],
+          ],
+        },
+      });
+      // From zoom 12: a beam per cell along its azimuth, in its band's
+      // colour, the lower the band the longer; hollow when no station has
+      // it.
+      instance.addLayer({
+        id: "cell-beams",
+        type: "symbol",
+        source: "cells",
+        "source-layer": "cells",
+        minzoom: cellZoom,
+        filter: ["has", "azimuth"],
+        layout: {
+          visibility: "none",
+          "icon-image": "cell-beam",
+          "icon-rotate": ["get", "azimuth"],
+          "icon-rotation-alignment": "map",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          "symbol-sort-key": beamOrder,
+          "icon-size": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            cellZoom,
+            ["*", 1, beamLength],
+            16,
+            ["*", 2, beamLength],
+          ],
+        },
+        paint: {
+          "icon-color": ["case", noStation, "#ffffff", bandColor],
+          "icon-halo-color": ["case", noStation, bandColor, "#ffffff"],
+          "icon-halo-width": ["case", noStation, 1.5, 0.75],
+          "icon-opacity": 0.9,
+        },
+      });
+      // A cell without an azimuth: a dot.
+      instance.addLayer({
+        id: "cell-dots",
+        type: "circle",
+        source: "cells",
+        "source-layer": "cells",
+        minzoom: cellZoom,
+        filter: ["!", ["has", "azimuth"]],
+        layout: { visibility: "none" },
+        paint: {
+          "circle-color": ["case", noStation, "#ffffff", bandColor],
+          "circle-radius": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            12,
+            2.5,
+            16,
+            5,
+          ],
+          "circle-stroke-color": ["case", noStation, bandColor, "#ffffff"],
+          "circle-stroke-width": ["case", noStation, 1.5, 1],
+        },
+      });
+      setCellLayersReady(true);
+    }
+
     return () => {
       cancelled = true;
       map.current = null;
+      setCellLayersReady(false);
       instance?.remove();
     };
   }, [apiUrl, locale]);
@@ -436,6 +632,29 @@ export default function StationMap({ locale, apiUrl }: Props) {
         ?.setData(toMapData(shown));
     }
   }, [shown, sourceReady]);
+
+  // Draw the cells once the files are known, with the filters: the
+  // operators, the technologies and the bands.
+  useEffect(() => {
+    const instance = map.current;
+    if (!cellLayersReady || !instance) {
+      return;
+    }
+    const visibility = cellFiles.type === "ready" ? "visible" : "none";
+    const cells = cellFilter(filters);
+    const layers: [string, FilterSpecification][] = [
+      ["cell-positions", positionFilter(filters)],
+      ["cell-beams", ["all", ["has", "azimuth"], cells]],
+      ["cell-dots", ["all", ["!", ["has", "azimuth"]], cells]],
+    ];
+    for (const [id, filter] of layers) {
+      if (!instance.getLayer(id)) {
+        continue;
+      }
+      instance.setLayoutProperty(id, "visibility", visibility);
+      instance.setFilter(id, filter);
+    }
+  }, [cellLayersReady, cellFiles, filters]);
 
   // Keep the filters in the address.
   useEffect(() => {
@@ -655,40 +874,52 @@ export default function StationMap({ locale, apiUrl }: Props) {
       {stations.length > 0 && (
         <FilterChips locale={locale} filters={filters} onFilters={setFilters} />
       )}
-      {(status !== "ready" || filtered) && (
-        <div className="absolute bottom-6 left-[calc(50%+12.75rem)] z-[2] flex max-w-[calc(100%-27rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-1 rounded-[1.5rem] bg-surface py-1 pr-1 pl-4 text-[0.875rem] font-semibold shadow-float phone:top-[7.75rem] phone:bottom-auto phone:left-1/2 phone:max-w-[calc(100%-1.5rem)]">
-          {status !== "ready" ? (
-            <p
-              className={`py-1.5 pr-3 ${status === "loading" ? "text-foreground" : "text-danger"}`}
-              role="status"
-            >
-              {
-                {
-                  loading: t("map.loading"),
-                  error: t("map.error"),
-                  baseMapError: t("map.baseMapError"),
-                }[status]
-              }
-            </p>
-          ) : (
-            <>
-              <p role="status" className="py-1.5 text-center">
-                {t("filters.count", {
-                  shown: formatNumber(locale, shown.length),
-                  total: formatNumber(locale, stations.length),
-                })}
-              </p>
-              <button
-                type="button"
-                className="min-h-9 cursor-pointer rounded-full bg-field px-3 font-bold whitespace-nowrap text-accent"
-                onClick={() => setFilters(allFilters())}
+      {/* On a large screen, the count of the stations stands at the bottom
+          and the legend of the cells at the right; on a phone, both stand
+          under the filters, one above the other, left of the controls. */}
+      <div className="contents phone:pointer-events-none phone:absolute phone:top-[7.75rem] phone:right-[4.5rem] phone:left-3 phone:z-[4] phone:flex phone:flex-col phone:items-center phone:gap-2 phone:*:pointer-events-auto">
+        {(status !== "ready" || filtered) && (
+          <div className="absolute bottom-[calc(var(--attribution-height,0px)+0.75rem)] left-[calc(50%+12.75rem)] z-[2] flex max-w-[calc(100%-27rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-1 rounded-[1.5rem] bg-surface py-1 pr-1 pl-4 text-[0.875rem] font-semibold shadow-float phone:static phone:max-w-full phone:translate-x-0">
+            {status !== "ready" ? (
+              <p
+                className={`py-1.5 pr-3 ${status === "loading" ? "text-foreground" : "text-danger"}`}
+                role="status"
               >
-                {t("filters.reset")}
-              </button>
-            </>
-          )}
-        </div>
-      )}
+                {
+                  {
+                    loading: t("map.loading"),
+                    error: t("map.error"),
+                    baseMapError: t("map.baseMapError"),
+                  }[status]
+                }
+              </p>
+            ) : (
+              <>
+                <p role="status" className="py-1.5 text-center">
+                  {t("filters.count", {
+                    shown: formatNumber(locale, shown.length),
+                    total: formatNumber(locale, stations.length),
+                  })}
+                </p>
+                <button
+                  type="button"
+                  className="min-h-9 cursor-pointer rounded-full bg-field px-3 font-bold whitespace-nowrap text-accent"
+                  onClick={() => setFilters(allFilters())}
+                >
+                  {t("filters.reset")}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {cellLayersReady && (
+          <CellsLegend
+            locale={locale}
+            view={legendView(locale, cellFiles, tilesFailed, zoom, filters)}
+            open={!isPhone()}
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -151,8 +151,8 @@ and point the DNS at the load balancer.
 
 ## Cloudflare settings
 
-Set in Cloudflare's dashboard, free plan, as of 30 Nov 2026
-([decisions 32 and 33](../../docs/decisions.md)):
+Set in Cloudflare's dashboard, free plan, as of 7 Dec 2026
+([decisions 32, 33 and 49](../../docs/decisions.md)):
 
 | Where                               | What                                                                                                         |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -160,8 +160,26 @@ Set in Cloudflare's dashboard, free plan, as of 30 Nov 2026
 | DNS                                 | `TXT` `v=spf1 -all`; on `_dmarc`, `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`: the domain sends no mail |
 | SSL/TLS                             | Full (strict); TLS 1.2 minimum; Always Use HTTPS off (the origin redirects); CT monitoring on                |
 | Caching, Browser Cache TTL          | Respect Existing Headers                                                                                     |
+| Caching, Cache Rules                | `API tiles`, below                                                                                           |
 | Security, Email Address Obfuscation | Off: it rewrites pages                                                                                       |
-| Security rules, rate limiting       | `API per address`: path starts with `/v1/`, 30 requests in 10 s per address, blocked 10 s                    |
+| Security rules, rate limiting       | `API per address`, below: 30 requests in 10 s per address, blocked 10 s                                      |
+
+- **`API per address`** matches every path under `/v1/` except the cells'
+  tiles. Its expression, as the dashboard's editor shows it:
+
+  ```text
+  (starts_with(http.request.uri.path, "/v1/") and not starts_with(http.request.uri.path, "/v1/cells/tiles/"))
+  ```
+
+- **`API tiles`** matches hostname `api.swisscoverage.ch` and a path that
+  starts with `/v1/cells/tiles/`: eligible for cache; Edge TTL "Use
+  cache-control header if present, bypass cache if not"; Browser TTL "Respect
+  origin TTL".
+
+A map loads a dozen tiles per view, and more while it moves: under the rate
+limit, a visitor panning would be blocked
+([decision 49](../../docs/decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
+Cloudflare keeps each tile the 5 minutes its `Cache-Control` allows.
 
 Rocket Loader and other page-rewriting features stay off. No AI crawler is
 blocked.

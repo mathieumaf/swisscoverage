@@ -245,4 +245,27 @@ export const it: Messages = {
   "direction.sw": "SO",
   "direction.w": "O",
   "direction.nw": "NO",
+  "filters.band": "Banda",
+  "mapCells.title": "Celle",
+  "mapCells.loading": "Caricamento dei file delle antenne…",
+  "mapCells.zoomIn":
+    "Ingrandisci la mappa per vedere le celle dei file delle antenne.",
+  "mapCells.positions":
+    "Celle di uno stesso luogo: più sono, più grande è il cerchio.",
+  "mapCells.zoomForBeams":
+    "Ingrandisci la mappa per vedere dove punta ogni antenna.",
+  "mapCells.beams":
+    "Un fascio per cella, nella direzione della sua antenna, per banda: più bassa è la banda, più lungo è il fascio.",
+  "mapCells.noStation":
+    "Vuoto: celle che nessun impianto del file pubblico ha.",
+  "mapCells.noAzimuth": "Punto: direzione non indicata.",
+  "mapCells.noBand": "Fuori banda",
+  "mapCells.approximate":
+    "A questo livello di zoom, la banda e la tecnologia di un luogo possono essere quelle di due celle diverse: ingrandisci per vedere solo le celle che hanno entrambe.",
+  "mapCells.missing":
+    "Nessun file delle antenne finora da {operators}: queste celle mancano sulla mappa.",
+  "mapCells.missingShort": "Nessun file da {operators}",
+  "mapCells.error": "Al momento le celle non possono essere caricate.",
+  "mapCells.attribution":
+    "Celle: Ufficio federale delle comunicazioni UFCOM, banca dati delle antenne, ottenuta in virtù della legge sulla trasparenza",
 };

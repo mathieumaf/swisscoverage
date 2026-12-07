@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Locale } from "../i18n/locales";
 import type { MessageKey } from "../i18n/messages/en";
 import { translator } from "../i18n/translate";
+import { bandColors } from "./cellLayers";
 import {
   allFilters,
+  bands,
   type Filters,
   kinds,
   operators,
@@ -84,6 +86,12 @@ export function FilterChips({ locale, filters, onFilters }: Props) {
       title: "filters.technology",
       values: technologies,
       label: (value) => value,
+    },
+    {
+      key: "bands",
+      title: "filters.band",
+      values: bands,
+      label: (value) => `${value} MHz`,
     },
     {
       key: "kinds",
@@ -246,6 +254,15 @@ export function FilterChips({ locale, filters, onFilters }: Props) {
                             operatorColors[
                               value as keyof typeof operatorColors
                             ],
+                        }}
+                      />
+                    )}
+                    {current.key === "bands" && (
+                      <span
+                        className={operatorDot}
+                        style={{
+                          background:
+                            bandColors[value as keyof typeof bandColors],
                         }}
                       />
                     )}

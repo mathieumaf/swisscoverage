@@ -53,7 +53,7 @@ If the database is lost, `ingest` rebuilds it from the archive.
 | Store          | `backend/internal/store`               | exists  | Schema, migrations and queries.                                                          |
 | API            | `backend/internal/api`, `openapi.json` | exists  | The public, read-only HTTP API and its contract.                                         |
 | MCP server     | `backend/internal/mcp`                 | planned | Tools for AI assistants. A client of the API, no database access.                        |
-| Website        | `web/`                                 | exists  | Map, station pages with their cells, API docs, in four languages. A client of the API.   |
+| Website        | `web/`                                 | exists  | Map of stations and cells, station pages with their cells, API docs, in four languages.  |
 | Deployment     | `deploy/`, `.github/workflows/`        | exists  | Compose for local work, images, Helm charts, the public cluster.                         |
 
 The backend is one program, `swisscoverage`, with one command per job:
@@ -178,6 +178,10 @@ openapi.json           the API contract, generated and committed
   snapshot they link to in `Snapshot`, and the files and the operators
   without one in `GET /v1/cells/files`
   ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
+  The map draws them under its stations, at an address made of
+  `SWISSCOVERAGE_API_URL` and the contract's path, and reads
+  `GET /v1/cells/files` to give each file's date and say whose is missing:
+  without that answer, it draws no cell.
 - **Consistent:** each request that reads the database does so in one
   read-only transaction, so it sees one state of the data even while the
   import commits the next snapshot.

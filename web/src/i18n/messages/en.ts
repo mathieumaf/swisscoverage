@@ -243,6 +243,25 @@ export const en = {
   "direction.sw": "SW",
   "direction.w": "W",
   "direction.nw": "NW",
+  "filters.band": "Band",
+  "mapCells.title": "Cells",
+  "mapCells.loading": "Loading the antenna files…",
+  "mapCells.zoomIn": "Zoom in to see the cells of the antenna files.",
+  "mapCells.positions": "Cells at one place: the larger, the more cells.",
+  "mapCells.zoomForBeams": "Zoom in to see where each antenna points.",
+  "mapCells.beams":
+    "A beam per cell, where its antenna points, by band: the lower the band, the longer the beam.",
+  "mapCells.noStation": "Hollow: cells that no site of the public file has.",
+  "mapCells.noAzimuth": "Dot: direction not stated.",
+  "mapCells.noBand": "In no band",
+  "mapCells.approximate":
+    "At this zoom, a place's band and technology may be those of two different cells: zoom in to see only the cells that have both.",
+  "mapCells.missing":
+    "No antenna file yet from {operators}: their cells are missing from the map.",
+  "mapCells.missingShort": "No file from {operators}",
+  "mapCells.error": "The cells cannot be loaded right now.",
+  "mapCells.attribution":
+    "Cells: Federal Office of Communications OFCOM, antenna database, obtained under the Freedom of Information Act",
 } as const;
 
 export type MessageKey = keyof typeof en;
