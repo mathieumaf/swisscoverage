@@ -166,6 +166,16 @@ describe("describeCells", () => {
     expect(groups[0]?.cells[0]?.distance).toBe("6.3 m");
   });
 
+  test("gives a value the site does not know yet as the API gives it", () => {
+    const { groups } = describeCells("en", [
+      { ...cell, kind: "rooftop" as StationCell["kind"] },
+    ]);
+    expect(groups[0]?.cells[0]?.others).toContainEqual({
+      label: "sheet.kind",
+      value: "rooftop",
+    });
+  });
+
   test("says why no data sheet is required", () => {
     const { groups } = describeCells("fr", [
       { ...cell, dataSheetDate: null, dataSheetExemption: "tunnel" },

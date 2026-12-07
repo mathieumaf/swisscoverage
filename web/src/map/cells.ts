@@ -5,7 +5,7 @@ import {
   formatNumber,
   type Locale,
 } from "../i18n/locales";
-import type { MessageKey } from "../i18n/messages/en";
+import { en, type MessageKey } from "../i18n/messages/en";
 import { translator } from "../i18n/translate";
 import type { Operator } from "./stations";
 
@@ -124,17 +124,24 @@ export function cellsView(
   return { type: "none", file, files };
 }
 
+// A value of the contract in words: its message, or the value as the API
+// gives it when the contract has gained one the site does not know yet.
+function word(locale: Locale, prefix: string, value: string): string {
+  const key = `${prefix}.${value}`;
+  return Object.hasOwn(en, key) ? translator(locale)(key as MessageKey) : value;
+}
+
 function filesText(locale: Locale, latest: OperatorFile[]): FilesText {
   const t = translator(locale);
   const loaded: string[] = [];
   const missing: string[] = [];
   for (const { operator, file } of latest) {
     if (file == null) {
-      missing.push(t(`operator.${operator}`));
+      missing.push(word(locale, "operator", operator));
     } else {
       loaded.push(
         t("cells.fileAsOf", {
-          operator: t(`operator.${operator}`),
+          operator: word(locale, "operator", operator),
           date: day(locale, file.state),
         }),
       );
@@ -191,7 +198,7 @@ const otherFields: {
     value: (locale, cell) =>
       cell.operator === null
         ? undefined
-        : translator(locale)(`operator.${cell.operator}`),
+        : word(locale, "operator", cell.operator),
   },
   {
     label: "sheet.position",
@@ -241,9 +248,8 @@ const otherFields: {
   {
     label: "cells.dataSheet",
     value: (locale, cell) => {
-      const t = translator(locale);
       if (cell.dataSheetExemption !== null) {
-        return t(`cells.exempt.${cell.dataSheetExemption}`);
+        return word(locale, "cells.exempt", cell.dataSheetExemption);
       }
       return cell.dataSheetDate === null
         ? undefined
@@ -252,7 +258,7 @@ const otherFields: {
   },
   {
     label: "sheet.kind",
-    value: (locale, cell) => translator(locale)(`kind.${cell.kind}`),
+    value: (locale, cell) => word(locale, "kind", cell.kind),
   },
   {
     label: "cells.row",
@@ -425,7 +431,7 @@ export function sourceText(
 ): string {
   const t = translator(locale);
   return t("cells.file", {
-    operator: t(`operator.${file.operator}`),
+    operator: word(locale, "operator", file.operator),
     state: day(locale, file.state),
     received: day(locale, file.received),
   });
