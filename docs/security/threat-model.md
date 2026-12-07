@@ -71,7 +71,7 @@ access.
 | Entry point          | Input                                                                   | Handling                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OFCOM file           | GeoJSON, ~28 MB                                                         | Shape and reference system validated; strings are data; unknown labels become warnings                                                                                                                                                                                                                                                                                                                                                                                            |
-| OFCOM workbooks      | `.xlsx` up to ~30 MB, archived without author names                     | Headers checked; several sheets or 1904 dates refused; parts, rows, shared strings and warnings bounded (boundary 1); strings are data                                                                                                                                                                                                                                                                                                                                            |
+| OFCOM workbooks      | `.xlsx` up to ~30 MB, archived without author names                     | Headers checked; several sheets or 1904 dates refused; parts, rows, shared strings, text values and warnings bounded (boundary 1); strings are data                                                                                                                                                                                                                                                                                                                               |
 | Samples in the repo  | JSON and workbooks under `testdata/`                                    | Reviewed for provenance (`AGENTS.md`); parsed like any file                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Fork pull requests   | Code, workflows, lockfiles                                              | CI on `pull_request`, `contents: read`, no secrets; workflows and dependencies are High risk                                                                                                                                                                                                                                                                                                                                                                                      |
 | Dependencies         | Go toolchain, `pgx`, Huma, `sqlc`, images, actions, Biome, web packages | `GOTOOLCHAIN=local` with the Go of `go.mod`; modules checked against `go.sum`; `sqlc` pinned; images pinned by digest, and CI checks their Go and Bun; `bun install --frozen-lockfile`, direct packages pinned exactly; actions pinned to a commit; Dependabot proposes updates                                                                                                                                                                                                   |
@@ -89,9 +89,11 @@ access.
    refused. The parser holds the whole file in memory; the import bounds the
    download first (boundary 8). A workbook is a zip read as data, one row at a
    time. Refused: a part over 256 MB decompressed, over 524,288 rows, a cell
-   past column XFD, over 4,194,304 shared strings, or over 256 MB of cell
-   text. It keeps 1,000 warnings, counts the rest, and quotes at most 100
-   bytes of a value each.
+   past column XFD, over 4,194,304 shared strings, over 256 MB of cell text,
+   or a text value it keeps (A, B, C, M, N, Q) over 1,000 characters once
+   Excel's escapes are read; the refusal gives the value's row, column and
+   length, not the value. It keeps 1,000 warnings, counts the rest, and quotes
+   at most 100 bytes of a value each.
 2. **Fork → repository.** Crossed at merge. Enforced by review and the `check`
    job, made mandatory by branch protection on `main`, a repository setting
    that no diff shows: confirm it when it matters.
@@ -107,7 +109,13 @@ access.
    - Values reach SQL only as parameters of `queries.sql`.
    - Lists capped at 1,000 items; a point search reaches 50 km at most. The
      full station list (about 6 MB) is the one unbounded response, by design.
-     A page of 1,000 cells is about 0.9 MB, built in about 0.3 s.
+     A page of 1,000 cells is about 0.9 MB, built in about 0.3 s. A cell has
+     at most about 7,000 characters of text (boundary 1: five columns of
+     1,000, the code's two parts, a canton, and in a search the station's
+     identifier, which holds the code), and JSON escapes a character into 6
+     bytes at most, so a page is at most about 43 MB. Built from values made
+     to escape that way, one took about 220 MB of memory at its peak, against
+     the API pod's 512 MiB.
    - Statements stop at 10 s, requests at 20 s. Headers get 10 s and 16 KB.
    - Errors a client cannot act on are logged and answered without details.
    - Responses are held in memory for their ETag, safe given their bounds.

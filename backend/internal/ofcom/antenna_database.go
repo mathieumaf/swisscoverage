@@ -199,12 +199,18 @@ type AntennaDatabase struct {
 // The columns: Excel's last, XFD. Crafted workbooks that reach one bound
 // each made the parser take at most about 800 MB; OFCOM's largest takes
 // about 330 MB.
+//
+// Each text value the parser keeps is bounded too, in characters once Excel's
+// escapes are read: about 15 times the longest in OFCOM's workbooks, an
+// address of 65. That bound protects what reads the cells, the API above
+// all, which holds each page of them in memory.
 const (
 	maxPartSize      = 256 << 20
 	maxRows          = 1 << 19
 	maxSharedStrings = 1 << 22
 	maxText          = 256 << 20
 	maxColumn        = 16383 // XFD, Excel's last column
+	maxValue         = 1000
 	maxWarnings      = 1000
 	maxQuoted        = 100
 )
@@ -333,8 +339,9 @@ var excelEpoch = time.Date(1899, time.December, 30, 0, 0, 0, 0, time.UTC)
 // ParseAntennaDatabase parses one workbook of the antenna database.
 //
 // It returns a *FormatError when data is not a workbook, when its sheet lacks
-// the headers of an extract, or when more than maxFarStations positions are
-// far from Switzerland, as the public file's parser does.
+// the headers of an extract, when a text value it keeps is longer than
+// maxValue characters, or when more than maxFarStations positions are far
+// from Switzerland, as the public file's parser does.
 func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -371,6 +378,9 @@ func ParseAntennaDatabase(data []byte) (AntennaDatabase, error) {
 			return checkHeaders(number, values)
 		}
 		parsed.Rows++
+		if err := checkTextLengths(number, values); err != nil {
+			return err
+		}
 		for column, value := range values {
 			if value != "" && (column == colPower || column == colCorrection || column >= readColumns) {
 				unread[column]++
@@ -420,6 +430,32 @@ func checkHeaders(number int, values map[int]string) error {
 			return formatErrorf(
 				`row %d, the headers: expected "%s" in column %s, found "%s": the sheet is not an extract of the antenna database`,
 				number, want, columnName(column), got)
+		}
+	}
+	return nil
+}
+
+// textColumns are the columns whose values the parser keeps as text: the
+// station and the cell are parts of the code, and the canton is one of a few
+// short values or nothing.
+var textColumns = [...]int{
+	colAddress, colNote, colCode, colHorizontalDiagram, colVerticalDiagram, colCanton,
+}
+
+// checkTextLengths refuses a row with a text value longer than maxValue
+// characters: no real file comes near it, so the file is broken or crafted,
+// and is not an unknown label. The error gives the row, the column and the
+// length, never the value.
+func checkTextLengths(number int, values map[int]string) error {
+	for _, column := range textColumns {
+		value := values[column]
+		// A value of at most maxValue bytes has at most maxValue characters.
+		if len(value) <= maxValue {
+			continue
+		}
+		if length := utf8.RuneCountInString(value); length > maxValue {
+			return formatErrorf("row %d, column %s: a value of %d characters, more than the %d a value may have",
+				number, columnName(column), length, maxValue)
 		}
 	}
 	return nil
