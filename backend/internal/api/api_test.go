@@ -878,7 +878,7 @@ func TestStationCells(t *testing.T) {
 	wantEqual(t, "Swisscom's file", list["latestFiles"].([]any)[0].(map[string]any)["file"], any(map[string]any{
 		"operator": "swisscom", "name": "antenna-database_swisscom_2026-10-12.xlsx",
 		"state": "2026-10-12", "received": "2026-12-04", "rows": 5.0, "cells": 5.0,
-		"sha256": swisscom.SHA256, "originalSha256": swisscom.OriginalSHA256,
+		"sha256": swisscom.SHA256,
 	}))
 	wantEqual(t, "station", list["stationId"], any("2600640_1199640_Swisscom BMAO"))
 	// By row: the cell too far away is not the station's.
@@ -954,7 +954,6 @@ func TestStationCells(t *testing.T) {
 	}
 	// An identifier whose label holds a slash, percent-encoded, reads back.
 	f.load(storetest.Day3, bernA, odd)
-	f.cells(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-05", storetest.Cell("BMAO 1A", 2600640, 1199640))
 	oddCells := f.getJSON("/v1/stations/"+url.PathEscape(api.ID(store.Site{Name: odd.Name, LV95: odd.LV95}))+"/cells",
 		http.StatusOK)
 	wantEqual(t, "the odd station", []any{oddCells["stationId"], oddCells["total"]}, []any{"2600000_1200000_Other A/B %1?#", 0.0})
@@ -1074,6 +1073,8 @@ func TestSearchCellsRefusesWhatItCannotAnswer(t *testing.T) {
 		"lat=46.9&lon=7.4&band=850",
 		"lat=46.9&lon=7.4&band=800,",
 		"lat=46.9&lon=7.4&operator=orange",
+		"lat=46.9&lon=7.4&operator=sbb",
+		"lat=46.9&lon=7.4&operator=salt,sunrise,swisscom,salt",
 		"lat=46.9&lon=7.4&technology=6G",
 		"lat=46.9&lon=7.4&kind=outdoor,attic",
 		"lat=46.9&lon=7.4&kind=femtocell,femtocell,femtocell,femtocell,femtocell,femtocell,femtocell,femtocell",
@@ -1144,7 +1145,7 @@ func TestCellFiles(t *testing.T) {
 	wantEqual(t, "a file", list["files"].([]any)[3], any(map[string]any{
 		"operator": "swisscom", "name": "antenna-database_swisscom_2026-10-12.xlsx",
 		"state": "2026-10-12", "received": "2026-12-04", "rows": 1.0, "cells": 1.0,
-		"sha256": older.SHA256, "originalSha256": older.OriginalSHA256,
+		"sha256": older.SHA256,
 	}))
 	wantEqual(t, "the latest", list["latestFiles"].([]any)[0].(map[string]any)["file"].(map[string]any)["sha256"],
 		any(newer.SHA256))

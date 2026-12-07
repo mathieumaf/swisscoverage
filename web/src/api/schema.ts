@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * The files of cells
-         * @description The files of OFCOM's antenna database that were loaded, one per operator and delivery, by operator, then the latest state first. An operator's cells are those of its latest file: the latest state, then the latest day received.
+         * @description The files of OFCOM's antenna database that were loaded, one per operator and delivery, by the operator's name, then the latest state first. An operator's cells are those of its latest file: the latest state, then the latest day received.
          */
         get: operations["list-cell-files"];
         put?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Cells in a rectangle or around a point
-         * @description The cells of the operators' latest files whose own position is inside a rectangle, given by `bbox`, or within `radius` metres of a point, given by `lat` and `lon`. Exactly one of the two is required. Each filter accepts several values, separated by commas, and keeps the cells that have one of them; filters combine with each other, and a cell without a band or a technology matches only when that filter is left out. Results are ordered by operator, then row in their file, or nearest first around a point. Each cell gives its station among the sites of the latest snapshot, or why it has none.
+         * @description The cells of the operators' latest files whose own position is inside a rectangle, given by `bbox`, or within `radius` metres of a point, given by `lat` and `lon`. Exactly one of the two is required. Each filter accepts several values, separated by commas, and keeps the cells that have one of them; filters combine with each other, and a cell without a band or a technology matches only when that filter is left out. Results are ordered by the operator's name, then row in their file, or nearest first around a point. Each cell gives its station among the sites of the latest snapshot, or why it has none.
          */
         get: operations["search-cells"];
         put?: never;
@@ -180,9 +180,7 @@ export interface components {
              * @description The operator whose file it is.
              * @enum {string}
              */
-            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
-            /** @description The SHA-256 of the file as OFCOM sent it, before the names of OFCOM's staff were removed from it. */
-            originalSha256: string;
+            operator: "swisscom" | "sunrise" | "salt";
             /**
              * Format: date
              * @description The day the file was received from OFCOM.
@@ -204,7 +202,7 @@ export interface components {
         CellFileList: {
             /** @description The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act. */
             attribution: string;
-            /** @description By operator, then the latest state and day received first. */
+            /** @description By the operator's name, then the latest state and day received first. */
             files: components["schemas"]["CellFile"][];
             /** @description For Swisscom, Sunrise and Salt, in this order, the file their cells come from, or null when none is loaded. */
             latestFiles: components["schemas"]["OperatorFile"][];
@@ -221,7 +219,7 @@ export interface components {
         CellSearchResult: {
             /** @description The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act. */
             attribution: string;
-            /** @description By operator, then row in their file, or nearest first around a point. */
+            /** @description By the operator's name, then row in their file, or nearest first around a point. */
             cells: components["schemas"]["FoundCell"][];
             /** @description For Swisscom, Sunrise and Salt, in this order, the file their cells come from, or null when none is loaded. */
             latestFiles: components["schemas"]["OperatorFile"][];
@@ -246,7 +244,7 @@ export interface components {
              * @description The operator whose file it is.
              * @enum {string}
              */
-            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+            operator: "swisscom" | "sunrise" | "salt";
             /**
              * Format: date
              * @description The day the file was received from OFCOM.
@@ -336,7 +334,7 @@ export interface components {
              */
             dataSheetDate: string | null;
             /**
-             * @description Column Z, when it says that no site data sheet is required: why.
+             * @description Column Z, when it says that no site data sheet is required, in place of a date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel. Null otherwise.
              * @enum {string|null}
              */
             dataSheetExemption: "low_power" | "tunnel" | null;
@@ -377,7 +375,7 @@ export interface components {
             /** @description Columns I and J: the cell's own position. */
             lv95: components["schemas"]["LV95"];
             /**
-             * @description Why the cell has no station. Null when it has one.
+             * @description Why the cell has no station, null when it has one. Checked in this order: `empty_code`, column C gives no station code; `unknown_code`, no site of the latest snapshot has the cell's operator and code; `too_far`, the nearest of them is more than 100 m away; `tie`, two of them are equally near.
              * @enum {string|null}
              */
             noStation: "empty_code" | "unknown_code" | "too_far" | "tie" | null;
@@ -467,9 +465,7 @@ export interface components {
              * @description The operator whose file it is.
              * @enum {string}
              */
-            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
-            /** @description The SHA-256 of the file as OFCOM sent it, before the names of OFCOM's staff were removed from it. */
-            originalSha256: string;
+            operator: "swisscom" | "sunrise" | "salt";
             /**
              * Format: date
              * @description The day the file was received from OFCOM.
@@ -501,10 +497,10 @@ export interface components {
             /** @description The operator's latest file, whose cells are shown. Null when none is loaded: the operator's cells are missing from every answer. */
             file: components["schemas"]["LatestCellFile"];
             /**
-             * @description Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.
+             * @description An operator whose files of the antenna database OFCOM is asked for.
              * @enum {string}
              */
-            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+            operator: "swisscom" | "sunrise" | "salt";
         };
         Period: {
             /** @description Whether at least part of the site runs adaptive antennas. Null when the file says something that is not recognised. */
@@ -708,7 +704,7 @@ export interface components {
              */
             dataSheetDate: string | null;
             /**
-             * @description Column Z, when it says that no site data sheet is required: why.
+             * @description Column Z, when it says that no site data sheet is required, in place of a date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel. Null otherwise.
              * @enum {string|null}
              */
             dataSheetExemption: "low_power" | "tunnel" | null;
@@ -1003,7 +999,7 @@ export interface operations {
                 /** @description Around a point: the distance to search within, in metres. */
                 radius?: number;
                 /** @description Keeps the cells of the files of one of these operators. */
-                operator?: ("swisscom" | "sunrise" | "salt" | "sbb" | "other")[];
+                operator?: ("swisscom" | "sunrise" | "salt")[];
                 /** @description Keeps the cells in one of these bands. */
                 band?: ("700" | "800" | "900" | "1400" | "1800" | "2100" | "2600" | "3600")[];
                 /** @description Keeps the cells of one of these technologies. */

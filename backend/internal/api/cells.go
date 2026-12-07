@@ -49,9 +49,9 @@ func registerCells(humaAPI huma.API, h handlers) {
 			"`lon`. Exactly one of the two is required. Each filter accepts several values, separated " +
 			"by commas, and keeps the cells that have one of them; filters combine with each other, " +
 			"and a cell without a band or a technology matches only when that filter is left out. " +
-			"Results are ordered by operator, then row in their file, or nearest first around a " +
-			"point. Each cell gives its station among the sites of the latest snapshot, or why it has " +
-			"none.",
+			"Results are ordered by the operator's name, then row in their file, or nearest first " +
+			"around a point. Each cell gives its station among the sites of the latest snapshot, or " +
+			"why it has none.",
 		Tags:   []string{"Cells"},
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, h.searchCells)
@@ -62,7 +62,7 @@ func registerCells(humaAPI huma.API, h handlers) {
 		Path:        "/v1/cells/files",
 		Summary:     "The files of cells",
 		Description: "The files of OFCOM's antenna database that were loaded, one per operator and " +
-			"delivery, by operator, then the latest state first. An operator's cells are those of " +
+			"delivery, by the operator's name, then the latest state first. An operator's cells are those of " +
 			"its latest file: the latest state, then the latest day received.",
 		Tags:   []string{"Cells"},
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
@@ -70,6 +70,9 @@ func registerCells(humaAPI huma.API, h handlers) {
 }
 
 // The vocabulary of the cells.
+
+// CellOperator is an operator whose files of cells are asked for.
+type CellOperator ofcom.Operator
 
 // Band is a frequency band.
 type Band ofcom.Band
@@ -83,6 +86,11 @@ type DataSheetExemption ofcom.DataSheetExemption
 // NoStation says why a cell has no station.
 type NoStation store.NoSite
 
+func (CellOperator) Schema(huma.Registry) *huma.Schema {
+	return enumSchema("An operator whose files of the antenna database OFCOM is asked for.",
+		store.CellOperators())
+}
+
 func (Band) Schema(huma.Registry) *huma.Schema {
 	return enumSchema("A frequency band, named after its frequency in MHz as Swiss regulation "+
 		"names it.", ofcom.Bands())
@@ -95,13 +103,15 @@ func (CellKind) Schema(huma.Registry) *huma.Schema {
 }
 
 func (DataSheetExemption) Schema(huma.Registry) *huma.Schema {
-	return enumSchema("Why the site needs no site data sheet, as column Z gives it in place of a "+
-		"date: a site of at most 6 W ERP, or in a tunnel.",
+	return enumSchema("Column Z, when it says that no site data sheet is required, in place of a "+
+		"date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel. Null "+
+		"otherwise.",
 		[]ofcom.DataSheetExemption{ofcom.ExemptLowPower, ofcom.ExemptTunnel})
 }
 
 func (NoStation) Schema(huma.Registry) *huma.Schema {
-	return enumSchema("Why the cell has no station, checked in this order: `empty_code`, column C "+
+	return enumSchema("Why the cell has no station, null when it has one. Checked in this order: "+
+		"`empty_code`, column C "+
 		"gives no station code; `unknown_code`, no site of the latest snapshot has the cell's "+
 		"operator and code; `too_far`, the nearest of them is more than 100 m away; `tie`, two of "+
 		"them are equally near.", store.NoSiteReasons())
@@ -111,19 +121,18 @@ func (NoStation) Schema(huma.Registry) *huma.Schema {
 
 // CellSource is the file a cell comes from.
 type CellSource struct {
-	Operator Operator `json:"operator" doc:"The operator whose file it is."`
-	Name     string   `json:"name" doc:"The file's name in the project's archive."`
-	State    string   `json:"state" format:"date" doc:"The day of the state of the data the file describes."`
-	Received string   `json:"received" format:"date" doc:"The day the file was received from OFCOM."`
+	Operator CellOperator `json:"operator" doc:"The operator whose file it is."`
+	Name     string       `json:"name" doc:"The file's name in the project's archive."`
+	State    string       `json:"state" format:"date" doc:"The day of the state of the data the file describes."`
+	Received string       `json:"received" format:"date" doc:"The day the file was received from OFCOM."`
 }
 
 // CellFile is one operator's file, as it was loaded.
 type CellFile struct {
 	CellSource
-	Rows           int    `json:"rows" minimum:"0" doc:"The rows of the sheet below the header that hold a value."`
-	Cells          int    `json:"cells" minimum:"0" doc:"The rows read as cells. The others were left out, for a position missing or far from Switzerland."`
-	SHA256         string `json:"sha256" pattern:"^[0-9a-f]{64}$" doc:"The SHA-256 of the archived file, in hexadecimal."`
-	OriginalSHA256 string `json:"originalSha256" pattern:"^[0-9a-f]{64}$" doc:"The SHA-256 of the file as OFCOM sent it, before the names of OFCOM's staff were removed from it."`
+	Rows   int    `json:"rows" minimum:"0" doc:"The rows of the sheet below the header that hold a value."`
+	Cells  int    `json:"cells" minimum:"0" doc:"The rows read as cells. The others were left out, for a position missing or far from Switzerland."`
+	SHA256 string `json:"sha256" pattern:"^[0-9a-f]{64}$" doc:"The SHA-256 of the archived file, in hexadecimal."`
 }
 
 // LatestCellFile is an operator's latest file, or null without one.
@@ -134,7 +143,7 @@ type LatestCellFile struct {
 
 // OperatorFile is the file an operator's cells come from.
 type OperatorFile struct {
-	Operator Operator        `json:"operator"`
+	Operator CellOperator    `json:"operator"`
 	File     *LatestCellFile `json:"file" doc:"The operator's latest file, whose cells are shown. Null when none is loaded: the operator's cells are missing from every answer."`
 }
 
@@ -170,7 +179,7 @@ type Cell struct {
 	StartOfOperation       *string             `json:"startOfOperation" nullable:"true" format:"date" doc:"Column X: the start of operation according to the site data sheet."`
 	InstallationLimitValue *float64            `json:"installationLimitValue" nullable:"true" doc:"Column Y: the installation limit value, in V/m."`
 	DataSheetDate          *string             `json:"dataSheetDate" nullable:"true" format:"date" doc:"Column Z: the date of the site data sheet in force."`
-	DataSheetExemption     *DataSheetExemption `json:"dataSheetExemption" nullable:"true" doc:"Column Z, when it says that no site data sheet is required: why."`
+	DataSheetExemption     *DataSheetExemption `json:"dataSheetExemption" nullable:"true"`
 	Kind                   CellKind            `json:"kind"`
 }
 
@@ -185,7 +194,7 @@ type FoundCell struct {
 	Cell
 	StationID         *string    `json:"stationId" nullable:"true" doc:"The identifier of the cell's station, as GET /v1/stations/{id} reads it. Null when it has none."`
 	DistanceToStation *float64   `json:"distanceToStation" nullable:"true" minimum:"0" doc:"The distance between the cell's position and its station's, in metres on the LV95 grid. Null without a station."`
-	NoStation         *NoStation `json:"noStation" nullable:"true" doc:"Why the cell has no station. Null when it has one."`
+	NoStation         *NoStation `json:"noStation" nullable:"true"`
 	Distance          *float64   `json:"distance,omitempty" doc:"Around a point only: the distance from it, in metres, on the ellipsoid."`
 }
 
@@ -208,7 +217,7 @@ type CellSearchResult struct {
 	SnapshotAttribution string         `json:"snapshotAttribution" doc:"The credit OFCOM's terms require for the public file, whose snapshot gives the stations."`
 	Snapshot            Snapshot       `json:"snapshot" doc:"The snapshot whose sites the cells were linked to: the latest."`
 	LatestFiles         []OperatorFile `json:"latestFiles" doc:"For Swisscom, Sunrise and Salt, in this order, the file their cells come from, or null when none is loaded."`
-	Cells               []FoundCell    `json:"cells" doc:"By operator, then row in their file, or nearest first around a point."`
+	Cells               []FoundCell    `json:"cells" doc:"By the operator's name, then row in their file, or nearest first around a point."`
 	Total               int            `json:"total" doc:"How many cells the search matched, on every page."`
 	Limit               int            `json:"limit"`
 	Offset              int            `json:"offset"`
@@ -218,7 +227,7 @@ type CellSearchResult struct {
 type CellFileList struct {
 	Attribution string         `json:"attribution" doc:"The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act."`
 	LatestFiles []OperatorFile `json:"latestFiles" doc:"For Swisscom, Sunrise and Salt, in this order, the file their cells come from, or null when none is loaded."`
-	Files       []CellFile     `json:"files" doc:"By operator, then the latest state and day received first."`
+	Files       []CellFile     `json:"files" doc:"By the operator's name, then the latest state and day received first."`
 	Total       int            `json:"total" doc:"How many files were loaded, on every page."`
 	Limit       int            `json:"limit"`
 	Offset      int            `json:"offset"`
@@ -228,7 +237,7 @@ func day(t time.Time) string { return t.UTC().Format(time.DateOnly) }
 
 func cellSourceOf(source store.CellSource) CellSource {
 	return CellSource{
-		Operator: Operator(source.Operator),
+		Operator: CellOperator(source.Operator),
 		Name:     source.Name,
 		State:    day(source.State),
 		Received: day(source.Received),
@@ -237,11 +246,10 @@ func cellSourceOf(source store.CellSource) CellSource {
 
 func cellFileOf(file store.CellFile) CellFile {
 	return CellFile{
-		CellSource:     cellSourceOf(file.CellSource),
-		Rows:           file.Rows,
-		Cells:          file.Cells,
-		SHA256:         file.SHA256,
-		OriginalSHA256: file.OriginalSHA256,
+		CellSource: cellSourceOf(file.CellSource),
+		Rows:       file.Rows,
+		Cells:      file.Cells,
+		SHA256:     file.SHA256,
 	}
 }
 
@@ -250,7 +258,7 @@ func cellFileOf(file store.CellFile) CellFile {
 func latestFilesOf(latest store.LatestCellFiles) []OperatorFile {
 	list := make([]OperatorFile, 0, len(store.CellOperators()))
 	for _, operator := range store.CellOperators() {
-		item := OperatorFile{Operator: Operator(operator)}
+		item := OperatorFile{Operator: CellOperator(operator)}
 		if file := latest[operator]; file != nil {
 			item.File = &LatestCellFile{CellFile: cellFileOf(*file)}
 		}
@@ -369,10 +377,10 @@ func (h handlers) listStationCells(ctx context.Context, input *listStationCellsI
 
 type searchCellsInput struct {
 	Area
-	Operator   []Operator   `query:"operator" maxItems:"5" doc:"Keeps the cells of the files of one of these operators."`
-	Band       []Band       `query:"band" maxItems:"8" doc:"Keeps the cells in one of these bands."`
-	Technology []Technology `query:"technology" maxItems:"4" doc:"Keeps the cells of one of these technologies."`
-	Kind       []CellKind   `query:"kind" maxItems:"7" doc:"Keeps the cells of one of these kinds."`
+	Operator   []CellOperator `query:"operator" maxItems:"3" doc:"Keeps the cells of the files of one of these operators."`
+	Band       []Band         `query:"band" maxItems:"8" doc:"Keeps the cells in one of these bands."`
+	Technology []Technology   `query:"technology" maxItems:"4" doc:"Keeps the cells of one of these technologies."`
+	Kind       []CellKind     `query:"kind" maxItems:"7" doc:"Keeps the cells of one of these kinds."`
 	Paging
 }
 
