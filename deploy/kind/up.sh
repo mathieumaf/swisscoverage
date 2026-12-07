@@ -73,8 +73,8 @@ for i in "${!programs[@]}"; do
   images+=("$tag")
 done
 
-# The archive: the sample of OFCOM's file, compressed, and its line of the
-# index, which gives its checksum and the number of its features.
+# The archive: the sample of OFCOM's public file, compressed, and its line of
+# the index, which gives its checksum and the number of its features.
 sample=backend/internal/ofcom/testdata/mobile-stations.sample.json
 gzip -n -c "$sample" >"$work/snapshot"
 jq -c -n \
@@ -82,9 +82,27 @@ jq -c -n \
   --argjson sites "$(jq '.features | length' "$sample")" \
   '{published: "2026-11-23T22:01:35.611529Z", sha256: $sha256, sites: $sites,
     release: "raw-2026", file: "mobile-stations_2026-11-23.json.gz"}' >"$work/index.ndjson"
+# The antenna database: the sample of Swisscom's workbook, and its line of
+# the deliveries' index, which is the real one's with the sample's checksum
+# and rows. The archived copy differs from the original as sent, which no
+# sample has: its checksum is that of the sample after a prefix.
+workbook=backend/internal/ofcom/testdata/antenna-database-swisscom.sample.xlsx
+jq -c \
+  --arg sha256 "$(shasum -a 256 "$workbook" | cut -d' ' -f1)" \
+  --arg original "$({ printf 'as sent: '; cat "$workbook"; } | shasum -a 256 | cut -d' ' -f1)" \
+  --argjson rows "$(jq .rows backend/internal/ofcom/testdata/antenna-database-swisscom.golden.json)" \
+  'select(.operator == "swisscom")
+    | .sha256 = $sha256 | .rows = $rows | .reference = "sample"
+    | .original = {file: "antenna-database-swisscom.sample.xlsx", sha256: $original}' \
+  backend/internal/archive/testdata/deliveries.ndjson >"$work/deliveries.ndjson"
+[[ "$(wc -l <"$work/deliveries.ndjson")" -eq 1 ]] || {
+  echo "The deliveries' index of the archive's testdata does not list one Swisscom workbook."
+  exit 1
+}
 "${kubectl[@]}" apply -f deploy/kind/archive.yaml >/dev/null
 "${kubectl[@]}" -n archive create configmap archive \
   --from-file=index.ndjson="$work/index.ndjson" --from-file=snapshot="$work/snapshot" \
+  --from-file=deliveries.ndjson="$work/deliveries.ndjson" --from-file=workbook="$workbook" \
   --dry-run=client -o yaml | "${kubectl[@]}" apply -f - >/dev/null
 "${kubectl[@]}" -n archive rollout status deployment/archive --timeout=5m
 

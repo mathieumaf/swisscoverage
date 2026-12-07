@@ -19,6 +19,8 @@ ingest:
   args:
     - -index
     - http://archive.archive.svc:8080/index.ndjson
+    - -deliveries
+    - http://archive.archive.svc:8080/deliveries.ndjson
     - -releases
     - http://archive.archive.svc:8080/releases
   extraEgress:

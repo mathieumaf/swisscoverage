@@ -1,7 +1,8 @@
 # A throwaway archive for the daily import, in place of swisscoverage-data:
-# one snapshot, the sample of OFCOM's file the parser's tests read, which
-# deploy/kind/up.sh puts in the ConfigMap `archive` with its index. Served
-# over HTTP, inside the cluster only.
+# one snapshot, the sample of OFCOM's public file the parser's tests read,
+# and one workbook of the antenna database, the parser's sample of
+# Swisscom's, which deploy/kind/up.sh puts in the ConfigMap `archive` with
+# their indexes. Served over HTTP, inside the cluster only.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -56,6 +57,10 @@ spec:
                 path: index.ndjson
               - key: snapshot
                 path: releases/raw-2026/mobile-stations_2026-11-23.json.gz
+              - key: deliveries.ndjson
+                path: deliveries.ndjson
+              - key: workbook
+                path: releases/antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx
         - name: tmp
           emptyDir: {}
 ---

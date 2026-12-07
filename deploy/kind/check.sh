@@ -99,7 +99,7 @@ fi
 pass "a connection without TLS is refused"
 
 # The daily import, run now rather than at its hour: the first run loads
-# the archive's snapshot, a second one finds nothing new.
+# the archive's snapshot and workbook, a second one finds nothing new.
 import_once() {
   local job="ingest-check-$(date -u +%s)-$RANDOM"
   "${kubectl[@]}" create job "$job" --from=cronjob/swisscoverage-ingest >/dev/null
@@ -109,10 +109,19 @@ import_once() {
   "${kubectl[@]}" delete job "$job" >/dev/null
 }
 output="$(import_once)"
-[[ "$output" == *"Loaded 1 snapshot"* || "$output" == *"Nothing to load"* ]] || fail "the import: $output"
+[[ "$output" == *"Loaded 1 snapshot"* || "$output" == *"Nothing to load: the database holds the 1 snapshot"* ]] ||
+  fail "the import: $output"
+[[ "$output" == *"Loaded 1 workbook. The database holds 1 workbook"* ||
+  "$output" == *"Nothing to load: the database holds 1 workbook"* ]] || fail "the import of the workbook: $output"
 output="$(import_once)"
-[[ "$output" == *"Nothing to load"* ]] || fail "the import ran again: $output"
-pass "the daily import loads the archive, and loads nothing twice"
+[[ "$output" == *"Nothing to load: the database holds the 1 snapshot of the archive."* &&
+  "$output" == *"Nothing to load: the database holds 1 workbook of the antenna database."* ]] ||
+  fail "the import ran again: $output"
+[[ "$(superuser swisscoverage 'SELECT count(*) FROM cell_file')" == 1 &&
+  "$(superuser swisscoverage 'SELECT count(*) FROM cell')" == \
+  "$(jq '.cells | length' backend/internal/ofcom/testdata/antenna-database-swisscom.golden.json)" ]] ||
+  fail "the database does not hold the workbook once, with each of its cells"
+pass "the daily import loads the archive's snapshot and workbook, and loads nothing twice"
 
 # The Gateway's proxy, reached from this machine through kubectl, on
 # 127.0.0.1 only, with the certificate authority of cluster-setup.yaml.

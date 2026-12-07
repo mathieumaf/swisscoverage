@@ -100,20 +100,35 @@ func TestCommandsNeedADatabase(t *testing.T) {
 }
 
 // An archive is what the ingest command reads: an index and, for each of its
-// lines, the gzipped file. Tests build one from the parser's sample.
+// lines, the gzipped file; and an index of the antenna database's deliveries
+// and their files. Tests build one from the parser's samples.
 type testArchive struct {
-	t      *testing.T
-	server *httptest.Server
-	index  []string
-	files  map[string][]byte
+	t          *testing.T
+	server     *httptest.Server
+	index      []string
+	deliveries []string
+	files      map[string][]byte
 }
+
+// The line of the deliveries' index that every test archive starts with:
+// OFCOM's guide, which the import leaves aside. The index lists at least one
+// file.
+const guideLine = `{"received":"2026-10-01","release":"antenna-database-2026-10-01",` +
+	`"file":"antenna-database_guide_2026-10-01.pdf",` +
+	`"sha256":"415a8fc33c7bcbda15b3f5c6c01a3853245d9b2b8570957317db871c8c0c61aa",` +
+	`"content":"guide","reference":"sample","original":{"file":"guide.pdf",` +
+	`"sha256":"415a8fc33c7bcbda15b3f5c6c01a3853245d9b2b8570957317db871c8c0c61aa"}}` + "\n"
 
 func newArchive(t *testing.T) *testArchive {
 	t.Helper()
-	archive := &testArchive{t: t, files: map[string][]byte{}}
+	archive := &testArchive{t: t, files: map[string][]byte{}, deliveries: []string{guideLine}}
 	archive.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/snapshots.ndjson" {
+		switch r.URL.Path {
+		case "/snapshots.ndjson":
 			fmt.Fprint(w, strings.Join(archive.index, ""))
+			return
+		case "/deliveries.ndjson":
+			fmt.Fprint(w, strings.Join(archive.deliveries, ""))
 			return
 		}
 		body, ok := archive.files[r.URL.Path]
@@ -132,6 +147,7 @@ func (a *testArchive) arguments() []string {
 	return []string{
 		"ingest",
 		"-index", a.server.URL + "/snapshots.ndjson",
+		"-deliveries", a.server.URL + "/deliveries.ndjson",
 		"-releases", a.server.URL + "/releases",
 	}
 }
@@ -216,6 +232,7 @@ func TestIngestLoadsTheArchiveInOrder(t *testing.T) {
 2026-10-24T22:01:35Z: 8 sites, 1 appeared, 1 disappeared, 1 changed, 0 warnings
 2026-10-25T22:01:35Z: 8 sites, 0 appeared, 0 disappeared, 0 changed, 0 warnings
 Loaded 3 snapshots. The database holds the 3 snapshots of the archive.
+Nothing to load: the database holds 0 workbooks of the antenna database.
 `
 	if stdout != want || stderr != "" || status != 0 {
 		t.Errorf("got status %d, stderr %q and output:\n%s\nwant:\n%s", status, stderr, stdout, want)
@@ -230,7 +247,8 @@ Loaded 3 snapshots. The database holds the 3 snapshots of the archive.
 
 	// Running it again changes nothing.
 	stdout, stderr, status = callWith(t, address, archive.arguments()...)
-	if stdout != "Nothing to load: the database holds the 3 snapshots of the archive.\n" ||
+	if stdout != "Nothing to load: the database holds the 3 snapshots of the archive.\n"+
+		"Nothing to load: the database holds 0 workbooks of the antenna database.\n" ||
 		stderr != "" || status != 0 {
 		t.Errorf("second run: got status %d, output %q and stderr %q", status, stdout, stderr)
 	}
@@ -247,6 +265,7 @@ Loaded 3 snapshots. The database holds the 3 snapshots of the archive.
 	stdout, _, status = callWith(t, address, archive.arguments()...)
 	const wantLater = `2026-10-26T22:01:35Z: 9 sites, 1 appeared, 0 disappeared, 1 changed, 0 warnings
 Loaded 1 snapshot. The database holds the 4 snapshots of the archive.
+Nothing to load: the database holds 0 workbooks of the antenna database.
 `
 	if stdout != wantLater || status != 0 {
 		t.Errorf("after a new snapshot: got status %d and output:\n%s\nwant:\n%s", status, stdout, wantLater)
@@ -335,6 +354,7 @@ func TestIngestLoadsALabelTheDatabaseCannotHold(t *testing.T) {
 	const want = `2026-10-23T22:01:35Z: 9 sites, 9 appeared, 0 disappeared, 0 changed, 1 warnings
 2026-10-24T22:01:35Z: 9 sites, 1 appeared, 1 disappeared, 0 changed, 0 warnings
 Loaded 2 snapshots. The database holds the 2 snapshots of the archive.
+Nothing to load: the database holds 0 workbooks of the antenna database.
 `
 	if stdout != want || status != 0 {
 		t.Errorf("got status %d, stderr %q and output:\n%s\nwant:\n%s", status, stderr, stdout, want)
@@ -387,12 +407,14 @@ func TestIngestBesideAnotherRun(t *testing.T) {
 		t.Fatalf("the other run never started: got status %d, stderr %q and output %q", status, stderr, stdout)
 	}
 	if other.status != 0 || other.stderr != "" || !strings.HasSuffix(other.stdout,
-		"Loaded 2 snapshots. The database holds the 2 snapshots of the archive.\n") {
+		"Loaded 2 snapshots. The database holds the 2 snapshots of the archive.\n"+
+			"Nothing to load: the database holds 0 workbooks of the antenna database.\n") {
 		t.Fatalf("the other run: got status %d, output %q and stderr %q", other.status, other.stdout, other.stderr)
 	}
 	const want = `2026-10-23T22:01:35Z: already loaded by another run
 2026-10-24T22:01:35Z: already loaded by another run
 Loaded 0 snapshots. The database holds the 2 snapshots of the archive.
+Nothing to load: the database holds 0 workbooks of the antenna database.
 `
 	if stdout != want || stderr != "" || status != 0 {
 		t.Errorf("got status %d, stderr %q and output:\n%s\nwant:\n%s", status, stderr, stdout, want)
@@ -610,6 +632,7 @@ func TestIngestResumesAfterAFailure(t *testing.T) {
 	stdout, stderr, status = callWith(t, address, archive.arguments()...)
 	const want = `2026-10-24T22:01:35Z: 8 sites, 0 appeared, 1 disappeared, 0 changed, 0 warnings
 Loaded 1 snapshot. The database holds the 2 snapshots of the archive.
+Nothing to load: the database holds 0 workbooks of the antenna database.
 `
 	if stdout != want || stderr != "" || status != 0 {
 		t.Errorf("once the file is back: got status %d, stderr %q and output:\n%s", status, stderr, stdout)

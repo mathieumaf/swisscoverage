@@ -8,7 +8,7 @@ was made is in [decisions.md](decisions.md); what comes next is in
 
 ```mermaid
 flowchart LR
-  ofcom["OFCOM<br/>daily public file"]
+  ofcom["OFCOM<br/>daily public file,<br/>antenna database on request"]
   archive["Archive<br/>swisscoverage-data"]
   ingest["swisscoverage ingest"]
   db[("PostgreSQL + PostGIS")]
@@ -18,7 +18,7 @@ flowchart LR
   others["Third parties"]
 
   ofcom -- "copied daily" --> archive
-  archive -- "snapshots" --> ingest
+  archive -- "snapshots, workbooks" --> ingest
   ingest -- "what changed" --> db
   db -- "read only" --> api
   api --> web
@@ -62,7 +62,7 @@ The backend is one program, `swisscoverage`, with one command per job:
 | --------- | ------------------------------------------------------- | -------------------- |
 | `serve`   | Serves the public API (read-only connections)           | service              |
 | `mcp`     | Serves the MCP tools by calling the API (planned)       | service              |
-| `ingest`  | Loads the snapshots the database does not hold yet      | job, 3 times a day   |
+| `ingest`  | Loads the snapshots, then the workbooks, not loaded yet | job, 3 times a day   |
 | `migrate` | Applies the schema migrations                           | job, before a deploy |
 | `parse`   | Prints what the parser makes of a file; touches nothing | by hand              |
 | `openapi` | Prints the API contract                                 | by hand and in CI    |
@@ -115,7 +115,10 @@ openapi.json           the API contract, generated and committed
   the sites OFCOM publishes just across the border.
 - **The import only moves forward.** Snapshots load in order, each in one
   transaction, and only after their checksum matches the index. It never
-  rewrites what is loaded ([decision 19](decisions.md)).
+  rewrites what is loaded ([decision 19](decisions.md)). Each operator's
+  workbooks are a series of their own: each loads whole, in one transaction,
+  once its checksum and rows match the index, and one refused stops only
+  itself ([decision 45](decisions.md)).
 - **The contract only grows.** `openapi.json` may gain endpoints, parameters
   and fields, never lose or change one. CI fails when it is not what the code
   prints ([decision 8](decisions.md)).
