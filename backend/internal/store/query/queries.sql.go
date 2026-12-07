@@ -166,12 +166,16 @@ SELECT operator, state_date, received, name, sha256, original_sha256
 FROM cell_file
 WHERE sha256 IN ($1::text, $2::text)
    OR original_sha256 IN ($1::text, $2::text)
+   OR (operator = $3 AND state_date = $4 AND received = $5)
 ORDER BY operator, state_date, received
 `
 
 type FindCellFilesParams struct {
 	Sha256         string
 	OriginalSha256 string
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
 }
 
 type FindCellFilesRow struct {
@@ -183,10 +187,16 @@ type FindCellFilesRow struct {
 	OriginalSha256 string
 }
 
-// The files loaded that a checksum of the archived file or of the original
-// names.
+// The files loaded that a file repeats or conflicts with: those either of its
+// checksums names, and the one of its operator, state and day received.
 func (q *Queries) FindCellFiles(ctx context.Context, arg FindCellFilesParams) ([]FindCellFilesRow, error) {
-	rows, err := q.db.Query(ctx, findCellFiles, arg.Sha256, arg.OriginalSha256)
+	rows, err := q.db.Query(ctx, findCellFiles,
+		arg.Sha256,
+		arg.OriginalSha256,
+		arg.Operator,
+		arg.StateDate,
+		arg.Received,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -413,7 +413,7 @@ restored() {
 }
 [[ "$(restored postgres "SELECT count(*) FROM restore_check WHERE marker = '$marker'")" == 1 ]] ||
   fail "the restored database lacks what was written after the backup"
-[[ "$(restored swisscoverage 'SELECT max(version) FROM schema_migration')" == 4 ]] ||
+[[ "$(restored swisscoverage 'SELECT max(version) FROM schema_migration')" == 5 ]] ||
   fail "the restored database lacks the schema"
 pass "restored from the backups, up to what was written after them"
 drop_restore

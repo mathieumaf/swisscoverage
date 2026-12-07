@@ -131,8 +131,9 @@ JOIN cell c ON c.file_id = f.id;
 -- order: 'empty_code', 'unknown_code' (no site has the code), 'too_far' (the
 -- nearest is more than 100 m away), 'tie' (two are equally near).
 --
--- Distances are compared squared: positions are whole metres, so the squares
--- are exact, and two equal distances are equal.
+-- Distances are compared squared, rounded to the square millimetre: OFCOM
+-- gives whole metres, whose squares are exact, and a position with decimals
+-- still ties with one as far, whatever its last bits.
 CREATE FUNCTION cell_site(cell_operator text, cell_station_code text, cell_east float8, cell_north float8)
 RETURNS TABLE (
     station_id    bigint,
@@ -161,20 +162,23 @@ AS $$
         FROM (VALUES (1)) AS one
         LEFT JOIN LATERAL (
             -- The two nearest are enough to see a tie.
-            SELECT two.*, count(*) OVER (PARTITION BY two.squared) AS sharing
+            SELECT two.*, count(*) OVER (PARTITION BY two.rounded) AS sharing
             FROM (
-                SELECT s.id, s.name, s.east, s.north,
-                       (s.east - cell_east) * (s.east - cell_east)
-                           + (s.north - cell_north) * (s.north - cell_north) AS squared
-                FROM station s
-                JOIN station_state st ON st.station_id = s.id AND st.valid_to IS NULL
-                WHERE s.operator = cell_operator
-                  AND s.code = cell_station_code
-                  AND cell_station_code <> ''
-                ORDER BY squared, s.id
+                SELECT measured.*, round(measured.squared::numeric, 6) AS rounded
+                FROM (
+                    SELECT s.id, s.name, s.east, s.north,
+                           (s.east - cell_east) * (s.east - cell_east)
+                               + (s.north - cell_north) * (s.north - cell_north) AS squared
+                    FROM station s
+                    JOIN station_state st ON st.station_id = s.id AND st.valid_to IS NULL
+                    WHERE s.operator = cell_operator
+                      AND s.code = cell_station_code
+                      AND cell_station_code <> ''
+                ) measured
+                ORDER BY rounded, measured.id
                 LIMIT 2
             ) two
-            ORDER BY two.squared, two.id
+            ORDER BY two.rounded, two.id
             LIMIT 1
         ) nearest ON true
     ) found

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/mathieumaf/swisscoverage/backend/internal/archive"
@@ -48,9 +48,6 @@ type CellFile struct {
 	Rows, Cells int
 }
 
-// LeftOut is the number of rows the parser did not return as cells.
-func (f CellFile) LeftOut() int { return f.Rows - f.Cells }
-
 // LatestCellFiles is each operator's latest file: the latest state, then the
 // latest day received. It holds every operator of CellOperators, with nil for
 // one without a file.
@@ -81,23 +78,21 @@ func (s *Store) LoadCellFile(
 	if file.Content != archive.ContentCells {
 		return CellFile{}, fmt.Errorf("%s holds %q, not cells", file.File, file.Content)
 	}
-	if file.State.After(file.Received) {
+	state, received := day(file.State), day(file.Received)
+	if state.After(received) {
 		return CellFile{}, fmt.Errorf("%s describes %s, after the day it was received, %s",
-			file.File, formatDay(file.State), formatDay(file.Received))
+			file.File, formatDay(state), formatDay(received))
 	}
 	if parsed.Rows != file.Rows {
 		return CellFile{}, fmt.Errorf("%s: the parser read %d rows, and the index says %d",
 			file.File, parsed.Rows, file.Rows)
 	}
-	if len(parsed.Cells) > parsed.Rows {
-		return CellFile{}, fmt.Errorf("%s: %d cells out of %d rows", file.File, len(parsed.Cells), parsed.Rows)
-	}
 	loaded := CellFile{
 		CellSource: CellSource{
 			Operator: ofcom.Operator(file.Operator),
 			Name:     file.File,
-			State:    day(file.State),
-			Received: day(file.Received),
+			State:    state,
+			Received: received,
 		},
 		SHA256:         file.SHA256,
 		OriginalSHA256: file.Original.SHA256,
@@ -121,21 +116,28 @@ func (s *Store) LoadCellFile(
 	if err := queries.LockImport(ctx); err != nil {
 		return CellFile{}, fmt.Errorf("waiting for another import: %w", err)
 	}
-	same, err := queries.FindCellFiles(ctx, query.FindCellFilesParams{
+	known, err := queries.FindCellFiles(ctx, query.FindCellFilesParams{
 		Sha256: loaded.SHA256, OriginalSha256: loaded.OriginalSHA256,
+		Operator: string(loaded.Operator), StateDate: pgDay(loaded.State), Received: pgDay(loaded.Received),
 	})
 	if err != nil {
 		return CellFile{}, fmt.Errorf("looking for the file among those loaded: %w", err)
 	}
-	for _, row := range same {
-		if ofcom.Operator(row.Operator) == loaded.Operator && row.StateDate.Time.Equal(loaded.State) {
-			return CellFile{}, ErrFileAlreadyLoaded
+	// The same file is one of its operator and state that shares a checksum
+	// with it. Any other file found is a conflict, even beside the same file.
+	for _, row := range known {
+		checksums := []string{row.Sha256, row.OriginalSha256}
+		if ofcom.Operator(row.Operator) != loaded.Operator || !row.StateDate.Time.Equal(loaded.State) ||
+			!slices.Contains(checksums, loaded.SHA256) && !slices.Contains(checksums, loaded.OriginalSHA256) {
+			return CellFile{}, fmt.Errorf("%s (SHA-256 %s, sent as %s) conflicts with "+
+				"%s (SHA-256 %s, sent as %s), loaded for %s as of %s, received %s: the index must keep one of them",
+				loaded.Name, loaded.SHA256, loaded.OriginalSHA256,
+				row.Name, row.Sha256, row.OriginalSha256, row.Operator,
+				formatDay(row.StateDate.Time), formatDay(row.Received.Time))
 		}
 	}
-	if len(same) > 0 {
-		return CellFile{}, fmt.Errorf("%s has the checksum of %s, loaded for %s as of %s: "+
-			"the index must keep one of them",
-			file.File, same[0].Name, same[0].Operator, formatDay(same[0].StateDate.Time))
+	if len(known) > 0 {
+		return CellFile{}, ErrFileAlreadyLoaded
 	}
 
 	fileID, err := queries.InsertCellFile(ctx, query.InsertCellFileParams{
@@ -148,12 +150,6 @@ func (s *Store) LoadCellFile(
 		Rows:           int32(loaded.Rows),
 		Cells:          int32(loaded.Cells),
 	})
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" &&
-		pgErr.ConstraintName == "cell_file_operator_state_date_received_key" {
-		return CellFile{}, fmt.Errorf("another file of %s as of %s, received %s, is loaded: "+
-			"the index must keep one of them", loaded.Operator, formatDay(loaded.State), formatDay(loaded.Received))
-	}
 	if err != nil {
 		return CellFile{}, fmt.Errorf("recording the file: %w", err)
 	}
@@ -166,12 +162,8 @@ func (s *Store) LoadCellFile(
 		}
 		rows = append(rows, row)
 	}
-	copied, err := queries.CopyCells(ctx, rows)
-	if err != nil {
+	if _, err := queries.CopyCells(ctx, rows); err != nil {
 		return CellFile{}, fmt.Errorf("copying the cells: %w", err)
-	}
-	if copied != int64(len(rows)) {
-		return CellFile{}, fmt.Errorf("copied %d cells out of %d", copied, len(rows))
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return CellFile{}, fmt.Errorf("saving the file: %w", err)

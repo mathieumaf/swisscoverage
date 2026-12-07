@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mathieumaf/swisscoverage/backend/internal/archive"
 	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
@@ -203,12 +204,15 @@ func TestLoadCellFileRefusesAFileLoadedTwice(t *testing.T) {
 		[][]string{{"1", "2"}})
 }
 
-// Decision 45's conflicts: the index must keep one file.
+// Decision 45's conflicts: the index must keep one file, and the error names
+// both.
 func TestLoadCellFileRefusesConflicts(t *testing.T) {
 	database, address := storetest.Open(t)
 	cell := storetest.Cell("BIFO 1A", 2676878, 1246069)
 	file, parsed := storetest.Workbook(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04", cell)
 	loadCells(t, database, file, parsed)
+	sunrise, sunriseCells := storetest.Workbook(ofcom.OperatorSunrise, "2026-09-02", "2026-12-04", cell)
+	loadCells(t, database, sunrise, sunriseCells)
 
 	sameDay, sameDayCells := storetest.Workbook(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04", cell, cell)
 	sameDay.SHA256, sameDay.Original.SHA256 = strings.Repeat("a", 64), strings.Repeat("b", 64)
@@ -216,14 +220,24 @@ func TestLoadCellFileRefusesConflicts(t *testing.T) {
 	otherState.SHA256 = file.SHA256
 	otherOperator, otherOperatorCells := storetest.Workbook(ofcom.OperatorSunrise, "2026-10-12", "2026-12-04", cell)
 	otherOperator.Original.SHA256 = file.Original.SHA256
+	// One checksum is this file's, the other Sunrise's: not merely loaded.
+	both, bothCells := storetest.Workbook(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04", cell)
+	both.Original.SHA256 = sunrise.Original.SHA256
+	loadedAs := func(f archive.DeliveryFile) string {
+		return fmt.Sprintf("%s (SHA-256 %s, sent as %s), loaded for %s as of %s, received %s",
+			f.File, f.SHA256, f.Original.SHA256, f.Operator,
+			f.State.Format(time.DateOnly), f.Received.Format(time.DateOnly))
+	}
 	tests := []struct {
 		file   archive.DeliveryFile
 		parsed ofcom.AntennaDatabase
 		want   string
 	}{
-		{sameDay, sameDayCells, "another file of swisscom as of 2026-10-12, received 2026-12-04, is loaded"},
-		{otherState, otherStateCells, "has the checksum of antenna-database_swisscom_2026-10-12.xlsx, loaded for swisscom as of 2026-10-12"},
-		{otherOperator, otherOperatorCells, "has the checksum of antenna-database_swisscom_2026-10-12.xlsx"},
+		{sameDay, sameDayCells, fmt.Sprintf("SHA-256 %s, sent as %s) conflicts with %s",
+			sameDay.SHA256, sameDay.Original.SHA256, loadedAs(file))},
+		{otherState, otherStateCells, "conflicts with " + loadedAs(file)},
+		{otherOperator, otherOperatorCells, "conflicts with " + loadedAs(file)},
+		{both, bothCells, "conflicts with " + loadedAs(sunrise)},
 	}
 	for _, test := range tests {
 		_, err := database.LoadCellFile(context.Background(), test.file, test.parsed)
@@ -232,7 +246,7 @@ func TestLoadCellFileRefusesConflicts(t *testing.T) {
 		}
 	}
 	wantEqual(t, testdb.Query(t, address, `SELECT (SELECT count(*) FROM cell_file), (SELECT count(*) FROM cell)`),
-		[][]string{{"1", "1"}})
+		[][]string{{"2", "2"}})
 }
 
 // What the index and the parser say must agree, or nothing is loaded.
@@ -303,6 +317,9 @@ func TestCellsFindTheirSite(t *testing.T) {
 		site("Swisscom MANY", 4000, 0), site("Swisscom MANY", 4050, 0), site("Swisscom MANY", 4100, 0),
 		// Another operator's site of the same code, where the cell is.
 		site("Sunrise OTHR", 5000, 0),
+		// Positions with decimals, equally far from the cell, though their
+		// squares differ in their last bits.
+		site("Swisscom DECI", 6000.1, 0), site("Swisscom DECI", 6000.3, 0),
 	)
 	cell := func(code string, dx, dy float64) ofcom.Cell {
 		return storetest.Cell(code, east+dx, north+dy)
@@ -319,6 +336,7 @@ func TestCellsFindTheirSite(t *testing.T) {
 		cell("MANY 1A", 4040, 0),   // nearest the second of three
 		cell("OTHR 1A", 5000, 0),   // a position alone never links
 		cell("ENDS 1A", 9000, 0),   // the latest snapshot no longer has it
+		cell("DECI 1A", 6000.2, 0), // a tie
 		cell("", 0, 0),             // no code
 		cell(" 1A", 0, 0),          // no code before the space
 		cell("SAME", 0, 0),         // a code that is all station
@@ -351,6 +369,7 @@ func TestCellsFindTheirSite(t *testing.T) {
 		"MANY 1A": {Station: "Swisscom MANY at +4050 +0", Distance: 10},
 		"OTHR 1A": {NoSite: store.NoSiteUnknownCode},
 		"ENDS 1A": {NoSite: store.NoSiteUnknownCode},
+		"DECI 1A": {NoSite: store.NoSiteTie},
 		"":        {NoSite: store.NoSiteEmptyCode},
 		" 1A":     {NoSite: store.NoSiteEmptyCode},
 		"SAME":    {Station: "Swisscom SAME at +0 +0"},

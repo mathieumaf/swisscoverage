@@ -230,12 +230,13 @@ FROM cell_file
 ORDER BY operator, state_date, received;
 
 -- name: FindCellFiles :many
--- The files loaded that a checksum of the archived file or of the original
--- names.
+-- The files loaded that a file repeats or conflicts with: those either of its
+-- checksums names, and the one of its operator, state and day received.
 SELECT operator, state_date, received, name, sha256, original_sha256
 FROM cell_file
 WHERE sha256 IN (@sha256::text, @original_sha256::text)
    OR original_sha256 IN (@sha256::text, @original_sha256::text)
+   OR (operator = @operator AND state_date = @state_date AND received = @received)
 ORDER BY operator, state_date, received;
 
 -- name: InsertCellFile :one
