@@ -64,6 +64,7 @@ copy.
 | 46  | [A file's cells are kept whole, without periods](#46-a-files-cells-are-kept-whole-without-periods)       | Data     |
 | 47  | [Cells in the API: per station, by area, per file](#47-cells-in-the-api-per-station-by-area-per-file)    | API      |
 | 48  | [Vector tiles move to the map's step](#48-vector-tiles-move-to-the-maps-step)                            | API      |
+| 49  | [Cells' tiles: a point per cell, then per position](#49-cells-tiles-a-point-per-cell-then-per-position)  | API      |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -187,6 +188,9 @@ gzipped.
 - **Revisit when:** it is too heavy on a phone. Cells get tiles of their own
   in step 15 ([decision 48](#48-vector-tiles-move-to-the-maps-step)).
   (Amended 7 Dec 2026.)
+- **Cells:** their tiles are
+  [decision 49](#49-cells-tiles-a-point-per-cell-then-per-position);
+  the stations stay in this payload. (Added 7 Dec 2026.)
 
 ### 13. The database runs inside the cluster
 
@@ -716,3 +720,99 @@ _7 Dec 2026._ The cells' vector tiles move from step 14 to the start of step
   GeoJSON points with six properties (station id, operator, band, technology,
   azimuth, height) make about 39 MB, seven times the stations'.
 - **Revisit when:** another client than the map asks for tiles.
+- **Done:** what a tile holds is
+  [decision 49](#49-cells-tiles-a-point-per-cell-then-per-position).
+  (Added 7 Dec 2026.)
+
+### 49. Cells' tiles: a point per cell, then per position
+
+_7 Dec 2026._ `GET /v1/cells/tiles/{z}/{x}/{y}` serves the cells of each
+operator's latest file as Mapbox Vector Tiles, in the Web Mercator grid,
+built by PostGIS (`ST_AsMVT`) in one read-only transaction, from zoom 6 to
+14. A map draws zoom 14's tiles larger beyond it. Each tile holds the points
+within 64 units of its edges (of 4096), so a beam drawn near an edge is not
+cut off.
+
+| Zoom  | Layer       | One point per                       | Properties                                                                                                                            |
+| ----- | ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 12–14 | `cells`     | cell, at its own position           | `operator`, `file`, `received`, `row`, `band`, `technology`, `azimuth`, `kind`, and `stationId` or `noStation`                        |
+| 6–11  | `positions` | operator, station code and position | `operator`, `file`, `received`, `cells` (how many), `band700`…`band3600` and `technology2G`…`technology5G` if any has it, `noStation` |
+
+A value a cell lacks is left out. `file` and `received` name the file: a
+correction of the same state keeps its name. Below zoom 6 there is no tile:
+the map shows its stations, clustered up to zoom 8.
+
+- **Why points, one per cell:** the map draws a beam from a point and its
+  azimuth, and filters by band, technology and operator with MapLibre's
+  expressions, without another request. The file and row name the cell
+  ([decision 47](#47-cells-in-the-api-per-station-by-area-per-file)), and
+  `stationId` is the station's identifier, so a sheet per antenna needs one
+  request: its station's cells, or a search around its position for those
+  without one. Grouping cells by azimuth would decide which rows are one
+  antenna, which the file does not say
+  ([decision 40](#40-a-cell-is-its-code-and-frequency-every-row-kept)).
+- **Why positions below zoom 12:** the cells there make tiles too large, and
+  beams are too small to see. Grouped by code too, since a cell's site
+  depends on its code
+  ([decision 43](#43-a-cell-finds-its-site-by-code-then-by-position)): the
+  points keep why they have no station, so the map can mark them at any
+  zoom. A band and a technology there may be those of two cells: a filter
+  on both is exact from zoom 12.
+- **Measured** with the files of 4 Dec 2026 (176,937 cells at 17,780
+  positions, 35,315 azimuths at a position) and the snapshot of 6 Dec, on a
+  laptop: the densest tile of each zoom, uncompressed, gzip as the API sends
+  it, and the time of a request.
+
+  | Zoom | Features | Bytes   | Gzip    | Time         |
+  | ---- | -------- | ------- | ------- | ------------ |
+  | 6    | 18,668   | 589,561 | 134,735 | 0.8 to 1.7 s |
+  | 7    | 7,094    | 224,216 | 56,666  | 298 ms       |
+  | 8    | 5,436    | 170,883 | 41,974  | 225 ms       |
+  | 10   | 2,772    | 86,036  | 22,209  | 103 ms       |
+  | 11   | 1,628    | 49,409  | 13,215  | 59 ms        |
+  | 12   | 5,885    | 266,669 | 68,623  | 145 ms       |
+  | 13   | 3,255    | 148,995 | 39,672  | 79 ms        |
+  | 14   | 1,658    | 76,766  | 22,001  | 37 ms        |
+
+  Cells from zoom 11 would make about 450 KB (125 KB gzipped); with the
+  stations' identifiers, the positions would weigh about twice as much. Zoom
+  6 holds the whole country: one tile, the heaviest work, far under the 10 s
+  a statement may take. The API makes two tiles below zoom 12 at a time, and
+  the others wait their turn, within the request's 20 s: repeated, they take
+  two of the pool's connections at most, not those the other answers and the
+  readiness probe need.
+- **Where the rest comes from:** a tile cannot say which operators have no
+  file. `GET /v1/cells/files` does, with the file each operator's cells come
+  from; each feature's `file` and `received` show when a tile and that
+  answer differ, for the 5 minutes both may be cached. Two headers, which
+  browsers may read, say what the body cannot: `Attribution`, the credit
+  (the antenna database for the cells, the public file for the stations
+  they are linked to), and `Snapshot`, the snapshot whose sites they were
+  linked to, as [decision 44](#44-cells-are-linked-to-sites-when-read)
+  asks. No TileJSON:
+  it would need the API to know its public address, and the website builds
+  the tiles' address from `SWISSCOVERAGE_API_URL` and the contract's path,
+  as for every call.
+- **Caching** as for every answer
+  ([decision 23](#23-responses-cached-by-their-content)): ETag, 5 minutes,
+  errors never cached, gzip. A tile is always the same bytes for the same
+  data: its features come in a set order. The ETag follows those bytes
+  only: a new snapshot may leave a tile as it was, and its 304 then gives
+  the new `Snapshot`. Before the first snapshot, 503; without cells, an
+  empty tile.
+- **Before the map uses them (step 15):** a map loads a dozen tiles per view,
+  and more while it moves, past Cloudflare's 30 requests per 10 s on `/v1/`
+  ([decision 32](#32-cloudflare-as-a-plain-proxy-static-files-cached)). The
+  path has no file extension, so Cloudflare caches no tile. Before the map
+  calls them, the maintainer leaves `/v1/cells/tiles/` out of that rate limit
+  and lets Cloudflare cache it as its `Cache-Control` says, and
+  `deploy/cluster/README.md` says so.
+- **Instead of:** one feature per azimuth or per site and band (fewer
+  features, but it groups rows the file does not group); tiles from zoom 0
+  (Switzerland is in one tile up to zoom 6); `.mvt` at the end of the path
+  (Go's router reads a segment whole); tiles built ahead of time (a job and
+  a store for tiles that change every few months, and a second path to the
+  data); a schema for the body (it is bytes: OpenAPI 3.1 gives none).
+- **Revisit when:** Salt's file arrives (its cells add to every tile: measure
+  again), a tile passes 500 KB gzipped, or the database time of tiles shows
+  in the API's load.

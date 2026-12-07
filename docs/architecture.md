@@ -142,17 +142,18 @@ openapi.json           the API contract, generated and committed
 
 `swisscoverage serve` answers under `/v1`. `openapi.json` is the reference.
 
-| Endpoint                      | Returns                                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/stations`            | Every current station, one GeoJSON collection, for the map. Not paginated.                                          |
-| `GET /v1/stations/search`     | Stations in a box or around a point, filtered by operator, kind, power, technology.                                 |
-| `GET /v1/stations/{id}`       | One station and its history.                                                                                        |
-| `GET /v1/stations/counts`     | Counts per operator, kind, power class and technology.                                                              |
-| `GET /v1/snapshots`           | The snapshots loaded, newest first.                                                                                 |
-| `GET /v1/stations/{id}/cells` | A station's cells, each with its file, row and distance to the station.                                             |
-| `GET /v1/cells/search`        | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
-| `GET /v1/cells/files`         | The antenna files loaded, by operator, latest state first.                                                          |
-| `GET /v1/openapi.json`        | The contract.                                                                                                       |
+| Endpoint                          | Returns                                                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/stations`                | Every current station, one GeoJSON collection, for the map. Not paginated.                                          |
+| `GET /v1/stations/search`         | Stations in a box or around a point, filtered by operator, kind, power, technology.                                 |
+| `GET /v1/stations/{id}`           | One station and its history.                                                                                        |
+| `GET /v1/stations/counts`         | Counts per operator, kind, power class and technology.                                                              |
+| `GET /v1/snapshots`               | The snapshots loaded, newest first.                                                                                 |
+| `GET /v1/stations/{id}/cells`     | A station's cells, each with its file, row and distance to the station.                                             |
+| `GET /v1/cells/search`            | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
+| `GET /v1/cells/files`             | The antenna files loaded, by operator, latest state first.                                                          |
+| `GET /v1/cells/tiles/{z}/{x}/{y}` | The cells as Mapbox Vector Tiles, zooms 6 to 14: a point per cell from zoom 12, per position below.                 |
+| `GET /v1/openapi.json`            | The contract.                                                                                                       |
 
 - **Station id:** `east_north_label`, such as `2683328_1247916_Sunrise ZE416-1`
   ([decision 22](decisions.md)).
@@ -173,6 +174,10 @@ openapi.json           the API contract, generated and committed
 - **Cached:** ETag from the body, `max-age=300`, 304 on revalidation, errors
   never cached ([decision 23](decisions.md)). Gzip, and CORS for any origin,
   `If-None-Match` included.
+- **Tiles:** binary, so their credit is in the header `Attribution`, the
+  snapshot they link to in `Snapshot`, and the files and the operators
+  without one in `GET /v1/cells/files`
+  ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
 - **Consistent:** each request that reads the database does so in one
   read-only transaction, so it sees one state of the data even while the
   import commits the next snapshot.

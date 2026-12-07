@@ -173,12 +173,19 @@ func TestTheAPIsRoleOnlyReads(t *testing.T) {
 		t.Errorf("cells around a point: %v", err)
 	}
 	box := &store.Box{West: 5, South: 45, East: 11, North: 48.5}
-	if found, err := api.SearchCells(ctx, store.CellSearch{Box: box, Page: store.Page{Limit: 10}}); err != nil ||
-		len(found.Cells) != 1 || found.Cells[0].Station == nil {
-		t.Errorf("cells in a box: got %+v and %v, want 1 with its site", found.Cells, err)
+	found, err := api.SearchCells(ctx, store.CellSearch{Box: box, Page: store.Page{Limit: 10}})
+	if err != nil || len(found.Cells) != 1 || found.Cells[0].Station == nil {
+		t.Fatalf("cells in a box: got %+v and %v, want 1 with its site", found.Cells, err)
 	}
 	if files, err := api.CellFilePage(ctx, store.Page{Limit: 10}); err != nil || files.Total != 1 {
 		t.Errorf("files of cells: got %+v and %v, want 1", files, err)
+	}
+	// Both layers of the tiles, with the whole country in one.
+	x, y, _, _ := storetest.TileOf(14, found.Cells[0].Position)
+	for _, id := range []store.TileID{{Z: 6, X: 33, Y: 22}, {Z: 14, X: x, Y: y}} {
+		if tile, err := api.CellTile(ctx, id); err != nil || len(tile.Tile) == 0 {
+			t.Errorf("tile %v: got %d bytes and %v, want the cell", id, len(tile.Tile), err)
+		}
 	}
 
 	refused(t, address, "swisscoverage_api",

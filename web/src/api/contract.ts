@@ -417,7 +417,17 @@ export function exampleUrl(origin: string, endpoint: Endpoint): string {
 // encoded too so that it cannot end the quotes.
 export function exampleCommand(origin: string, endpoint: Endpoint): string {
   const url = exampleUrl(origin, endpoint).replaceAll("'", "%27");
-  return `curl -sS --compressed '${url}'`;
+  const file = outputFile(endpoint);
+  return `curl -sS --compressed${file === undefined ? "" : ` -o ${file}`} '${url}'`;
+}
+
+// Where the command saves a vector tile, which curl refuses to print to a
+// terminal. Other answers are text, printed as they come.
+function outputFile(endpoint: Endpoint): string | undefined {
+  const type = endpoint.responses.find(
+    (response) => response.status === "200",
+  )?.contentType;
+  return type === "application/vnd.mapbox-vector-tile" ? "tile.mvt" : undefined;
 }
 
 // A description as the page shows it: text, with what the contract writes

@@ -23,7 +23,9 @@ release from the commits
 
 - **Now:** [step 15](#step-15-cells-on-the-map), the cells on the map. The
   API serves them since step 14
-  ([decision 47](decisions.md#47-cells-in-the-api-per-station-by-area-per-file)).
+  ([decision 47](decisions.md#47-cells-in-the-api-per-station-by-area-per-file)),
+  and as vector tiles since the start of step 15
+  ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
 - **Waiting on OFCOM:** Salt's file, Sunrise's six empty columns, and columns
   AB to AG, asked again on 5 Dec 2026. Power (K) and correction factor (W)
   wait for a judgment of the Federal Administrative Court. Details in
@@ -69,9 +71,13 @@ page.
 ### Step 15. Cells on the map
 
 - **Adds:** first the cells' vector tiles
-  ([decision 48](decisions.md#48-vector-tiles-move-to-the-maps-step)); then
-  antenna beams, a sheet per antenna, filters by band, and the cells the
-  public file leaves out, marked as such.
+  ([decision 48](decisions.md#48-vector-tiles-move-to-the-maps-step)), done:
+  `GET /v1/cells/tiles/{z}/{x}/{y}`
+  ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position));
+  then antenna beams, a sheet per antenna, filters by band, and the cells the
+  public file leaves out, marked as such. Before the map calls the tiles,
+  Cloudflare's rate limit leaves them out and its cache keeps them, as
+  decision 49 says.
 - **Done when:** a station on the public site shows its cells and where each
   points, with the date of their file, and the map says when an operator's
   data is missing.

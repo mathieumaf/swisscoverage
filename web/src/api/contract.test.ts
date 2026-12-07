@@ -172,6 +172,18 @@ describe("the examples", () => {
     );
   });
 
+  test("save a vector tile to a file rather than print it", () => {
+    const tile = endpoint("get-cell-tile");
+    expect(tile.responses.find((item) => item.status === "200")).toEqual({
+      status: "200",
+      description: "The tile, possibly empty.",
+      contentType: "application/vnd.mapbox-vector-tile",
+    });
+    expect(exampleCommand(origin, tile)).toBe(
+      "curl -sS --compressed -o tile.mvt 'http://127.0.0.1:8080/v1/cells/tiles/14/8530/5767'",
+    );
+  });
+
   test("give a path parameter for every endpoint that has one", () => {
     for (const item of reference.endpoints) {
       expect(exampleUrl(origin, item)).not.toContain("{");

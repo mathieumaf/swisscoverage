@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cells/tiles/{z}/{x}/{y}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cells as a vector tile
+         * @description A tile of the cells of the operators' latest files, for a map, in Mapbox Vector Tile format (version 2.1), extent 4096, in the Web Mercator grid (EPSG:3857) that MapLibre and most maps use. Zooms go from 6 to 14; a map draws the tiles of zoom 14 beyond it. A tile also holds the points within 64 units of its edges. A tile without cells is empty, and properties a cell does not have are left out. From zoom 12, the layer `cells` holds one point per cell, at its own position: `operator`, the file's operator; `file` and `received`, the file's name and the day it was received, which with `row`, the cell's row in it, identify the cell; `band`; `technology`; `azimuth`, in degrees; `kind`; and `stationId`, its station among the sites of the latest snapshot, as GET /v1/stations/{id} reads it, or `noStation`, why it has none. Below zoom 12, the layer `positions` holds one point per operator, station code and position of cells: `operator`; `file`; `received`; `cells`, how many; `band700` to `band3600` and `technology2G` to `technology5G`, true for each band and each technology one of them has, not necessarily the same one; and `noStation`, why they have no station, when they have none. A tile cannot say which operators have no file: GET /v1/cells/files does, and gives the file each operator's cells come from. The header `Attribution` gives the credit for the data, and `Snapshot` the snapshot whose sites the cells were linked to. Before the first snapshot, the answer is 503, as for the other answers that link cells to stations. Below zoom 12, a few tiles are made at once, and the others wait their turn, within the time a request may take: when it is up, the answer is 503.
+         */
+        get: operations["get-cell-tile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/snapshots": {
         parameters: {
             query?: never;
@@ -1031,6 +1051,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CellSearchResult"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-cell-tile": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The zoom. */
+                z: number;
+                /** @description The column, from 0 at 180° west, eastwards, below 2 to the power z. */
+                x: number;
+                /** @description The row, from 0 at about 85.05° north, southwards, below 2 to the power z. */
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tile, possibly empty. */
+            200: {
+                headers: {
+                    /** @description The credit for the data the tile shows: OFCOM's antenna database, obtained under the Freedom of Information Act, for the cells, and OFCOM's public file for the stations. */
+                    Attribution?: string;
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    /** @description The publication time of the snapshot whose sites the cells were linked to: the latest. A cell's `stationId` is one of its sites. The ETag follows the tile's bytes only, so a new snapshot may leave it unchanged: a 304 gives the current snapshot too. */
+                    Snapshot?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.mapbox-vector-tile": unknown;
                 };
             };
             /** @description Not modified: the response named by If-None-Match is still the current one. */
