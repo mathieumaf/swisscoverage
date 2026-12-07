@@ -133,10 +133,10 @@ type cellLines struct {
 	bySum map[string][]int
 	// sharesSum tells, by first line, whether a file has a checksum in common
 	// with a file of another operator or state. Such files never become one,
-	// so it stays true. sumConflicts names each such file at least once.
+	// so it stays true. sumConflicts names each such file at least once,
+	// with at most one conflict per checksum of each line.
 	sharesSum    []bool
 	sumConflicts []cellConflict
-	named        map[[2]int]bool
 	// firsts lists the first lines of the files added, by operator, state
 	// and day received: two or more are in conflict.
 	firsts map[seriesDay]map[int]bool
@@ -155,7 +155,6 @@ func newCellLines(lines []archive.DeliveryFile) *cellLines {
 		parent:    make([]int, len(lines)),
 		bySum:     map[string][]int{},
 		sharesSum: make([]bool, len(lines)),
-		named:     map[[2]int]bool{},
 		firsts:    map[seriesDay]map[int]bool{},
 	}
 	for line := range lines {
@@ -198,9 +197,8 @@ func (c *cellLines) add(line int) {
 			}
 			c.sharesSum[c.file(other)] = true
 			c.sharesSum[c.file(line)] = true
-			pair := [2]int{c.file(other), c.file(line)}
-			if !named && !c.named[pair] {
-				named, c.named[pair] = true, true
+			if !named {
+				named = true
 				c.sumConflicts = append(c.sumConflicts, cellConflict{other, line, fmt.Sprintf(
 					"%s and %s have the same SHA-256, %s, for two operators or states: "+
 						"until the index keeps one, neither is loaded, unless it already is",
@@ -230,9 +228,19 @@ func (c *cellLines) inConflict(line int) bool {
 }
 
 // conflicts returns the conflicts between the files added, each naming two
-// of their lines: every file in a conflict is named at least once.
+// of their lines: every file in a conflict is named at least once, and each
+// pair of files once.
 func (c *cellLines) conflicts() []cellConflict {
-	conflicts := slices.Clone(c.sumConflicts)
+	var conflicts []cellConflict
+	named := map[[2]int]bool{}
+	for _, conflict := range c.sumConflicts {
+		a, b := c.file(conflict.first), c.file(conflict.second)
+		pair := [2]int{min(a, b), max(a, b)}
+		if !named[pair] {
+			named[pair] = true
+			conflicts = append(conflicts, conflict)
+		}
+	}
 	for _, firsts := range c.firsts {
 		if len(firsts) < 2 {
 			continue

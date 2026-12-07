@@ -409,6 +409,31 @@ func TestPlanCellFilesRefusesConflicts(t *testing.T) {
 		}
 	})
 
+	t.Run("each conflict named once", func(t *testing.T) {
+		october := workbook("swisscom", "2026-10-12", "2026-12-04", 100, "october")
+		mislabelled := workbook("swisscom", "2026-11-20", "2027-01-10", 100, "october")
+		mislabelledAgain := workbook("swisscom", "2026-11-20", "2027-02-01", 100, "october")
+		plan := mustPlan(t, []archive.DeliveryFile{october, mislabelled, mislabelledAgain})
+		wantLoads(t, plan)
+		if len(plan.Refused) != 1 {
+			t.Errorf("sent again: refuses %q, want one refusal", refusals(plan))
+		}
+
+		// Two files of Swisscom's, one sharing its checksum with Sunrise's,
+		// then a line that makes them one file.
+		p := workbook("swisscom", "2026-10-12", "2026-12-04", 100, "p")
+		q := workbook("swisscom", "2026-10-12", "2026-12-05", 100, "q")
+		o := workbook("sunrise", "2026-09-02", "2026-12-06", 100, "o")
+		o.SHA256 = q.SHA256
+		r := workbook("swisscom", "2026-10-12", "2026-12-07", 100, "r")
+		r.SHA256, r.Original.SHA256 = p.SHA256, q.SHA256
+		joined := mustPlan(t, []archive.DeliveryFile{p, q, o, r})
+		wantLoads(t, joined)
+		if len(joined.Refused) != 1 {
+			t.Errorf("joined later: refuses %q, want one refusal", refusals(joined))
+		}
+	})
+
 	t.Run("every file in conflict named", func(t *testing.T) {
 		a := workbook("swisscom", "2026-09-01", "2026-12-04", 100, "a")
 		d := workbook("swisscom", "2026-10-01", "2026-12-05", 100, "d")
