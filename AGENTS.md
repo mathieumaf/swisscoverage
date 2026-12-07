@@ -218,7 +218,8 @@ images, on `swisscoverage.test`, `api.swisscoverage.test` and
 PostGIS; each role logging in over TLS and refused what it may not do; a
 connection without TLS refused; the import loading the archive once; the
 website and the API through the Gateway over HTTPS, with the redirects and
-without the API's probes; the network policies; a base backup and the
+without the API's probes; the check of "Import is current" against the
+throwaway archive; the network policies; a base backup and the
 archived WAL, and a restore with what was written after the backup; a
 primary replaced once deleted, after which the API still answers; and a
 deploy with `deploy/cluster/deploy.sh`, API first, then a return to the
@@ -253,7 +254,14 @@ maintainer asked for it in the current task**.
 
 `deploy/cluster/check-import.sh <origin>` only reads. Against
 `http://127.0.0.1:8080` it prints what the local API serves; against
-`https://api.swisscoverage.ch` it is the workflow "Import is current".
+`https://api.swisscoverage.ch` it is the workflow "Import is current", which
+runs it every hour. It prints a line for the snapshot, then one per operator:
+`swisscom: the API serves antenna-database_swisscom_2026-10-12.xlsx (…), the latest file the archive held at the import of …`,
+the same for Sunrise, and `salt: the API serves no file, and the archive held
+none …`. Each `FAIL:` line names the snapshot, or the operator and the file,
+that is missing, and it exits 1. With `--archive <directory>`, it reads the
+indexes from a copy of the archive's repository instead of GitHub: a copy
+with a changed SHA-256 must fail, naming that file.
 
 ### What is safe
 

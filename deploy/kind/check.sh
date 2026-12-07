@@ -6,8 +6,9 @@
 # database restored from them with what was written after the backup, and a
 # primary replaced when it fails. The programs: the daily import loading
 # the archive, the website and the API answering through the Gateway over
-# HTTPS, its redirects, and network policies that keep each program to
-# what it needs. Run from the root of the repository; it exits 0
+# HTTPS, its redirects, the check of the workflow "Import is current"
+# against the throwaway archive, and network policies that keep each
+# program to what it needs. Run from the root of the repository; it exits 0
 # when every check passed, and with the first failure otherwise.
 #
 #   deploy/kind/check.sh
@@ -163,6 +164,31 @@ pass "www redirects to the website, at the same path"
 station="$(jq -r '.features[0].id | @uri' "$work/body")"
 [[ "$(https api.swisscoverage.test /readyz)" == "404 " ]] || fail "the API's probes are public"
 pass "the API answers over HTTPS under /v1, and its probes stay inside"
+
+# The check of the workflow "Import is current", against the throwaway
+# archive: its indexes, from the ConfigMap up.sh wrote, where the archive's
+# repository keeps them; and the API through the Gateway, which curl
+# reaches with the address and the authority of a .curlrc of its own. Then
+# the same with an index whose workbook the API does not serve.
+archive="$work/archive/ofcom"
+mkdir -p "$archive/mobile-stations" "$archive/antenna-database" "$work/tampered/ofcom/antenna-database"
+kubectl --context "$context" -n archive get configmap archive -o 'jsonpath={.data.index\.ndjson}' \
+  >"$archive/mobile-stations/snapshots.ndjson"
+kubectl --context "$context" -n archive get configmap archive -o 'jsonpath={.data.deliveries\.ndjson}' \
+  >"$archive/antenna-database/deliveries.ndjson"
+printf '%s\n' "cacert = \"$work/ca.crt\"" 'resolve = "api.swisscoverage.test:18443:127.0.0.1"' >"$work/.curlrc"
+check_import() { CURL_HOME="$work" deploy/cluster/check-import.sh --archive "$1" https://api.swisscoverage.test:18443 2>&1; }
+output="$(check_import "$work/archive")" || fail "check-import.sh: $output"
+[[ "$output" == *"swisscom: the API serves antenna-database_swisscom_2026-10-12.xlsx"*"the latest file the archive held"* &&
+  "$output" == *"sunrise: the API serves no file, and the archive held none"* &&
+  "$output" == *"salt: the API serves no file, and the archive held none"* ]] || fail "check-import.sh: $output"
+cp -R "$archive/mobile-stations" "$work/tampered/ofcom/"
+jq -c '.sha256 = "'"$(printf '0%.0s' {1..64})"'"' "$archive/antenna-database/deliveries.ndjson" \
+  >"$work/tampered/ofcom/antenna-database/deliveries.ndjson"
+! output="$(check_import "$work/tampered")" &&
+  [[ "$output" == *"FAIL: swisscom: the API serves antenna-database_swisscom_2026-10-12.xlsx"*"that import did not load it"* ]] ||
+  fail "check-import.sh, with a workbook the API does not serve: $output"
+pass "the check of \"Import is current\" finds the archive's snapshot and workbook served, and names a workbook that is not"
 
 [[ "$(https swisscoverage.test /fr/)" == "200 " ]] || fail "the website does not answer"
 grep -q 'id="snapshot"' "$work/body" || fail "the home page shows no snapshot"

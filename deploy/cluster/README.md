@@ -98,13 +98,41 @@ answers Cloudflare alone.
 ## Watch the import
 
 The workflow "Import is current" (`.github/workflows/import.yml`) runs
-`check-import.sh` against `https://api.swisscoverage.ch` at 06:15, 12:15 and
-18:15 UTC, 45 minutes after each scheduled import, and fails when the API does
-not serve the last snapshot the archive's index listed 10 minutes before that
-import's scheduled time, or a newer one
-([decision 38](../../docs/decisions.md)). GitHub e-mails a failed run to
-whoever started it, or, for a scheduled run, to whoever last changed its
-schedule, if their Actions notifications are on. To find what failed:
+`check-import.sh` against `https://api.swisscoverage.ch` every hour, at
+minute 15 ([decision 38](../../docs/decisions.md)). GitHub starts scheduled
+runs hours late and drops many: whenever a run starts, it checks the last
+scheduled import that started 45 minutes before it or more, against the
+archive's indexes as they were 10 minutes before that import's time. It
+fails when the API does not serve:
+
+- the last snapshot of `snapshots.ndjson`, or a newer one;
+- for Swisscom, Sunrise and Salt, the latest workbook of `deliveries.ndjson`
+  ([decision 45](../../docs/decisions.md): state date, then day received, a
+  file sent again counted once), compared with `latestFiles` of
+  `GET /v1/cells/files` by state and SHA-256, or a later one the index lists
+  now; and no file (`null`) for an operator without one, Salt today.
+
+It also fails when the index holds what the import refuses without reading
+the file: two files in conflict, or dates out of order. Each failure names
+the snapshot, or the operator and the file. It stays red, as the import's
+job does, until the maintainer acts:
+
+| It names                      | The maintainer                                                                                                                                                                                                                           |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a file the API does not serve | reads the import's log (below). A file refused for its rows: check it, then load it with `ingest -allow-drop <sha256>`. GitHub's access may not run the import with that argument (`github-policy.yaml`): no procedure for it exists yet |
+| files in conflict             | keeps one in the archive's index; keeping the one not loaded means reloading the archive                                                                                                                                                 |
+| dates out of order            | corrects the line in the archive's index                                                                                                                                                                                                 |
+
+GitHub e-mails a failed run to whoever started it, or, for a scheduled run,
+to whoever last changed its schedule, if their Actions notifications are on:
+once a run, up to once an hour, while it lasts. To check by hand, it reads
+only:
+
+```sh
+deploy/cluster/check-import.sh https://api.swisscoverage.ch
+```
+
+To find what failed:
 
 ```sh
 kubectl --context infomaniak-swisscoverage -n swisscoverage get cronjob,jobs
