@@ -215,8 +215,8 @@ publishing it.
 - `backend/internal/archive` checks the index as `check.sh` does, and also
   refuses a field it does not know or given twice, and a day that does not
   exist. It returns a workbook, at most 64 MB, only when its SHA-256 is the
-  index's. The import does not read the deliveries yet
-  ([step 14](roadmap.md#step-14-cells-in-the-database-and-the-api)).
+  index's. The import loads each operator's workbooks from it
+  ([decision 45](decisions.md#45-each-operators-files-are-a-series-of-their-own)).
 - The e-mails are not kept: they carry names and addresses, and OFCOM's
   reference is enough. Split parts of a complete file are not kept either.
 

@@ -23,7 +23,7 @@ const usage = `Usage: swisscoverage <command> [arguments]
 Commands:
   serve    Serve the public API, which only reads.
   migrate  Bring the database schema up to date.
-  ingest   Load the snapshots of the archive that the database does not hold yet.
+  ingest   Load the snapshots and the antenna database's workbooks that the database does not hold yet.
   parse    Read a file of OFCOM's mobile stations, or of its antenna database, and print what it contains.
   openapi  Print the contract of the API, as openapi.json holds it.
 

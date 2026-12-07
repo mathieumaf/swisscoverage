@@ -306,7 +306,7 @@ func TestPrintWarningsStopsAtTheLimit(t *testing.T) {
 		warnings = append(warnings, fmt.Sprintf("warning %d", number+1))
 	}
 	var stderr bytes.Buffer
-	printWarnings(&stderr, "2026-10-23T22:01:35Z", warnings, []string{"Salt TI_3787A at 2705499, 1132611"})
+	printWarnings(&stderr, "2026-10-23T22:01:35Z", warnings, []string{"Salt TI_3787A at 2705499, 1132611"}, 0)
 
 	lines := strings.Split(strings.TrimSuffix(stderr.String(), "\n"), "\n")
 	if len(lines) != 21 {
@@ -320,6 +320,19 @@ func TestPrintWarningsStopsAtTheLimit(t *testing.T) {
 		if lines[index] != want {
 			t.Errorf("line %d: got %q, want %q", index+1, lines[index], want)
 		}
+	}
+
+	// Past its own limit, the antenna parser counts what it leaves out in a
+	// last warning: the count is of warnings, not of that line.
+	parsed := ofcom.AntennaDatabase{Warnings: append(warnings, "and 500 more warnings, not listed")}
+	listed, unlisted := antennaWarnings(parsed)
+	if len(listed) != 23 || unlisted != 500 {
+		t.Errorf("got %d warnings listed and %d not, want 23 and 500", len(listed), unlisted)
+	}
+	stderr.Reset()
+	printWarnings(&stderr, "file.xlsx", listed, nil, unlisted)
+	if !strings.HasSuffix(stderr.String(), "\nfile.xlsx: and 503 more warnings\n") {
+		t.Errorf("got:\n%s\nwant the 3 listed and the 500 not counted in the last line", stderr.String())
 	}
 }
 

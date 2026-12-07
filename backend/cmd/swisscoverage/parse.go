@@ -172,16 +172,8 @@ func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 		}
 	}
 
-	// Past its limit, the parser counts the warnings it leaves out in a last
-	// one, which is not a warning itself.
-	warnings := len(parsed.Warnings)
-	if warnings > 0 {
-		var more int
-		if _, err := fmt.Sscanf(parsed.Warnings[warnings-1], "and %d more warnings, not listed", &more); err == nil {
-			warnings += more - 1
-		}
-	}
-	fmt.Fprintf(output, "%d cells, %d warnings\n", len(parsed.Cells), warnings)
+	listed, unlisted := antennaWarnings(parsed)
+	fmt.Fprintf(output, "%d cells, %d warnings\n", len(parsed.Cells), len(listed)+unlisted)
 	writeCounts(output, "Per operator", ofcom.Operators(), perOperator)
 	writeCounts(output, "Per technology", ofcom.Technologies(), perTechnology)
 	bands := append(ofcom.Bands(), "")
@@ -193,6 +185,20 @@ func writeAntennaSummary(output io.Writer, parsed ofcom.AntennaDatabase) {
 		"  rows that read the same as an earlier one  %d\n"+
 		"  cells in rows that read differently        %d\n", identical, differing)
 	writeWarnings(output, parsed.Warnings)
+}
+
+// antennaWarnings returns the warnings the parser lists for a workbook, and
+// how many it leaves out: past its limit, it counts those in a last one,
+// which is not a warning itself.
+func antennaWarnings(parsed ofcom.AntennaDatabase) (listed []string, unlisted int) {
+	listed = parsed.Warnings
+	if n := len(listed); n > 0 {
+		var more int
+		if _, err := fmt.Sscanf(listed[n-1], "and %d more warnings, not listed", &more); err == nil {
+			return listed[:n-1], more
+		}
+	}
+	return listed, 0
 }
 
 func writeWarnings(output io.Writer, warnings []string) {
