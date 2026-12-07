@@ -460,6 +460,18 @@ func (brokenData) SnapshotPage(context.Context, store.Page) (store.SnapshotPage,
 	return store.SnapshotPage{}, errBroken
 }
 
+func (brokenData) StationCells(context.Context, store.Site, store.Page) (store.LinkedCells, bool, error) {
+	return store.LinkedCells{}, false, errBroken
+}
+
+func (brokenData) SearchCells(context.Context, store.CellSearch) (store.LinkedCells, error) {
+	return store.LinkedCells{}, errBroken
+}
+
+func (brokenData) CellFilePage(context.Context, store.Page) (store.CellFilePage, error) {
+	return store.CellFilePage{}, errBroken
+}
+
 // lockedBuffer is a log the handlers write while the test reads it.
 type lockedBuffer struct {
 	mutex  sync.Mutex
@@ -491,6 +503,9 @@ func TestInternalErrors(t *testing.T) {
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO",
 		"/v1/stations/counts",
 		"/v1/snapshots",
+		"/v1/stations/2600640_1199640_Swisscom%20BMAO/cells",
+		"/v1/cells/search?lat=46.9&lon=7.4",
+		"/v1/cells/files",
 	} {
 		response, err := http.Get(server.URL + path)
 		if err != nil {
@@ -515,7 +530,7 @@ func TestInternalErrors(t *testing.T) {
 	}
 
 	logged := log.String()
-	if got := strings.Count(logged, "level=ERROR"); got != 5 {
+	if got := strings.Count(logged, "level=ERROR"); got != 8 {
 		t.Errorf("got %d errors logged, want one per request:\n%s", got, logged)
 	}
 	if !strings.Contains(logged, "hunter2@db.internal") {
@@ -778,4 +793,403 @@ func TestContract(t *testing.T) {
 	}
 	response, _ = f.get("/v1/stations/counts", "Accept", "application/cbor")
 	wantEqual(t, "another format", response.Header.Get("Content-Type"), "application/json")
+}
+
+// cells loads an operator's workbook made of cells, numbered from row 2.
+func (f *fixture) cells(operator ofcom.Operator, state, received string, cells ...ofcom.Cell) store.CellFile {
+	f.t.Helper()
+	file, parsed := storetest.Workbook(operator, state, received, cells...)
+	loaded, err := f.database.LoadCellFile(context.Background(), file, parsed)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return loaded
+}
+
+// latestFiles is what a response says of each operator's latest file: its
+// name, or nil without one.
+func latestFiles(response map[string]any) map[string]any {
+	result := map[string]any{}
+	order := []string{}
+	for _, item := range response["latestFiles"].([]any) {
+		entry := item.(map[string]any)
+		operator := entry["operator"].(string)
+		order = append(order, operator)
+		if file, ok := entry["file"].(map[string]any); ok {
+			result[operator] = file["name"]
+		} else {
+			result[operator] = entry["file"]
+		}
+	}
+	result["order"] = strings.Join(order, ",")
+	return result
+}
+
+// codes returns column C of each cell of a list.
+func codes(list any) []string {
+	result := []string{}
+	for _, item := range list.([]any) {
+		result = append(result, item.(map[string]any)["code"].(string))
+	}
+	return result
+}
+
+// withCell returns a copy of a cell after change has edited it.
+func withCell(cell ofcom.Cell, change func(*ofcom.Cell)) ofcom.Cell {
+	change(&cell)
+	return cell
+}
+
+// The antenna database's credit, as docs/data-sources.md writes it.
+const cellAttribution = "Source: Federal Office of Communications OFCOM, antenna database, " +
+	"obtained under the Freedom of Information Act"
+
+func TestStationCells(t *testing.T) {
+	f := newAPI(t)
+	gone := storetest.Station("Swisscom GONE", 2601000, 1200000)
+	f.load(storetest.Day1, bernA, zurich, gone)
+	f.load(storetest.Day2, bernA, zurich)
+	swisscom := f.cells(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
+		storetest.Cell("BMAO 1A", 2600640, 1199640),
+		withCell(storetest.Cell("BMAO 2A", 2600641.5, 1199640), func(c *ofcom.Cell) {
+			c.FrequencyKHz = storetest.Pointer(int64(3_500_000))
+			c.Band = "3600"
+			c.Technology = storetest.Pointer(ofcom.Technology5G)
+		}),
+		storetest.Cell("BMAO 9A", 2600640, 1199800), // too far
+		storetest.Cell("GONE 1A", 2601000, 1200000),
+		storetest.Cell("BMAO 3A", 2600640, 1199641),
+	)
+	f.cells(ofcom.OperatorSunrise, "2026-09-02", "2026-12-04", storetest.Cell("ZH601-1 A", 2683328, 1247916))
+
+	const path = "/v1/stations/2600640_1199640_Swisscom%20BMAO/cells"
+	list := f.getJSON(path, http.StatusOK)
+	wantEqual(t, "attributions", []any{list["attribution"], list["snapshotAttribution"]},
+		[]any{cellAttribution, api.Attribution})
+	wantEqual(t, "api.CellAttribution", api.CellAttribution, cellAttribution)
+	wantEqual(t, "snapshot", list["snapshot"].(map[string]any)["publishedAt"], any("2026-11-24T22:01:55.936174Z"))
+	wantEqual(t, "latest files", latestFiles(list), map[string]any{
+		"order":    "swisscom,sunrise,salt",
+		"swisscom": "antenna-database_swisscom_2026-10-12.xlsx",
+		"sunrise":  "antenna-database_sunrise_2026-09-02.xlsx",
+		"salt":     nil,
+	})
+	wantEqual(t, "Salt has none", list["latestFiles"].([]any)[2], any(map[string]any{"operator": "salt", "file": nil}))
+	wantEqual(t, "Swisscom's file", list["latestFiles"].([]any)[0].(map[string]any)["file"], any(map[string]any{
+		"operator": "swisscom", "name": "antenna-database_swisscom_2026-10-12.xlsx",
+		"state": "2026-10-12", "received": "2026-12-04", "rows": 5.0, "cells": 5.0,
+		"sha256": swisscom.SHA256,
+	}))
+	wantEqual(t, "station", list["stationId"], any("2600640_1199640_Swisscom BMAO"))
+	// By row: the cell too far away is not the station's.
+	wantEqual(t, "cells", codes(list["cells"]), []string{"BMAO 1A", "BMAO 2A", "BMAO 3A"})
+	wantEqual(t, "page", []any{list["total"], list["limit"], list["offset"]}, []any{3.0, 100.0, 0.0})
+	wantEqual(t, "a cell", list["cells"].([]any)[0], any(map[string]any{
+		"file": map[string]any{
+			"operator": "swisscom", "name": "antenna-database_swisscom_2026-10-12.xlsx",
+			"state": "2026-10-12", "received": "2026-12-04",
+		},
+		"row": 2.0, "address": "Bern Spitalgasse 33", "note": "Macrocell",
+		"code": "BMAO 1A", "stationCode": "BMAO", "cellCode": "1A",
+		"unit": 1.0, "standard": 15.0, "technology": "4G", "operator": "swisscom",
+		"frequencyKHz": 806000.0, "band": "800",
+		"lv95":     map[string]any{"east": 2600640.0, "north": 1199640.0},
+		"position": map[string]any{"lat": 46.9478443, "lon": 7.4470391},
+		"azimuth":  120.0, "horizontalDiagram": "WIEN 033EA06", "verticalDiagram": "WIEN 033EA06",
+		"height": 22.6, "altitude": 540.0, "canton": "BE", "commissioned": "2021-12-01",
+		"adaptive": false, "powerLock": false, "subArrays": 1.0, "pci": 123.0,
+		"startOfOperation": "2021-12-01", "installationLimitValue": 5.0,
+		"dataSheetDate": "2021-06-03", "dataSheetExemption": nil, "kind": "outdoor",
+		"distanceToStation": 0.0,
+	}))
+	second := list["cells"].([]any)[1].(map[string]any)
+	wantEqual(t, "the second cell", []any{second["row"], second["band"], second["technology"], second["distanceToStation"]},
+		[]any{3.0, "3600", "5G", 1.5})
+
+	// Pages, and a page past the end that still says how many there are.
+	page := f.getJSON(path+"?limit=1&offset=1", http.StatusOK)
+	wantEqual(t, "second page", []any{codes(page["cells"]), page["total"], page["limit"], page["offset"]},
+		[]any{[]string{"BMAO 2A"}, 3.0, 1.0, 1.0})
+	past := f.getJSON(path+"?offset=10", http.StatusOK)
+	wantEqual(t, "past the end", []any{codes(past["cells"]), past["total"]}, []any{[]string{}, 3.0})
+
+	// Another operator's station, and its own file.
+	sunrise := f.getJSON("/v1/stations/2683328_1247916_Sunrise%20ZH601-1/cells", http.StatusOK)
+	wantEqual(t, "Zurich", codes(sunrise["cells"]), []string{"ZH601-1 A"})
+	wantEqual(t, "Zurich's file", sunrise["cells"].([]any)[0].(map[string]any)["file"], any(map[string]any{
+		"operator": "sunrise", "name": "antenna-database_sunrise_2026-09-02.xlsx",
+		"state": "2026-09-02", "received": "2026-12-04",
+	}))
+
+	// A station the latest snapshot no longer shows has no cells, and is
+	// still known.
+	left := f.getJSON("/v1/stations/2601000_1200000_Swisscom%20GONE/cells", http.StatusOK)
+	wantEqual(t, "a station gone", []any{left["cells"], left["total"], left["stationId"]},
+		[]any{[]any{}, 0.0, "2601000_1200000_Swisscom GONE"})
+
+	// Cached as the other responses are.
+	response, _ := f.get(path)
+	wantEqual(t, "Cache-Control", response.Header.Get("Cache-Control"), "public, max-age=300")
+	again, _ := f.get(path, "If-None-Match", response.Header.Get("ETag"))
+	wantEqual(t, "revalidated", again.StatusCode, http.StatusNotModified)
+
+	for path, status := range map[string]int{
+		"/v1/stations/2600640_1199641_Swisscom%20BMAO/cells":                  http.StatusNotFound,
+		"/v1/stations/1_2_Nothing/cells":                                      http.StatusNotFound,
+		"/v1/stations/Swisscom%20BMAO/cells":                                  http.StatusUnprocessableEntity,
+		"/v1/stations/2600640_1199640_" + strings.Repeat("x", 985) + "/cells": http.StatusUnprocessableEntity,
+		path + "?limit=0":         http.StatusUnprocessableEntity,
+		path + "?limit=1001":      http.StatusUnprocessableEntity,
+		path + "?offset=-1":       http.StatusUnprocessableEntity,
+		path + "?limit=":          http.StatusUnprocessableEntity,
+		path + "?limit=1&limit=2": http.StatusUnprocessableEntity,
+		path + "?band=800":        http.StatusUnprocessableEntity,
+		"/v1/stations/2600640_1199640_Swisscom%20BMAO%00/cells": http.StatusNotFound,
+	} {
+		response, body := f.get(path)
+		if response.StatusCode != status {
+			t.Errorf("%s: got status %d, want %d: %s", path, response.StatusCode, status, body)
+		}
+		wantEqual(t, path+": Cache-Control", response.Header.Get("Cache-Control"), "no-store")
+	}
+	// An identifier whose label holds a slash, percent-encoded, reads back.
+	f.load(storetest.Day3, bernA, odd)
+	oddCells := f.getJSON("/v1/stations/"+url.PathEscape(api.ID(store.Site{Name: odd.Name, LV95: odd.LV95}))+"/cells",
+		http.StatusOK)
+	wantEqual(t, "the odd station", []any{oddCells["stationId"], oddCells["total"]}, []any{"2600000_1200000_Other A/B %1?#", 0.0})
+}
+
+// The cells of a search, with what decision 43 found for each: a station, or
+// why there is none.
+func TestSearchCells(t *testing.T) {
+	f := newAPI(t)
+	tieWest := storetest.Station("Sunrise TIE", 2600400, 1199640)
+	tieEast := storetest.Station("Sunrise TIE", 2600500, 1199640)
+	f.load(storetest.Day1, bernA, zurich, tieWest, tieEast)
+	f.cells(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
+		storetest.Cell("BMAO 1A", 2600640, 1199640),
+		withCell(storetest.Cell("BMAO 2A", 2600641, 1199640), func(c *ofcom.Cell) {
+			c.FrequencyKHz = storetest.Pointer(int64(3_500_000))
+			c.Band = "3600"
+			c.Technology = storetest.Pointer(ofcom.Technology5G)
+			c.Kind = ofcom.CellIndoor
+		}),
+		storetest.Cell("BMAO 9A", 2600640, 1199800),
+		storetest.Cell("NONE 1A", 2600700, 1199640),
+		withCell(storetest.Cell("", 2600650, 1199640), func(c *ofcom.Cell) {
+			c.FrequencyKHz, c.Band, c.Technology, c.Kind = nil, "", nil, ofcom.CellUnknown
+		}),
+	)
+	f.cells(ofcom.OperatorSunrise, "2026-09-02", "2026-12-04",
+		storetest.Cell("TIE 1A", 2600450, 1199640),
+		storetest.Cell("ZH601-1 A", 2683328, 1247916),
+	)
+	const country = "/v1/cells/search?bbox=5.9,45.8,10.5,47.9"
+
+	// By operator, then row in their file.
+	found := f.getJSON(country, http.StatusOK)
+	wantEqual(t, "attributions", []any{found["attribution"], found["snapshotAttribution"]},
+		[]any{cellAttribution, api.Attribution})
+	wantEqual(t, "snapshot", found["snapshot"].(map[string]any)["publishedAt"], any("2026-11-23T22:01:35.611529Z"))
+	wantEqual(t, "latest files", latestFiles(found), map[string]any{
+		"order":    "swisscom,sunrise,salt",
+		"swisscom": "antenna-database_swisscom_2026-10-12.xlsx",
+		"sunrise":  "antenna-database_sunrise_2026-09-02.xlsx",
+		"salt":     nil,
+	})
+	wantEqual(t, "everything", codes(found["cells"]),
+		[]string{"TIE 1A", "ZH601-1 A", "BMAO 1A", "BMAO 2A", "BMAO 9A", "NONE 1A", ""})
+	wantEqual(t, "total", found["total"], any(7.0))
+	links := map[string][]any{}
+	for _, item := range found["cells"].([]any) {
+		cell := item.(map[string]any)
+		if _, ok := cell["distance"]; ok {
+			t.Errorf("%s: a cell found in a box has a distance", cell["code"])
+		}
+		links[cell["code"].(string)] = []any{cell["stationId"], cell["distanceToStation"], cell["noStation"]}
+	}
+	wantEqual(t, "stations", links, map[string][]any{
+		"TIE 1A":    {nil, nil, "tie"},
+		"ZH601-1 A": {"2683328_1247916_Sunrise ZH601-1", 0.0, nil},
+		"BMAO 1A":   {"2600640_1199640_Swisscom BMAO", 0.0, nil},
+		"BMAO 2A":   {"2600640_1199640_Swisscom BMAO", 1.0, nil},
+		"BMAO 9A":   {nil, nil, "too_far"},
+		"NONE 1A":   {nil, nil, "unknown_code"},
+		"":          {nil, nil, "empty_code"},
+	})
+	blank := found["cells"].([]any)[6].(map[string]any)
+	wantEqual(t, "what the file left blank", []any{blank["band"], blank["technology"], blank["frequencyKHz"], blank["kind"],
+		blank["file"].(map[string]any)["name"], blank["row"]},
+		[]any{nil, nil, nil, "unknown", "antenna-database_swisscom_2026-10-12.xlsx", 6.0})
+
+	for query, want := range map[string][]string{
+		"&band=3600":                      {"BMAO 2A"},
+		"&band=800,3600&operator=sunrise": {"TIE 1A", "ZH601-1 A"},
+		"&operator=swisscom,salt":         {"BMAO 1A", "BMAO 2A", "BMAO 9A", "NONE 1A", ""},
+		"&operator=salt":                  {},
+		"&technology=5G":                  {"BMAO 2A"},
+		"&technology=2G,3G":               {},
+		"&kind=indoor,unknown":            {"BMAO 2A", ""},
+		"&band=900":                       {},
+	} {
+		wantEqual(t, query, codes(f.getJSON(country+query, http.StatusOK)["cells"]), want)
+	}
+
+	// Around a point, nearest first, each with its distance from it.
+	around := f.getJSON("/v1/cells/search?lat=46.948&lon=7.4474&radius=300", http.StatusOK)
+	wantEqual(t, "around", codes(around["cells"]), []string{"", "BMAO 2A", "BMAO 1A", "NONE 1A", "BMAO 9A", "TIE 1A"})
+	nearest := around["cells"].([]any)[2].(map[string]any)
+	wantEqual(t, "distances", []any{nearest["distance"], nearest["distanceToStation"]}, []any{32.5, 0.0})
+	near := f.getJSON("/v1/cells/search?lat=46.948&lon=7.4474&radius=100&band=800", http.StatusOK)
+	wantEqual(t, "near, on 800", codes(near["cells"]), []string{"BMAO 1A", "NONE 1A"})
+
+	// Pages.
+	page := f.getJSON(country+"&limit=2&offset=2", http.StatusOK)
+	wantEqual(t, "page", []any{codes(page["cells"]), page["total"], page["limit"], page["offset"]},
+		[]any{[]string{"BMAO 1A", "BMAO 2A"}, 7.0, 2.0, 2.0})
+	past := f.getJSON(country+"&offset=10", http.StatusOK)
+	wantEqual(t, "past the end", []any{codes(past["cells"]), past["total"]}, []any{[]string{}, 7.0})
+}
+
+func TestSearchCellsRefusesWhatItCannotAnswer(t *testing.T) {
+	f := newAPI(t)
+	f.load(storetest.Day1, bernA)
+
+	for _, query := range []string{
+		"",
+		"bbox=7,46,8",
+		"bbox=8,46,7,47",
+		"bbox=NaN,46,8,47",
+		"bbox=7,46,8,47&lat=46.9&lon=7.4",
+		"lat=46.9",
+		"lon=7.4",
+		"lat=91&lon=7.4",
+		"lat=46.9&lon=7.4&radius=0",
+		"lat=46.9&lon=7.4&radius=50001",
+		"lat=46.9&lon=7.4&radius=Inf",
+		"lat=46.9&lon=7.4&limit=0",
+		"lat=46.9&lon=7.4&limit=1001",
+		"lat=46.9&lon=7.4&offset=-1",
+		"lat=46.9&lon=7.4&band=850",
+		"lat=46.9&lon=7.4&band=800,",
+		"lat=46.9&lon=7.4&operator=orange",
+		"lat=46.9&lon=7.4&operator=sbb",
+		"lat=46.9&lon=7.4&operator=salt,sunrise,swisscom,salt",
+		"lat=46.9&lon=7.4&technology=6G",
+		"lat=46.9&lon=7.4&kind=outdoor,attic",
+		"lat=46.9&lon=7.4&kind=femtocell,femtocell,femtocell,femtocell,femtocell,femtocell,femtocell,femtocell",
+		"lat=46.9&lon=7.4&bands=800",
+		"lat=46.9&lon=7.4&powerClass=high",
+		"lat=46.9&lon=7.4&band=",
+		"lat=46.9&lon=7.4&band=800&band=900",
+		"lat=46.9&lon=7.4&%zz=1",
+	} {
+		response, body := f.get("/v1/cells/search?" + query)
+		var problem map[string]any
+		if response.StatusCode != http.StatusUnprocessableEntity ||
+			response.Header.Get("Content-Type") != "application/problem+json" ||
+			json.Unmarshal(body, &problem) != nil || problem["status"] != 422.0 {
+			t.Errorf("%q: got status %d (%s): %s", query, response.StatusCode,
+				response.Header.Get("Content-Type"), body)
+		}
+		wantEqual(t, query+": Cache-Control", response.Header.Get("Cache-Control"), "no-store")
+	}
+	for _, path := range []string{"/v1/cells/files?limit=1001", "/v1/cells/files?offset=", "/v1/cells/files?operator=salt"} {
+		response, body := f.get(path)
+		if response.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("%s: got status %d: %s", path, response.StatusCode, body)
+		}
+	}
+}
+
+func TestCellFiles(t *testing.T) {
+	f := newAPI(t)
+	empty := f.getJSON("/v1/cells/files", http.StatusOK)
+	wantEqual(t, "before the first file", []any{empty["attribution"], empty["files"], empty["total"], latestFiles(empty)},
+		[]any{cellAttribution, []any{}, 0.0, map[string]any{
+			"order": "swisscom,sunrise,salt", "swisscom": nil, "sunrise": nil, "salt": nil,
+		}})
+	if _, ok := empty["snapshot"]; ok {
+		t.Error("the files link no cell to a site, and name a snapshot")
+	}
+
+	older := f.cells(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04", storetest.Cell("BMAO 1A", 2600640, 1199640))
+	f.cells(ofcom.OperatorSunrise, "2026-09-02", "2026-12-04", storetest.Cell("ZH601-1 A", 2683328, 1247916))
+	newer := f.cells(ofcom.OperatorSwisscom, "2027-03-01", "2027-03-10",
+		storetest.Cell("BMAO 1A", 2600640, 1199640), storetest.Cell("BMAO 2A", 2600640, 1199640))
+	// A late file of an older state is kept, and is not the latest.
+	f.cells(ofcom.OperatorSwisscom, "2026-11-01", "2027-03-11", storetest.Cell("BMAO 1A", 2600640, 1199640))
+
+	list := f.getJSON("/v1/cells/files", http.StatusOK)
+	names := func(list any) []string {
+		result := []string{}
+		for _, item := range list.([]any) {
+			result = append(result, item.(map[string]any)["name"].(string))
+		}
+		return result
+	}
+	// By operator, then the latest state first.
+	wantEqual(t, "files", names(list["files"]), []string{
+		"antenna-database_sunrise_2026-09-02.xlsx",
+		"antenna-database_swisscom_2027-03-01.xlsx",
+		"antenna-database_swisscom_2026-11-01.xlsx",
+		"antenna-database_swisscom_2026-10-12.xlsx",
+	})
+	wantEqual(t, "total", list["total"], any(4.0))
+	wantEqual(t, "latest files", latestFiles(list), map[string]any{
+		"order":    "swisscom,sunrise,salt",
+		"swisscom": "antenna-database_swisscom_2027-03-01.xlsx",
+		"sunrise":  "antenna-database_sunrise_2026-09-02.xlsx",
+		"salt":     nil,
+	})
+	wantEqual(t, "a file", list["files"].([]any)[3], any(map[string]any{
+		"operator": "swisscom", "name": "antenna-database_swisscom_2026-10-12.xlsx",
+		"state": "2026-10-12", "received": "2026-12-04", "rows": 1.0, "cells": 1.0,
+		"sha256": older.SHA256,
+	}))
+	wantEqual(t, "the latest", list["latestFiles"].([]any)[0].(map[string]any)["file"].(map[string]any)["sha256"],
+		any(newer.SHA256))
+
+	page := f.getJSON("/v1/cells/files?limit=1&offset=1", http.StatusOK)
+	wantEqual(t, "page", []any{names(page["files"]), page["total"], page["limit"], page["offset"]},
+		[]any{[]string{"antenna-database_swisscom_2027-03-01.xlsx"}, 4.0, 1.0, 1.0})
+	past := f.getJSON("/v1/cells/files?offset=10", http.StatusOK)
+	wantEqual(t, "past the end", []any{names(past["files"]), past["total"]}, []any{[]string{}, 4.0})
+}
+
+// Before the first snapshot, the cells cannot be linked to their stations:
+// the endpoints that link answer 503, even when files are loaded. Before the
+// first file, every list is empty and every operator has none.
+func TestCellsBeforeTheFirstImport(t *testing.T) {
+	f := newAPI(t)
+	linking := []string{
+		"/v1/stations/2600640_1199640_Swisscom%20BMAO/cells",
+		"/v1/cells/search?lat=46.948&lon=7.4474",
+	}
+	check := func(when string) {
+		t.Helper()
+		for _, path := range linking {
+			response, body := f.get(path)
+			if response.StatusCode != http.StatusServiceUnavailable ||
+				!strings.Contains(string(body), "no snapshot is loaded yet") {
+				t.Errorf("%s, %s: got status %d: %s", when, path, response.StatusCode, body)
+			}
+			wantEqual(t, when+", "+path+": Cache-Control", response.Header.Get("Cache-Control"), "no-store")
+		}
+	}
+	check("before anything")
+	f.cells(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04", storetest.Cell("BMAO 1A", 2600640, 1199640))
+	check("with a file only")
+	wantEqual(t, "the files", f.getJSON("/v1/cells/files", http.StatusOK)["total"], any(1.0))
+
+	// A snapshot, and no file.
+	g := newAPI(t)
+	g.load(storetest.Day1, bernA)
+	for _, path := range linking {
+		answer := g.getJSON(path, http.StatusOK)
+		wantEqual(t, path, []any{answer["cells"], answer["total"], latestFiles(answer)}, []any{
+			[]any{}, 0.0,
+			map[string]any{"order": "swisscom,sunrise,salt", "swisscom": nil, "sunrise": nil, "salt": nil},
+		})
+	}
 }

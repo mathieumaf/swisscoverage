@@ -141,20 +141,29 @@ openapi.json           the API contract, generated and committed
 
 `swisscoverage serve` answers under `/v1`. `openapi.json` is the reference.
 
-| Endpoint                  | Returns                                                                             |
-| ------------------------- | ----------------------------------------------------------------------------------- |
-| `GET /v1/stations`        | Every current station, one GeoJSON collection, for the map. Not paginated.          |
-| `GET /v1/stations/search` | Stations in a box or around a point, filtered by operator, kind, power, technology. |
-| `GET /v1/stations/{id}`   | One station and its history.                                                        |
-| `GET /v1/stations/counts` | Counts per operator, kind, power class and technology.                              |
-| `GET /v1/snapshots`       | The snapshots loaded, newest first.                                                 |
-| `GET /v1/openapi.json`    | The contract.                                                                       |
+| Endpoint                      | Returns                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/stations`            | Every current station, one GeoJSON collection, for the map. Not paginated.                                          |
+| `GET /v1/stations/search`     | Stations in a box or around a point, filtered by operator, kind, power, technology.                                 |
+| `GET /v1/stations/{id}`       | One station and its history.                                                                                        |
+| `GET /v1/stations/counts`     | Counts per operator, kind, power class and technology.                                                              |
+| `GET /v1/snapshots`           | The snapshots loaded, newest first.                                                                                 |
+| `GET /v1/stations/{id}/cells` | A station's cells, each with its file, row and distance to the station.                                             |
+| `GET /v1/cells/search`        | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
+| `GET /v1/cells/files`         | The antenna files loaded, by operator, latest state first.                                                          |
+| `GET /v1/openapi.json`        | The contract.                                                                                                       |
 
 - **Station id:** `east_north_label`, such as `2683328_1247916_Sunrise ZE416-1`
   ([decision 22](decisions.md)).
 - **Positions:** LV95 as published, and WGS84 computed by PostGIS, to 7
-  decimals. Searches take WGS84; distances are metres on the ellipsoid.
-- **Every response with data** carries OFCOM's attribution and its snapshot.
+  decimals. Searches take WGS84; distances are metres on the ellipsoid, except
+  between a cell and its station: metres on the LV95 grid.
+- **Every response with stations** carries OFCOM's attribution and its
+  snapshot. Those with cells carry the antenna database's attribution, and, for
+  Swisscom, Sunrise and Salt, the latest file their cells come from, or
+  `null` ([decision 47](decisions.md#47-cells-in-the-api-per-station-by-area-per-file)).
+  Cells are linked to the latest snapshot's sites when read, and the
+  responses that link them give that snapshot and its attribution too.
 - **Strict parameters:** an unknown, repeated or empty parameter answers 422.
   A list is written once, with commas. Errors are `application/problem+json`
   and reveal nothing internal.
@@ -166,7 +175,8 @@ openapi.json           the API contract, generated and committed
 - **Consistent:** each request that reads the database does so in one
   read-only transaction, so it sees one state of the data even while the
   import commits the next snapshot.
-  Before the first import, endpoints that need a snapshot answer 503.
+  Before the first import, endpoints that need a snapshot answer 503, the
+  cells of a station and the search of cells included.
 - **Time limits:** 10 s per statement, 20 s per request.
 - **Probes:** `/livez` and `/readyz`, outside `/v1` and the contract.
 

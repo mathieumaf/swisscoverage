@@ -82,6 +82,9 @@ type Data interface {
 	History(ctx context.Context, site store.Site, page store.Page) (store.History, bool, error)
 	Counts(ctx context.Context) (store.Counts, error)
 	SnapshotPage(ctx context.Context, page store.Page) (store.SnapshotPage, error)
+	StationCells(ctx context.Context, site store.Site, page store.Page) (store.LinkedCells, bool, error)
+	SearchCells(ctx context.Context, search store.CellSearch) (store.LinkedCells, error)
+	CellFilePage(ctx context.Context, page store.Page) (store.CellFilePage, error)
 }
 
 // API is the HTTP handler of the public API.
@@ -107,7 +110,11 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 		"as they are today and as they were since the archive began. Read-only, and free to use. " +
 		Attribution + ", whose terms ask that the source be given: " +
 		"https://opendata.swiss/en/terms-of-use/#terms_by. " +
-		"Every response may be cached: the data changes once a day."
+		"Every response may be cached: the data changes once a day. " +
+		"The cells come from OFCOM's antenna database, whose files the project obtains under the " +
+		"Freedom of Information Act, one per operator every few months: each response that shows them " +
+		"says which file each operator's cells come from, or that there is none, and gives their " +
+		"attribution, " + CellAttribution + "."
 	config.Info.License = &huma.License{
 		Name:       "AGPL-3.0-only, for the code; the data keeps the terms of its source",
 		Identifier: "AGPL-3.0-only",
@@ -179,7 +186,10 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, h.listSnapshots)
 
+	registerCells(humaAPI, h)
+
 	describeCaching(humaAPI.OpenAPI())
+	allowNullInEnums(humaAPI.OpenAPI())
 	result := &API{huma: humaAPI}
 	contract, err := result.OpenAPI()
 	if err != nil {
@@ -293,6 +303,19 @@ type Technology ofcom.Technology
 
 // PermitType says what OFCOM publishes about a site's permit.
 type PermitType ofcom.PermitType
+
+// allowNullInEnums adds null to the values of each property that may be null
+// and lists its values: in JSON Schema, enum applies to null too, so a value
+// left out of it would refuse what the property allows.
+func allowNullInEnums(openAPI *huma.OpenAPI) {
+	for _, schema := range openAPI.Components.Schemas.Map() {
+		for _, property := range schema.Properties {
+			if property.Nullable && len(property.Enum) > 0 && !slices.Contains(property.Enum, nil) {
+				property.Enum = append(property.Enum, nil)
+			}
+		}
+	}
+}
 
 func enumSchema[T ~string](description string, values []T) *huma.Schema {
 	schema := &huma.Schema{Type: huma.TypeString, Description: description}
@@ -545,10 +568,7 @@ func (h handlers) listStations(ctx context.Context, _ *struct{}) (*listStationsO
 // 2. Stations in a rectangle or around a point.
 
 type searchStationsInput struct {
-	BBox       []float64    `query:"bbox" minItems:"4" maxItems:"4" doc:"A rectangle in WGS84, as west,south,east,north in degrees: the longitude of its west edge, the latitude of its south edge, and so on. Edges are included."`
-	Latitude   float64      `query:"lat" minimum:"-90" maximum:"90" example:"46.948" doc:"The latitude of the point to search around, in WGS84 degrees. Requires lon."`
-	Longitude  float64      `query:"lon" minimum:"-180" maximum:"180" example:"7.4474" doc:"The longitude of the point to search around, in WGS84 degrees. Requires lat."`
-	Radius     float64      `query:"radius" minimum:"1" maximum:"50000" default:"1000" example:"300" doc:"Around a point: the distance to search within, in metres."`
+	Area
 	Operator   []Operator   `query:"operator" maxItems:"5" doc:"Keeps the sites run by one of these operators."`
 	Kind       []Kind       `query:"kind" maxItems:"6" doc:"Keeps the sites of one of these kinds."`
 	PowerClass []PowerClass `query:"powerClass" maxItems:"5" doc:"Keeps the sites of one of these power classes."`
@@ -567,8 +587,36 @@ func (p Paging) page() store.Page {
 	return store.Page{Limit: p.Limit, Offset: p.Offset}
 }
 
+// Area is where a search looks: a rectangle, or a circle around a point.
+// Huma reads the parameters of an embedded struct only when its type is
+// exported.
+type Area struct {
+	BBox      []float64 `query:"bbox" minItems:"4" maxItems:"4" doc:"A rectangle in WGS84, as west,south,east,north in degrees: the longitude of its west edge, the latitude of its south edge, and so on. Edges are included."`
+	Latitude  float64   `query:"lat" minimum:"-90" maximum:"90" example:"46.948" doc:"The latitude of the point to search around, in WGS84 degrees. Requires lon."`
+	Longitude float64   `query:"lon" minimum:"-180" maximum:"180" example:"7.4474" doc:"The longitude of the point to search around, in WGS84 degrees. Requires lat."`
+	Radius    float64   `query:"radius" minimum:"1" maximum:"50000" default:"1000" example:"300" doc:"Around a point: the distance to search within, in metres."`
+}
+
+// selection returns the rectangle or the circle, whichever was given.
+func (area Area) selection() (*store.Box, *store.Around) {
+	if area.BBox != nil {
+		return &store.Box{West: area.BBox[0], South: area.BBox[1], East: area.BBox[2], North: area.BBox[3]}, nil
+	}
+	return nil, &store.Around{
+		Center: store.WGS84{Latitude: area.Latitude, Longitude: area.Longitude},
+		Radius: area.Radius,
+	}
+}
+
 // Resolve checks what the tags on the fields cannot say.
 func (input *searchStationsInput) Resolve(ctx huma.Context) []error {
+	return input.check(ctx)
+}
+
+// check refuses an area the tags on the fields let through: neither or both
+// of a rectangle and a point, half a point, a number that is not one, and a
+// rectangle upside down.
+func (input *Area) check(ctx huma.Context) []error {
 	var errs []error
 	// Whether lat and lon were given: zero is a value like another. An
 	// empty one is refused before.
@@ -641,16 +689,7 @@ type searchStationsOutput struct {
 
 func (h handlers) searchStations(ctx context.Context, input *searchStationsInput) (*searchStationsOutput, error) {
 	search := store.Search{Page: input.page()}
-	if input.BBox != nil {
-		search.Box = &store.Box{
-			West: input.BBox[0], South: input.BBox[1], East: input.BBox[2], North: input.BBox[3],
-		}
-	} else {
-		search.Around = &store.Around{
-			Center: store.WGS84{Latitude: input.Latitude, Longitude: input.Longitude},
-			Radius: input.Radius,
-		}
-	}
+	search.Box, search.Around = input.selection()
 	for _, value := range input.Operator {
 		search.Operators = append(search.Operators, ofcom.Operator(value))
 	}

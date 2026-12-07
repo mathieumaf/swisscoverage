@@ -21,8 +21,9 @@ release from the commits
 | **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
 | **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
-- **Now:** [step 14](#step-14-cells-in-the-database-and-the-api), the cells in
-  the database and the API.
+- **Now:** [step 15](#step-15-cells-on-the-map), the cells on the map. The
+  API serves them since step 14
+  ([decision 47](decisions.md#47-cells-in-the-api-per-station-by-area-per-file)).
 - **Waiting on OFCOM:** Salt's file, Sunrise's six empty columns, and columns
   AB to AG, asked again on 5 Dec 2026. Power (K) and correction factor (W)
   wait for a judgment of the Federal Administrative Court. Details in
@@ -49,8 +50,8 @@ below is the order of work.
 | 11  | Antenna database documented           | Antenna files | Done    |
 | 12  | Antenna database archived             | Antenna files | Done    |
 | 13  | Parser for the antenna database       | Antenna files | Done    |
-| 14  | Cells in the database and the API     | Cells         | **Now** |
-| 15  | Cells on the map                      | Cells         | Planned |
+| 14  | Cells in the database and the API     | Cells         | Done    |
+| 15  | Cells on the map                      | Cells         | **Now** |
 | 8   | Visible history                       | History       | Planned |
 | 9   | Statistics and downloads              | History       | Planned |
 | 7   | MCP server                            | MCP server    | Planned |
@@ -64,24 +65,6 @@ and in [CHANGELOG.md](../CHANGELOG.md).
 Each step is one pull request, or a short series. It is done when its "Done
 when" is true on `main`, and the pull request that finishes it updates this
 page.
-
-### Step 14. Cells in the database and the API
-
-- **Adds:** each operator's files and every cell of them in the schema
-  ([decision 46](decisions.md#46-a-files-cells-are-kept-whole-without-periods)),
-  linked to their site when read
-  ([decisions 43 and 44](decisions.md#43-a-cell-finds-its-site-by-code-then-by-position))
-  and kept when they have none; their import, one series per operator,
-  checked like the snapshots
-  ([decision 45](decisions.md#45-each-operators-files-are-a-series-of-their-own));
-  endpoints for a station's cells, the cells in an area by band, and the files
-  ([decision 47](decisions.md#47-cells-in-the-api-per-station-by-area-per-file)).
-- **Decided** in decisions 43 to 48: matching without guessing, the order of
-  the files, a file sent again, a delivery without an operator's file, the
-  cells' history, the endpoints, and the vector tiles, which move to step 15.
-- **Done when:** the API answers a station's cells, each with its source file,
-  that file's date and OFCOM's attribution, and says which operators have
-  none.
 
 ### Step 15. Cells on the map
 
