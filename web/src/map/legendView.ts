@@ -88,7 +88,9 @@ export function legendView(
   if (tilesFailed) {
     const text = t("mapCells.error");
     view.status = { text, error: true };
-    view.summary = text;
+    // Folded, the legend still names the missing files.
+    view.summary =
+      view.summary === undefined ? text : `${text} ${view.summary}`;
   }
   if (scale === "none") {
     view.hint = t("mapCells.zoomIn");

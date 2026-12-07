@@ -25,11 +25,12 @@ export const tileMaxZoom = 14;
 // band and a technology is exact.
 export const cellZoom = 12;
 
-// Where the tiles have cells: Switzerland's LV95 extent, widened by about
-// 15 km as the parser keeps the positions near the border. The map asks for
-// no tile outside it.
+// Where the tiles have cells: the rectangle of positions the parser accepts
+// (E 2,470,000 to 2,850,000, N 1,060,000 to 1,310,000 in LV95, from 5.70° to
+// 10.78° E and 45.65° to 47.93° N), rounded outwards. The map asks for no tile
+// outside it.
 export const tileBounds: [number, number, number, number] = [
-  5.7, 45.6, 10.75, 48.0,
+  5.65, 45.6, 10.8, 48.0,
 ];
 
 // One colour per band, from the lowest frequency, which reaches farthest, to
@@ -58,7 +59,7 @@ export const bandColor: ExpressionSpecification = [
 // How long a beam is, relative to the longest: the lower the band, the
 // farther it reaches, so the beams of one antenna nest, the highest band
 // shortest and on top.
-export const bandLength: Record<Band, number> = {
+const bandLength: Record<Band, number> = {
   "700": 1,
   "800": 0.95,
   "900": 0.9,
@@ -176,17 +177,6 @@ export function isApproximate(filters: Filters, zoom: number): boolean {
     !full(filters.bands, bands) &&
     !full(filters.technologies, technologies)
   );
-}
-
-// The words of the legend for each band the filters keep, with its colour.
-export function bandLegend(
-  filters: Filters,
-): { band: Band; label: string; color: string }[] {
-  return sorted(filters.bands, bands).map((band) => ({
-    band,
-    label: `${band} MHz`,
-    color: bandColors[band],
-  }));
 }
 
 // The image of a beam: a narrow sector whose apex is the image's centre,

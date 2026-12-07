@@ -291,8 +291,9 @@ export default function StationMap({ locale, apiUrl }: Props) {
       // its sprites failed. The stations are still drawn, but the error stays
       // shown.
       instance.on("error", (event) => {
-        // A tile of the cells that fails leaves a hole the legend tells of;
-        // the stations stay.
+        // A tile of the cells that fails leaves a hole the legend tells of
+        // until the page is loaded again: MapLibre does not ask for a failed
+        // tile again. The stations stay.
         if ("sourceId" in event && event.sourceId === "cells") {
           if (!cancelled) {
             setTilesFailed(true);

@@ -122,7 +122,9 @@ describe("legendView", () => {
     const view = legendView("en", ready, true, 12, allFilters());
     expect(view.drawn).toBe(true);
     expect(view.status?.error).toBe(true);
-    expect(view.summary).toBe("The cells cannot be loaded right now.");
+    expect(view.summary).toBe(
+      "The cells cannot be loaded right now. No file from Salt",
+    );
     expect(view.missing).toContain("Salt");
   });
 
