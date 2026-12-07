@@ -67,25 +67,28 @@ page.
 
 ### Step 14. Cells in the database and the API
 
-- **Adds:** each operator's file and its cells in the schema, a cell linked to
-  its site when the public file has one ([decision 11](decisions.md)) and kept
-  when it has none; their import, checked like the snapshots
-  ([decision 19](decisions.md)); endpoints for a station's cells and for the
-  cells in an area, by band; vector tiles ([decision 12](decisions.md)).
-- **Decides:** how a cell is matched to its site without guessing, when
-  positions differ by a few metres or no code matches; the order of the files,
-  per operator by the date of their state; how a file sent again for the same
-  state is taken in; that a delivery without an operator's file leaves that
-  operator's cells as they are; how a cell's history is kept
-  ([decision 18](decisions.md)).
+- **Adds:** each operator's files and every cell of them in the schema
+  ([decision 46](decisions.md#46-a-files-cells-are-kept-whole-without-periods)),
+  linked to their site when read
+  ([decisions 43 and 44](decisions.md#43-a-cell-finds-its-site-by-code-then-by-position))
+  and kept when they have none; their import, one series per operator,
+  checked like the snapshots
+  ([decision 45](decisions.md#45-each-operators-files-are-a-series-of-their-own));
+  endpoints for a station's cells, the cells in an area by band, and the files
+  ([decision 47](decisions.md#47-cells-in-the-api-per-station-by-area-per-file)).
+- **Decided** in decisions 43 to 48: matching without guessing, the order of
+  the files, a file sent again, a delivery without an operator's file, the
+  cells' history, the endpoints, and the vector tiles, which move to step 15.
 - **Done when:** the API answers a station's cells, each with its source file,
   that file's date and OFCOM's attribution, and says which operators have
   none.
 
 ### Step 15. Cells on the map
 
-- **Adds:** antenna beams, a sheet per antenna, filters by band, and the cells
-  the public file leaves out, marked as such.
+- **Adds:** first the cells' vector tiles
+  ([decision 48](decisions.md#48-vector-tiles-move-to-the-maps-step)); then
+  antenna beams, a sheet per antenna, filters by band, and the cells the
+  public file leaves out, marked as such.
 - **Done when:** a station on the public site shows its cells and where each
   points, with the date of their file, and the map says when an operator's
   data is missing.

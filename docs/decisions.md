@@ -58,6 +58,12 @@ copy.
 | 40  | [A cell is its code and frequency, every row kept](#40-a-cell-is-its-code-and-frequency-every-row-kept)  | Data     |
 | 41  | [Antenna files archived without personal names](#41-antenna-files-archived-without-personal-names)       | Data     |
 | 42  | [Milestones have names; 1.0 is a stable API](#42-milestones-have-names-10-is-a-stable-api)               | Releases |
+| 43  | [A cell finds its site by code, then by position](#43-a-cell-finds-its-site-by-code-then-by-position)    | Data     |
+| 44  | [Cells are linked to sites when read](#44-cells-are-linked-to-sites-when-read)                           | Data     |
+| 45  | [Each operator's files are a series of their own](#45-each-operators-files-are-a-series-of-their-own)    | Data     |
+| 46  | [A file's cells are kept whole, without periods](#46-a-files-cells-are-kept-whole-without-periods)       | Data     |
+| 47  | [Cells in the API: per station, by area, per file](#47-cells-in-the-api-per-station-by-area-per-file)    | API      |
+| 48  | [Vector tiles move to the map's step](#48-vector-tiles-move-to-the-maps-step)                            | API      |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -166,7 +172,10 @@ image. The website is a second image.
 - **Why:** OFCOM publishes no stable id, and one label appears at up to 14
   positions.
 - **Limit:** a site moved by a few metres looks like a removal plus an
-  addition.
+  addition. Between 23 Nov and 6 Dec 2026, about 2,700 Swisscom sites
+  moved by one or two metres. Revisited 7 Dec 2026 and kept: cells match by
+  code within 100 m
+  ([decision 43](#43-a-cell-finds-its-site-by-code-then-by-position)).
 - **Revisit when:** the archive shows how often sites move.
 
 ### 12. One payload of stations, vector tiles later
@@ -175,7 +184,9 @@ The map loads every station in one cached GeoJSON response: 5.6 MB, 670 KB
 gzipped.
 
 - **Why:** instant filters, and MapLibre clusters the points itself.
-- **Revisit when:** it is too heavy on a phone, or cells arrive (step 14).
+- **Revisit when:** it is too heavy on a phone. Cells get tiles of their own
+  in step 15 ([decision 48](#48-vector-tiles-move-to-the-maps-step)).
+  (Amended 7 Dec 2026.)
 
 ### 13. The database runs inside the cluster
 
@@ -231,7 +242,8 @@ its periods has no end.
 
 - **Why:** a few hundred sites change a day out of 23,000. One row per day
   would be 8 million rows a year saying nothing new.
-- **Revisit when:** cells (step 14) show its limits.
+- **Cells** are kept file by file, without periods
+  ([decision 46](#46-a-files-cells-are-kept-whole-without-periods)).
 
 ### 19. The import only moves forward and trusts nothing
 
@@ -478,7 +490,9 @@ position or far from Switzerland, left out with a warning.
 
 - **Why:** the code alone repeats per frequency; choosing between differing
   repeated rows would invent what OFCOM did not say.
-- **Revisit when:** a delivery identifies cells, or step 14 stores them.
+- **Stored** as every cell the parser returns, left-out rows counted
+  ([decision 46](#46-a-files-cells-are-kept-whole-without-periods)).
+- **Revisit when:** a delivery identifies cells.
 
 ### 41. Antenna files archived without personal names
 
@@ -515,3 +529,190 @@ and Sunrise's files are in.
 - **Instead of:** version numbers as milestones, merging release pull
   requests only at a milestone's end, 1.0 waiting on Salt's file.
 - **Revisit when:** someone builds on the API and needs dates.
+
+### 43. A cell finds its site by code, then by position
+
+_7 Dec 2026._ A cell belongs to a public site of its file's operator whose
+station code is the cell's: column C before the space. When the code is at
+several positions, the nearest one on the LV95 grid wins. A position alone
+never links a cell, and each link gives the distance between the two
+positions. A cell has no site, checked in this order, when its code is
+empty, when no public site has its code, when the nearest is more than 100 m
+away, or when two are equally near. It is kept, and the API says which of
+these it is.
+
+- **Why:** the code is OFCOM's own word on which station a cell belongs to;
+  the position only tells apart the points of one code. Measured with the
+  files of 4 Dec 2026 and the public file of 6 Dec:
+
+  | Cells                           | Swisscom (116,412) | Sunrise (60,525) |
+  | ------------------------------- | ------------------ | ---------------- |
+  | Same code, same position        | 86.0 %             | 94.8 %           |
+  | Same code, within 2 m           | 96.2 %             | 95.2 %           |
+  | Same code, within 100 m         | 96.4 %             | 95.6 %           |
+  | No public site has the code     | 3.6 %              | 4.1 %            |
+  | Public sites given cells, 100 m | 98.9 %             | 97.1 %           |
+
+  The gap between the first two lines is a metre or two: between 23 Nov and
+  6 Dec 2026, the public file moved about 2,700 Swisscom sites by one or two
+  metres. Beyond 2 m, the cells are likely on masts the public file does not
+  show (it gives one point per site). 100 m is how far apart the public file
+  itself places the points of one code: for 290 of the 307 Sunrise codes
+  found at several positions. Cells whose code is missing are mostly indoor,
+  tunnel and femtocells; 3 Swisscom and 54 Sunrise cells are equally near two
+  points.
+- **Instead of:** the exact position only (a shift of a metre or two takes a
+  quarter of Swisscom's sites); the nearest site whatever its code (29 groups of
+  Swisscom cells stand nearer another code's site than their own); a wider
+  bound (250 m would add 57 Sunrise cells and 2 sites, at distances the public
+  file rarely puts between points of one code; the 28 next are 681 m to 4.8 km
+  away: a site that moved, or another one).
+- **Revisit when:** a delivery or the public file gives an identifier both
+  share.
+
+### 44. Cells are linked to sites when read
+
+_7 Dec 2026._ The import stores no link between a cell and a site. The API
+applies [decision 43](#43-a-cell-finds-its-site-by-code-then-by-position)
+when it reads, between the latest file of each operator and the latest
+snapshot, and says which snapshot it used.
+
+- **Why:** a site is its label and its position
+  ([decision 11](#11-a-site-is-its-label-and-its-position)), and the two files
+  change on their own calendars. The first operators' files describe 2 Sep and
+  12 Oct 2026, before the archive's first snapshot (23 Nov): no site period of
+  their date exists, so a stored link would be to whichever snapshot was
+  loaded when the import ran. Between 23 Nov and 6 Dec, a shift of a metre or
+  two ended about 2,700 Swisscom sites and started new ones: links stored on 23
+  Nov would point about 11,800 cells at ended sites, and correcting them
+  rewrites rows the import may only add to
+  ([decision 19](#19-the-import-only-moves-forward-and-trusts-nothing)).
+  Linked when read, files and snapshots load in any order relative to each
+  other.
+- **Cost:** each read joins cells to sites, by operator and code, which an
+  index makes a lookup, then by distance.
+- **Instead of:** a link stored with each cell; a link per cell and snapshot
+  (177,000 rows a day).
+- **Revisit when:** the join is too slow for a request.
+
+### 45. Each operator's files are a series of their own
+
+_7 Dec 2026._ The import reads the lines of the delivery index whose content
+is `cells`, the others (OFCOM's guide) left aside. An operator's latest file
+is the one with the latest state date, then the latest day received. Within a
+run, an operator's new files load in that order, each whole and in one
+transaction. A file older than one already loaded is kept as history: since
+nothing is stored as differences, a late file rewrites nothing. Each is
+checked like a snapshot
+([decision 19](#19-the-import-only-moves-forward-and-trusts-nothing)): its
+checksum before it is parsed; the parser's rows, left-out ones included,
+against the index's; a state date not after the day received, and that day
+not more than a day ahead.
+
+- **Same file again:** lines with the same operator, state and SHA-256, of
+  the archived copy or of the file as sent, are one file, received on the
+  earliest of their days, whatever the days. This is settled before anything
+  else.
+- **Same state, other content:** received later, it is a correction, and
+  becomes the latest.
+- **Conflicts:** two files of one operator, state and day received, or one
+  SHA-256 under two operators or states. The import loads neither that is not
+  loaded yet, and fails naming both, until the maintainer keeps one in the
+  index. Keeping the one not loaded means reloading the archive.
+- **No file for an operator:** a delivery without it leaves that operator's
+  cells as they are. A delivery is what was asked for, not a full list.
+- **Operator:** the index gives the file's operator. A cell the parser
+  returns naming another known operator in column G refuses the file; an
+  unknown one keeps the cell, with the parser's warning, and so does a blank
+  one.
+- **A sudden drop:** a file is refused when its rows are less than half those of
+  its baseline: among the lines above it in the index, leave out any in conflict
+  with another line above it; of those left of the same operator that come
+  before it by state, then day received, the latest by state, then day received.
+  The index grows at its end, in order of day received (the archive reader
+  checks the order), so a line added there never changes it. A line put above
+  others, to settle a conflict or for a file archived late under its earlier
+  day, may change the baseline of the files below it: such a file may then need
+  the allowance below, by its own SHA-256. A file is refused too when the parser
+  returns as cells less than half of its rows. Both read only the archive, so a
+  rebuild decides the same, whatever was loaded before. A person allows such a
+  file by naming its SHA-256 to `ingest -allow-drop`, which names a snapshot by
+  its publication time; a rebuild needs the same allowance.
+- **A refusal** stops that file only. The import loads everything else, then
+  fails, naming it.
+- **Why:** each file is the state of one operator's network on its date,
+  whatever day it arrives, and the first two were 40 days apart. OFCOM sends
+  what is asked, operator by operator, every 3 to 6 months.
+- **Instead of:** ordering by day received (a late file of an older state
+  would replace a newer one); one series for all operators (Sunrise's file of
+  2 Sep would end Swisscom's of 12 Oct); refusing an older file, as for
+  snapshots (it would cost a rebuild, to protect nothing).
+- **Revisit when:** OFCOM delivers every operator at once, on a schedule.
+
+### 46. A file's cells are kept whole, without periods
+
+_7 Dec 2026._ The database keeps each file it loads, and each cell the parser
+returns from it, repeats included, with its row number in the sheet. Rows the
+parser leaves out
+([decision 40](#40-a-cell-is-its-code-and-frequency-every-row-kept)) are
+counted, not stored. An operator's cells are those of its latest file. How two
+files are compared is step 8's to decide.
+
+- **Why:** periods need an identity, and cells have none that is unique: code
+  plus frequency still repeats (74 identical rows, 113 pairs that differ).
+  Periods would mean choosing between rows, which decision 40 refuses. And
+  [decision 18](#18-history-as-periods-between-snapshots)'s reason does not
+  hold: about 177,000 rows per delivery, every few months, is under a million
+  a year, against 8 million for sites kept day by day.
+- **Instead of:** periods per code and frequency, as for sites.
+- **Revisit when:** files arrive monthly or more often, or a delivery
+  identifies cells.
+
+### 47. Cells in the API: per station, by area, per file
+
+_7 Dec 2026._ Step 14 adds three endpoints. The stations' endpoints do not
+change.
+
+| Endpoint                      | Returns                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /v1/stations/{id}/cells` | The station's cells, each with its values, its distance to the station's position, its file and row     |
+| `GET /v1/cells/search`        | Cells whose own position is in a box or around a point, by band, operator, technology and kind          |
+| `GET /v1/cells/files`         | The files loaded, latest state first, by operator: name, state date, day received, rows, cells, SHA-256 |
+
+- **Every response** carries the antenna database's attribution
+  ([data-sources.md](data-sources.md#ofcom-antenna-database)) and, for each of
+  the three operators whose files are asked for (Swisscom, Sunrise, Salt),
+  its latest file with its date, or none. One that links cells to sites also
+  gives the snapshot it used.
+- **A cell** gives its file's name, state date and day received, and its row.
+  In the search, it also gives its station's id and distance, or why it has
+  none.
+- **Lists** are bounded and validated as the others are: `limit` up to 1,000,
+  `offset`, `total`. Cells come by operator, then row in their file, and
+  around a point nearest first, then so; files by operator, then latest state
+  and day received first.
+- **Edge cases:** an unknown station answers 404, as its page does; a station
+  the latest snapshot no longer has, an empty list. Before the first
+  snapshot, the two endpoints that link answer 503. Before the first file,
+  every list is empty and every operator has none.
+- **Why:** a station's page needs its cells in one request; others need cells
+  by area and band without the map; and the rule for the cells
+  ([roadmap](roadmap.md#step-15-cells-on-the-map)) asks every answer that
+  shows cells to say whose are missing. A cell has no id of its own
+  ([decision 40](#40-a-cell-is-its-code-and-frequency-every-row-kept)): its
+  file and row name it.
+- **Instead of:** cells inside `GET /v1/stations/{id}` (every station request
+  would carry them); cells in the map's payload of stations.
+
+### 48. Vector tiles move to the map's step
+
+_7 Dec 2026._ The cells' vector tiles move from step 14 to the start of step
+15. Step 14 serves cells as JSON. The stations' payload stays as
+[decision 12](#12-one-payload-of-stations-vector-tiles-later) says.
+
+- **Why:** the map is their only client, and what a tile holds (bands per
+  site, beams) follows from how the map draws it. Built first, they would fix
+  a format nobody reads. One payload is no option: the 177,000 cells as compact
+  GeoJSON points with six properties (station id, operator, band, technology,
+  azimuth, height) make about 39 MB, seven times the stations'.
+- **Revisit when:** another client than the map asks for tiles.

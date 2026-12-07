@@ -144,6 +144,10 @@ signal attenuation (4G).
   Column C before the space is the public file's station code. Of the public
   sites of 29 Nov 2026, the delivery has the code of 99.3 % (Swisscom) and
   98.1 % (Sunrise), and a cell at the exact position for 98.9 % and 96.5 %.
+  Between 23 Nov and 6 Dec 2026 the public file moved about 2,700 Swisscom
+  sites by one or two metres: on 6 Dec, the exact position finds 72.3 % of
+  Swisscom's sites, and the code within 100 m 98.9 %
+  ([decision 43](decisions.md)).
 - **It holds more sites than the public file:** about 2,200 Swisscom and 1,600
   Sunrise codes, mostly indoor, tunnel and femtocells.
 - **A cell code is not unique.** Swisscom repeats 81 codes twice. Sunrise

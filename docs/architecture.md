@@ -199,6 +199,10 @@ The view `current_station` gives today's sites. `incoming_station` is the
 import's scratch table. The migrations in `backend/internal/store/migrations`
 are the reference.
 
+Step 14 adds the antenna database: each file loaded and each cell it holds,
+without periods, and no stored link to a site. The API finds a cell's site
+when it reads ([decisions 43 to 46](decisions.md)).
+
 ## Production
 
 ```mermaid
