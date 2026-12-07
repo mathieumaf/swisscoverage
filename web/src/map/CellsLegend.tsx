@@ -91,7 +91,7 @@ export function CellsLegend({ locale, view, open: initiallyOpen }: Props) {
   return (
     <section
       aria-label={t("mapCells.title")}
-      className="absolute top-[15rem] right-2.5 z-[4] flex max-h-[calc(100%-20rem-var(--attribution-height,0px))] min-h-11 w-72 flex-col overflow-hidden rounded-3xl bg-surface text-[0.8125rem] shadow-card phone:static phone:max-h-[calc(100dvh-16rem)] phone:w-auto phone:max-w-full"
+      className="absolute top-[15rem] right-2.5 z-[4] flex max-h-[calc(100%-20rem-var(--attribution-height,0px))] min-h-11 w-72 max-w-[calc(100%-27rem)] flex-col overflow-hidden rounded-3xl bg-surface text-[0.8125rem] shadow-card phone:static phone:max-h-[calc(100dvh-16rem)] phone:w-auto phone:max-w-full"
     >
       <button
         type="button"

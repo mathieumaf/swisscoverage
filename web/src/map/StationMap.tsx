@@ -872,9 +872,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
           }
         />
       )}
-      {stations.length > 0 && (
-        <FilterChips locale={locale} filters={filters} onFilters={setFilters} />
-      )}
       {/* On a large screen, the count of the stations stands at the bottom
           and the legend of the cells at the right; on a phone, both stand
           under the filters, one above the other, left of the controls. */}
@@ -921,6 +918,10 @@ export default function StationMap({ locale, apiUrl }: Props) {
           />
         )}
       </div>
+      {/* After the legend, at the same level: their menus open over it. */}
+      {stations.length > 0 && (
+        <FilterChips locale={locale} filters={filters} onFilters={setFilters} />
+      )}
     </div>
   );
 }
