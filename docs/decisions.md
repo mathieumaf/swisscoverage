@@ -777,7 +777,10 @@ the map shows its stations, clustered up to zoom 8.
   Cells from zoom 11 would make about 450 KB (125 KB gzipped); with the
   stations' identifiers, the positions would weigh about twice as much. Zoom
   6 holds the whole country: one tile, the heaviest work, far under the 10 s
-  a statement may take.
+  a statement may take. The API makes two tiles below zoom 12 at a time, and
+  the others wait their turn, within the request's 20 s: repeated, they take
+  two of the pool's connections at most, not those the other answers and the
+  readiness probe need.
 - **Where the rest comes from:** a tile cannot say which operators have no
   file. `GET /v1/cells/files` does, with the file each operator's cells come
   from; each feature's `file` and `received` show when a tile and that

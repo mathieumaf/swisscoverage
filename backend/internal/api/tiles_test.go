@@ -3,11 +3,15 @@ package api_test
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mathieumaf/swisscoverage/backend/internal/api"
 	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
@@ -217,4 +221,61 @@ func TestCellTiles(t *testing.T) {
 			t.Errorf("%s: got status %d", path, response.StatusCode)
 		}
 	}
+}
+
+// heldTiles holds each tile below zoom 12 until release is closed, whatever
+// the request, and says on started when it begins one. It gives up after
+// 10 s, so that a test that never releases fails rather than hangs.
+type heldTiles struct {
+	api.Data
+	started chan store.TileID
+	release chan struct{}
+}
+
+func (d heldTiles) CellTile(_ context.Context, id store.TileID) (store.CellTile, error) {
+	if id.Z < store.CellTileCellsZoom {
+		d.started <- id
+		select {
+		case <-d.release:
+		case <-time.After(10 * time.Second):
+			return store.CellTile{}, fmt.Errorf("tile %v never released", id)
+		}
+	}
+	return store.CellTile{Snapshot: &store.Snapshot{PublishedAt: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)}}, nil
+}
+
+// Tiles below zoom 12, each of up to the whole country, are made two at a
+// time: a third waits its turn, and is answered 503 when the request's time
+// is up, without reaching the database. Other tiles do not wait.
+func TestWideTilesWaitTheirTurn(t *testing.T) {
+	data := heldTiles{started: make(chan store.TileID, 3), release: make(chan struct{})}
+	server := httptest.NewServer(api.New(data, slog.New(slog.DiscardHandler), 300*time.Millisecond))
+	defer server.Close()
+	get := func(path string) int {
+		response, err := http.Get(server.URL + path)
+		if err != nil {
+			t.Error(err)
+			return 0
+		}
+		defer response.Body.Close()
+		io.Copy(io.Discard, response.Body)
+		return response.StatusCode
+	}
+
+	held := make(chan int, 2)
+	for _, path := range []string{"/v1/cells/tiles/6/33/22", "/v1/cells/tiles/11/1072/717"} {
+		go func() { held <- get(path) }()
+	}
+	for range 2 {
+		<-data.started
+	}
+	wantEqual(t, "a third, once its time is up", get("/v1/cells/tiles/8/134/89"), http.StatusServiceUnavailable)
+	wantEqual(t, "tiles begun", len(data.started), 0)
+	wantEqual(t, "a tile of zoom 12", get("/v1/cells/tiles/12/2134/1431"), http.StatusOK)
+
+	close(data.release)
+	for range 2 {
+		wantEqual(t, "the two held", <-held, http.StatusOK)
+	}
+	wantEqual(t, "then another", get("/v1/cells/tiles/8/134/89"), http.StatusOK)
 }

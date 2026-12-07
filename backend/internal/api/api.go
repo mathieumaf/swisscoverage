@@ -124,7 +124,7 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 	mux := http.NewServeMux()
 	humaAPI := humago.New(mux, config)
 	humaAPI.UseMiddleware(checkQuery(humaAPI))
-	h := handlers{data: data, logger: logger}
+	h := handlers{data: data, logger: logger, wideTiles: make(chan struct{}, wideTileBuilds)}
 
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "list-stations",
@@ -223,6 +223,8 @@ func (a *API) OpenAPI() ([]byte, error) {
 type handlers struct {
 	data   Data
 	logger *slog.Logger
+	// The tiles of many cells being made, at most wideTileBuilds at once.
+	wideTiles chan struct{}
 }
 
 // internal logs an error the client cannot act on and answers without it.

@@ -123,6 +123,10 @@ access.
      time on a laptop, nearly all in the statement that builds it, which
      stops at 10 s like every other
      ([decision 49](../decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
+     Tiles below zoom 12 are made two at a time, the others waiting their
+     turn, so repeating the heaviest takes two of the pool's connections at
+     most, not those of the other answers and the readiness probe
+     (`TestWideTilesWaitTheirTurn`).
      Its text is file names, codes and station labels, in binary, never
      escaped.
    - Statements stop at 10 s, requests at 20 s. Headers get 10 s and 16 KB.

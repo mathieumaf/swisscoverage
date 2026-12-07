@@ -23,6 +23,12 @@ const TileAttribution = CellAttribution + "; stations: " + Attribution
 
 const tilePath = "/v1/cells/tiles/{z}/{x}/{y}"
 
+// How many tiles below store.CellTileCellsZoom are made at once. Each groups
+// the cells of up to the whole country, for up to about 2 s of database
+// time, so they wait for each other rather than take every connection of
+// the pool, which the other answers and the readiness probe share.
+const wideTileBuilds = 2
+
 func registerTiles(humaAPI huma.API, h handlers) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "get-cell-tile",
@@ -47,9 +53,10 @@ func registerTiles(humaAPI huma.API, h handlers) {
 			"file: GET /v1/cells/files does, and gives the file each operator's cells come from. "+
 			"The header `Attribution` gives the credit for the data, and `Snapshot` the snapshot "+
 			"whose sites the cells were linked to. Before the first snapshot, the answer is 503, "+
-			"as for the other answers that link cells to stations.",
+			"as for the other answers that link cells to stations. Below zoom %d, a few tiles "+
+			"are made at once, and the others wait their turn, within the time a request may take.",
 			store.CellTileMinZoom, store.CellTileMaxZoom, store.CellTileMaxZoom,
-			store.CellTileCellsZoom, store.CellTileCellsZoom),
+			store.CellTileCellsZoom, store.CellTileCellsZoom, store.CellTileCellsZoom),
 		Tags:   []string{"Cells"},
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		Responses: map[string]*huma.Response{
@@ -115,6 +122,14 @@ type getCellTileOutput struct {
 }
 
 func (h handlers) getCellTile(ctx context.Context, input *getCellTileInput) (*getCellTileOutput, error) {
+	if input.Z < store.CellTileCellsZoom {
+		select {
+		case h.wideTiles <- struct{}{}:
+			defer func() { <-h.wideTiles }()
+		case <-ctx.Done():
+			return nil, h.internal(ctx, fmt.Errorf("waiting to make a tile: %w", ctx.Err()))
+		}
+	}
 	tile, err := h.data.CellTile(ctx, store.TileID{Z: input.Z, X: input.X, Y: input.Y})
 	if err != nil {
 		return nil, h.internal(ctx, err)
