@@ -1,17 +1,20 @@
 name: Import is current
 
-# Fails when the public API does not serve the snapshots that the daily
-# import should have loaded: deploy/cluster/check-import.sh. A failed run
-# is the alert: GitHub e-mails it to whoever started it, and, for a
-# scheduled run, to whoever last changed the schedule below. It needs no
-# access to the cluster.
+# Fails when the public API does not serve the snapshot and each
+# operator's antenna file that the daily import should have loaded:
+# deploy/cluster/check-import.sh. A failed run is the alert: GitHub e-mails
+# it to whoever started it, and, for a scheduled run, to whoever last
+# changed the schedule below. It needs no access to the cluster.
 #
-# Three times a day, 45 minutes after each run of the import
-# (deploy/charts/swisscoverage, ingest.schedule), and by hand.
+# Every hour, and by hand. Each run checks the last run of the import
+# (deploy/charts/swisscoverage, ingest.schedule) that started 45 minutes
+# ago or more, whenever it starts: GitHub starts scheduled runs hours late
+# and drops many (decision 38), so a run every hour is what gets a
+# few through each day.
 
 on:
   schedule:
-    - cron: "15 6,12,18 * * *"
+    - cron: "15 * * * *"
   workflow_dispatch:
 
 permissions:

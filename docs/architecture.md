@@ -260,7 +260,7 @@ flowchart TB
 | Images           | `backend` and `web`, distroless, no shell, non-root, published by CI from `main`                         |
 | Deploy           | Workflow Deploy, after the maintainer's approval; images by digest ([15](decisions.md))                  |
 | Releases         | release-please; merging its pull request is the release ([39](decisions.md))                             |
-| Import alert     | Workflow "Import is current" checks the public API after each run ([38](decisions.md))                   |
+| Import alert     | Workflow "Import is current", hourly: the API serves the last import's data ([38](decisions.md))         |
 
 How to run and change each piece: [deploy/cluster/README.md](../deploy/cluster/README.md)
 and [deploy/charts/README.md](../deploy/charts/README.md).

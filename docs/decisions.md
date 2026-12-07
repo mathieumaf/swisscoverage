@@ -468,6 +468,30 @@ index), or a newer one, and fails (e-mailing the maintainer) when it does not.
   GitHub turns the schedule off, as it does in a public repository without a
   commit for 60 days. A failure of the archive itself is the archive's
   workflow's to report.
+- **Cells:** at the same cutoff, it reads the delivery index too, and the
+  API must serve each operator's latest workbook, as
+  [decision 45](#45-each-operators-files-are-a-series-of-their-own) orders
+  them, in `latestFiles` of `GET /v1/cells/files` (operator, state, SHA-256),
+  or a later one the index lists now; no file for an operator without one.
+  It also fails when the index holds what the import refuses from the index
+  alone: a conflict, or dates out of order. An operator's latest file
+  refused for its rows, or a conflict, keeps it red, as it keeps the import red, until the maintainer
+  acts: `ingest -allow-drop <sha256>` once the file is checked (the cluster
+  has no procedure for that run yet), or one file kept in the index. Red is
+  the signal; nothing silences it.
+  (Amended 7 Dec 2026.)
+- **Every hour:** GitHub started the three daily runs hours late, and
+  dropped most. From 1 to 7 Dec 2026, 8 runs for 21 scheduled times, 55
+  minutes to 8 hours late (median 3 h 22 min), once 29 hours without a run;
+  the archive's workflow, from 25 Nov, 19 runs for 36 times, 2 h 23 min to
+  8 h 21 min late. So the workflow starts every hour, and each run checks
+  the last import that started 45 minutes before it or more, whenever it
+  runs. It costs a minute of runner a run, free in a public repository, and
+  a failure that lasts e-mails once a run, up to once an hour. Instead of: a
+  scheduler outside GitHub (another service to trust and keep); a run that
+  waits hours on a runner for the next import (it starts as late).
+  (Amended 7 Dec 2026.)
+- **Revisit when:** hourly runs still leave half a day without a check.
 
 ### 39. Releases by release-please, one version
 
