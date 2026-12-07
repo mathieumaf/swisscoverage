@@ -169,7 +169,11 @@ access.
      delisted snapshot, or an older one stops the import;
    - a file with less than half the previous sites waits until a person
      allows it by its publication time; repeated sites count once;
-   - a snapshot dated more than a day ahead is not loaded.
+   - a snapshot dated more than a day ahead is not loaded;
+   - the deliveries' index of the antenna database, which arrives through a
+     pull request, is checked the same way, a field it does not know or
+     given twice refused; a workbook is capped at 64 MB and returned only if
+     its SHA-256 matches. Nothing imports it yet.
 
    **Not covered:** whoever can push to the archive can publish a matching
    index and file. The checksum proves the file is the indexed one, not that

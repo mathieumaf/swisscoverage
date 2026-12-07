@@ -208,6 +208,11 @@ publishing it.
   checks every line.
 - A file that arrives later, such as Salt's, goes into a new release, never
   into an existing one.
+- `backend/internal/archive` checks the index as `check.sh` does, and also
+  refuses a field it does not know or given twice, and a day that does not
+  exist. It returns a workbook, at most 64 MB, only when its SHA-256 is the
+  index's. The import does not read the deliveries yet
+  ([step 14](roadmap.md#step-14-cells-in-the-database-and-the-api)).
 - The e-mails are not kept: they carry names and addresses, and OFCOM's
   reference is enough. Split parts of a complete file are not kept either.
 
