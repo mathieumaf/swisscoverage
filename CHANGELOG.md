@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/mathieumaf/swisscoverage/compare/v0.1.0...v0.2.0) (2026-12-07)
+
+
+### Features
+
+* **ofcom:** read the workbooks of OFCOM's antenna database, and steps 12 and 13 done ([#49](https://github.com/mathieumaf/swisscoverage/issues/49)) ([69bcc99](https://github.com/mathieumaf/swisscoverage/commit/69bcc997efab6746071b953d27f997cff194c0af))
+
+
+### Bug Fixes
+
+* **deps:** Bump maplibre-gl from 6.19.0 to 6.20.0 in /web in the web-production-dependencies group ([#41](https://github.com/mathieumaf/swisscoverage/issues/41)) ([9bdc025](https://github.com/mathieumaf/swisscoverage/commit/9bdc0250a4609d1d3abd7136122bd105270eb50b))
+
 ## 0.1.0 (2026-12-05)
 
 
