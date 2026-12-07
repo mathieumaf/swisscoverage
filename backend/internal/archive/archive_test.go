@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -284,5 +285,421 @@ func TestReadAtMost(t *testing.T) {
 	if _, err := readAtMost(strings.NewReader("123456"), 5); err == nil ||
 		!strings.Contains(err.Error(), "more than 5 bytes") {
 		t.Errorf("over the limit: got %v", err)
+	}
+}
+
+// testdata/deliveries.ndjson is the index of swisscoverage-data at commit
+// d6d708c, as it lists the delivery of 4 Dec 2026: OFCOM's guide, then the
+// workbooks of Sunrise and Swisscom.
+func realDeliveries(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/deliveries.ndjson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func day(year int, month time.Month, d int) time.Time {
+	return time.Date(year, month, d, 0, 0, 0, 0, time.UTC)
+}
+
+func TestParseDeliveriesReadsTheRealIndex(t *testing.T) {
+	files, err := ParseDeliveries(realDeliveries(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []DeliveryFile{
+		{
+			Received:  day(2026, time.December, 4),
+			Release:   "antenna-database-2026-12-04",
+			File:      "antenna-database_guide_2026-12-04.pdf",
+			SHA256:    "415a8fc33c7bcbda15b3f5c6c01a3853245d9b2b8570957317db871c8c0c61aa",
+			Content:   ContentGuide,
+			Reference: "BAKOM-D-03003501/274",
+			Original: OriginalFile{
+				File:   "2026-12-04 Erläuterungen der Tabelle aus der ANT-DB.pdf",
+				SHA256: "415a8fc33c7bcbda15b3f5c6c01a3853245d9b2b8570957317db871c8c0c61aa",
+			},
+		},
+		{
+			Received:  day(2026, time.December, 4),
+			Release:   "antenna-database-2026-12-04",
+			File:      "antenna-database_sunrise_2026-09-02.xlsx",
+			SHA256:    "31f38d87207a229ecc817e4b96470d78bcec35e8c8d3c54aa9896b6a69fca8ba",
+			Content:   ContentCells,
+			Reference: "BAKOM-D-03003501/274",
+			Original: OriginalFile{
+				File:   "Betriebsdaten_Sunrise_3G_4G_5G_SUI_260902.xlsx",
+				SHA256: "2041b0fe82b68db8e58801546fc9f2e78ef1db1d7a448c1a4a81a7f45f4cb33c",
+			},
+			Operator: "sunrise",
+			State:    day(2026, time.September, 2),
+			Rows:     60525,
+			Columns:  []string{"B", "C", "E", "F", "G", "H", "I", "J", "L", "O", "P", "Q", "R", "S", "U", "V", "X", "Z", "AA"},
+		},
+		{
+			Received:  day(2026, time.December, 4),
+			Release:   "antenna-database-2026-12-04",
+			File:      "antenna-database_swisscom_2026-10-12.xlsx",
+			SHA256:    "861a540e55306f2855cf9113ed55ce3735deefbb97763f8be5795dab06c99b2c",
+			Content:   ContentCells,
+			Reference: "BAKOM-D-03003501/274",
+			Original: OriginalFile{
+				File:   "Swisscom_Betriebsdaten_4G_5G_SUI_261012.xlsx",
+				SHA256: "a80648fad2c25d377e1ad1a67fd299d6f6de080f878088e406cf091cdbcc3b73",
+			},
+			Operator: "swisscom",
+			State:    day(2026, time.October, 12),
+			Rows:     116412,
+			Columns: []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "L", "M", "N", "O", "P", "Q", "R", "S",
+				"T", "U", "V", "X", "Y", "Z", "AA"},
+		},
+	}
+	if !reflect.DeepEqual(files, want) {
+		t.Errorf("got %+v, want %+v", files, want)
+	}
+
+	workbooks := Workbooks(files)
+	if len(workbooks) != 2 || workbooks[0].Operator != "sunrise" || workbooks[1].Operator != "swisscom" {
+		t.Errorf("Workbooks: got %+v, want Sunrise's then Swisscom's", workbooks)
+	}
+}
+
+func TestParseDeliveriesOfNothing(t *testing.T) {
+	files, err := ParseDeliveries([]byte("\n"))
+	if err != nil || len(files) != 0 {
+		t.Errorf("got %v and %v, want no file and no error", files, err)
+	}
+	if workbooks := Workbooks(nil); len(workbooks) != 0 {
+		t.Errorf("Workbooks of nothing: got %v", workbooks)
+	}
+}
+
+const (
+	workbookSum = "861a540e55306f2855cf9113ed55ce3735deefbb97763f8be5795dab06c99b2c"
+	originalSum = "a80648fad2c25d377e1ad1a67fd299d6f6de080f878088e406cf091cdbcc3b73"
+)
+
+// workbookLine returns the index's line for Swisscom's workbook, with the
+// given fields replaced by JSON values, or removed when the value is empty.
+func workbookLine(changes map[string]string) string {
+	fields := map[string]string{
+		"received":  `"2026-12-04"`,
+		"release":   `"antenna-database-2026-12-04"`,
+		"file":      `"antenna-database_swisscom_2026-10-12.xlsx"`,
+		"sha256":    `"` + workbookSum + `"`,
+		"content":   `"cells"`,
+		"reference": `"BAKOM-D-03003501/274"`,
+		"operator":  `"swisscom"`,
+		"state":     `"2026-10-12"`,
+		"rows":      `116412`,
+		"columns":   `["A","B","C"]`,
+		"original":  `{"file":"Swisscom_Betriebsdaten_4G_5G_SUI_261012.xlsx","sha256":"` + originalSum + `"}`,
+	}
+	return deliveryLine(fields, changes)
+}
+
+// guideLine returns the index's line for OFCOM's guide, changed the same way.
+func guideLine(changes map[string]string) string {
+	fields := map[string]string{
+		"received":  `"2026-12-04"`,
+		"release":   `"antenna-database-2026-12-04"`,
+		"file":      `"antenna-database_guide_2026-12-04.pdf"`,
+		"sha256":    `"` + originalSum + `"`,
+		"content":   `"guide"`,
+		"reference": `"BAKOM-D-03003501/274"`,
+		"original":  `{"file":"guide.pdf","sha256":"` + originalSum + `"}`,
+	}
+	return deliveryLine(fields, changes)
+}
+
+func deliveryLine(fields, changes map[string]string) string {
+	for name, value := range changes {
+		fields[name] = value
+	}
+	var parts []string
+	for _, name := range []string{"received", "release", "file", "sha256", "content", "reference",
+		"operator", "state", "rows", "columns", "original", "extra"} {
+		if fields[name] != "" {
+			parts = append(parts, `"`+name+`":`+fields[name])
+		}
+	}
+	return "{" + strings.Join(parts, ",") + "}"
+}
+
+func TestParseDeliveriesAcceptsTheLinesOfTheTest(t *testing.T) {
+	files, err := ParseDeliveries([]byte(guideLine(nil) + "\n" + workbookLine(nil) + "\n"))
+	if err != nil || len(files) != 2 {
+		t.Fatalf("got %+v and %v, want two files", files, err)
+	}
+}
+
+func TestParseDeliveriesRefusesWhatItDoesNotExpect(t *testing.T) {
+	type changes = map[string]string
+	tests := []struct {
+		name, index, want string
+	}{
+		{"a line that is not JSON", "not json", "line 1: not a line of the index"},
+		{"two objects on a line", workbookLine(nil) + workbookLine(nil), "more than one JSON object"},
+		{"a field it does not know", workbookLine(changes{"extra": `true`}), `unknown field "extra"`},
+		{"a field of the original it does not know", workbookLine(changes{
+			"original": `{"file":"a.xlsx","sha256":"` + originalSum + `","size":1}`,
+		}), `unknown field "size"`},
+		{"a day that is not one", workbookLine(changes{"received": `"2026-12-32"`}), `unexpected day received "2026-12-32"`},
+		{"no day", workbookLine(changes{"received": ""}), `unexpected day received ""`},
+		{"a release of another day", workbookLine(changes{"release": `"antenna-database-2026-12-05"`}),
+			`unexpected release "antenna-database-2026-12-05" for a file received 2026-12-04`},
+		{"a release that is an address", workbookLine(changes{"release": `"../../evil"`}), `unexpected release "../../evil"`},
+		{"a file that is a path", workbookLine(changes{"file": `"../antenna-database_swisscom_2026-10-12.xlsx"`}),
+			"unexpected file name"},
+		{"a file with a query", workbookLine(changes{"file": `"antenna-database_swisscom_2026-10-12.xlsx?x=1"`}),
+			"unexpected file name"},
+		{"a file on another host", workbookLine(changes{"file": `"//evil.example/antenna-database_swisscom_2026-10-12.xlsx"`}),
+			"unexpected file name"},
+		{"a checksum in capitals", workbookLine(changes{"sha256": `"` + strings.ToUpper(workbookSum) + `"`}),
+			"unexpected checksum"},
+		{"a short checksum", workbookLine(changes{"sha256": `"abc"`}), `unexpected checksum "abc"`},
+		{"no reference", workbookLine(changes{"reference": ""}), `unexpected reference ""`},
+		{"a reference with a line break", workbookLine(changes{"reference": `"BAKOM\nD"`}), "unexpected reference"},
+		{"a reference with spaces around", workbookLine(changes{"reference": `" BAKOM"`}), "unexpected reference"},
+		{"a reference too long", workbookLine(changes{"reference": `"` + strings.Repeat("a", 257) + `"`}),
+			"unexpected reference"},
+		{"no original", workbookLine(changes{"original": ""}), "no original file"},
+		{"an original without a name", workbookLine(changes{"original": `{"sha256":"` + originalSum + `"}`}),
+			`unexpected original file name ""`},
+		{"an original without a checksum", workbookLine(changes{"original": `{"file":"a.xlsx"}`}),
+			`unexpected checksum "" of the original`},
+		{"a content it does not know", workbookLine(changes{"content": `"map"`}), `unexpected content "map"`},
+		{"no content", workbookLine(changes{"content": ""}), `unexpected content ""`},
+		{"a workbook as sent", workbookLine(changes{"sha256": `"` + originalSum + `"`}),
+			"a workbook whose checksum is that of the original"},
+		{"an operator it does not know", workbookLine(changes{"operator": `"upc"`}), `unexpected operator "upc"`},
+		{"no operator", workbookLine(changes{"operator": ""}), "unexpected operator none"},
+		{"no state", workbookLine(changes{"state": ""}), "no state date"},
+		{"a state that is not a day", workbookLine(changes{"state": `"2026-02-30"`}), `unexpected state date "2026-02-30"`},
+		{"a workbook named after another state", workbookLine(changes{"state": `"2026-10-13"`}),
+			`a workbook named "antenna-database_swisscom_2026-10-12.xlsx", not "antenna-database_swisscom_2026-10-13.xlsx"`},
+		{"a workbook named after another operator", workbookLine(changes{"operator": `"salt"`}),
+			`not "antenna-database_salt_2026-10-12.xlsx"`},
+		{"a workbook that is a PDF", workbookLine(changes{"file": `"antenna-database_swisscom_2026-10-12.pdf"`}),
+			`not "antenna-database_swisscom_2026-10-12.xlsx"`},
+		{"no rows", workbookLine(changes{"rows": ""}), "no number of rows"},
+		{"zero rows", workbookLine(changes{"rows": "0"}), "no number of rows"},
+		{"a fraction of a row", workbookLine(changes{"rows": "1.5"}), "not a line of the index"},
+		{"rows as text", workbookLine(changes{"rows": `"12"`}), "not a line of the index"},
+		{"no columns", workbookLine(changes{"columns": ""}), "no columns"},
+		{"an empty list of columns", workbookLine(changes{"columns": "[]"}), "no columns"},
+		{"a column in lower case", workbookLine(changes{"columns": `["a"]`}), `unexpected column "a"`},
+		{"a column of three letters", workbookLine(changes{"columns": `["AAA"]`}), `unexpected column "AAA"`},
+		{"a column twice", workbookLine(changes{"columns": `["C","C"]`}), `column "C" given twice`},
+		{"a guide with an operator", guideLine(changes{"operator": `"swisscom"`}),
+			"a guide with an operator, a state, rows or columns"},
+		{"a guide with rows", guideLine(changes{"rows": "1"}), "a guide with an operator, a state, rows or columns"},
+		{"a guide that is a workbook", guideLine(changes{"file": `"antenna-database_guide_2026-12-04.xlsx"`}),
+			"not a PDF"},
+		{"a guide changed", guideLine(changes{"sha256": `"` + workbookSum + `"`}),
+			"a guide whose checksum is not that of the original"},
+		{
+			"two lines in the wrong order of names",
+			workbookLine(nil) + "\n" + guideLine(nil),
+			"line 2: antenna-database_guide_2026-12-04.pdf received 2026-12-04 comes after " +
+				"antenna-database_swisscom_2026-10-12.xlsx received 2026-12-04",
+		},
+		{
+			"two lines in the wrong order of days",
+			guideLine(changes{
+				"received": `"2026-12-05"`, "release": `"antenna-database-2026-12-05"`,
+				"file": `"antenna-database_guide_2026-12-05.pdf"`,
+			}) + "\n" + guideLine(nil),
+			"line 2: antenna-database_guide_2026-12-04.pdf received 2026-12-04 comes after",
+		},
+		{"a file listed twice", guideLine(nil) + "\n" + guideLine(nil), "line 2: antenna-database_guide_2026-12-04.pdf"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			files, err := ParseDeliveries([]byte(test.index))
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("got %+v and error %v, want an error containing %q", files, err, test.want)
+			}
+		})
+	}
+}
+
+// A later delivery, with Salt's workbook, follows the first one.
+func TestParseDeliveriesReadsALaterDelivery(t *testing.T) {
+	later := workbookLine(map[string]string{
+		"received": `"2027-01-15"`, "release": `"antenna-database-2027-01-15"`,
+		"file": `"antenna-database_salt_2026-12-31.xlsx"`, "operator": `"salt"`, "state": `"2026-12-31"`,
+	})
+	files, err := ParseDeliveries(append(realDeliveries(t), later+"\n"...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(files); n != 4 || files[3].Operator != "salt" || !files[3].State.Equal(day(2026, time.December, 31)) ||
+		files[3].Release != "antenna-database-2027-01-15" {
+		t.Errorf("got %+v, want Salt's workbook last", files)
+	}
+}
+
+func TestClientReadsTheDeliveriesAndAWorkbook(t *testing.T) {
+	workbook := []byte("PK\x03\x04 a workbook")
+	listed := DeliveryFile{
+		Release: "antenna-database-2026-12-04",
+		File:    "antenna-database_swisscom_2026-10-12.xlsx",
+		SHA256:  checksum(workbook),
+		Content: ContentCells,
+	}
+	client := serve(t, map[string][]byte{
+		"/deliveries": realDeliveries(t),
+		"/releases/antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx": workbook,
+	})
+	client.DeliveriesURL = client.IndexURL[:len(client.IndexURL)-len("/index")] + "/deliveries"
+
+	files, err := client.Deliveries(context.Background())
+	if err != nil || len(files) != 3 {
+		t.Fatalf("got %d files and error %v, want 3", len(files), err)
+	}
+	data, err := client.DownloadWorkbook(context.Background(), listed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(data, workbook) {
+		t.Errorf("got %q, want the workbook", data)
+	}
+}
+
+func TestClientRefusesAWorkbookThatIsNotTheOneListed(t *testing.T) {
+	workbook := []byte("PK\x03\x04 a workbook")
+	listed := DeliveryFile{
+		Release: "antenna-database-2026-12-04",
+		File:    "antenna-database_swisscom_2026-10-12.xlsx",
+		SHA256:  checksum(workbook),
+		Content: ContentCells,
+	}
+	path := "/releases/antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx"
+	with := func(change func(*DeliveryFile)) DeliveryFile {
+		file := listed
+		change(&file)
+		return file
+	}
+	tests := []struct {
+		name  string
+		files map[string][]byte
+		file  DeliveryFile
+		want  string
+	}{
+		{
+			name:  "other content",
+			files: map[string][]byte{path: []byte("PK\x03\x04 another workbook")},
+			file:  listed,
+			want: "has checksum " + checksum([]byte("PK\x03\x04 another workbook")) +
+				", and the index says " + listed.SHA256,
+		},
+		{
+			name:  "cut short",
+			files: map[string][]byte{path: workbook[:5]},
+			file:  listed,
+			want:  "has checksum " + checksum(workbook[:5]),
+		},
+		{
+			name:  "missing",
+			files: map[string][]byte{},
+			file:  listed,
+			want:  "answered 404 Not Found",
+		},
+		{
+			name:  "the guide",
+			files: map[string][]byte{path: workbook},
+			file:  with(func(f *DeliveryFile) { f.Content = ContentGuide }),
+			want:  "is not a workbook",
+		},
+		{
+			name:  "a release that would leave the releases",
+			files: map[string][]byte{path: workbook},
+			file:  with(func(f *DeliveryFile) { f.Release = "antenna-database-2026-12-04/../antenna-database-2026-12-04" }),
+			want:  "unexpected file name",
+		},
+		{
+			name:  "a file that is a path",
+			files: map[string][]byte{path: workbook},
+			file:  with(func(f *DeliveryFile) { f.File = "../" + listed.File }),
+			want:  "unexpected file name",
+		},
+		{
+			name:  "a PDF",
+			files: map[string][]byte{path: workbook},
+			file:  with(func(f *DeliveryFile) { f.File = "antenna-database_swisscom_2026-10-12.pdf" }),
+			want:  "unexpected file name",
+		},
+		{
+			name:  "no checksum to compare with",
+			files: map[string][]byte{path: workbook},
+			file:  with(func(f *DeliveryFile) { f.SHA256 = "" }),
+			want:  `unexpected checksum ""`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			client := serve(t, test.files)
+
+			data, err := client.DownloadWorkbook(context.Background(), test.file)
+
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("got %d bytes and error %v, want an error containing %q", len(data), err, test.want)
+			}
+		})
+	}
+}
+
+// A workbook larger than the bound is refused before its checksum is
+// computed, and the download stops there.
+func TestClientStopsAWorkbookAtTheLimit(t *testing.T) {
+	sent := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chunk := make([]byte, 1<<20)
+		for sent <= maxWorkbookBytes+(8<<20) {
+			n, err := w.Write(chunk)
+			sent += n
+			if err != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(server.Close)
+	client := &Client{ReleasesURL: server.URL, HTTP: server.Client()}
+	file := DeliveryFile{
+		Release: "antenna-database-2026-12-04",
+		File:    "antenna-database_swisscom_2026-10-12.xlsx",
+		SHA256:  workbookSum,
+		Content: ContentCells,
+	}
+
+	_, err := client.DownloadWorkbook(context.Background(), file)
+
+	if err == nil || !strings.Contains(err.Error(), "more than 67108864 bytes") {
+		t.Errorf("got %v, want an error about the bound", err)
+	}
+}
+
+func TestClientReportsADeliveriesIndexItCannotRead(t *testing.T) {
+	client := serve(t, map[string][]byte{"/index": []byte("not json\n")})
+	client.DeliveriesURL = client.IndexURL
+	if _, err := client.Deliveries(context.Background()); err == nil ||
+		!strings.Contains(err.Error(), "reading the deliveries' index: line 1") {
+		t.Errorf("an index that is not one: got %v", err)
+	}
+
+	client = serve(t, map[string][]byte{})
+	client.DeliveriesURL = client.IndexURL
+	if _, err := client.Deliveries(context.Background()); err == nil ||
+		!strings.Contains(err.Error(), "answered 404 Not Found") {
+		t.Errorf("a missing index: got %v", err)
+	}
+
+	client.DeliveriesURL = ""
+	if _, err := client.Deliveries(context.Background()); err == nil ||
+		!strings.Contains(err.Error(), "no address given") {
+		t.Errorf("no address: got %v", err)
 	}
 }

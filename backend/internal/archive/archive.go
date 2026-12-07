@@ -1,6 +1,8 @@
-// Package archive reads the daily archive of OFCOM's files, which lives in a
-// repository of its own: an index with one line per snapshot, and each file
-// as OFCOM published it, gzipped, attached to a release.
+// Package archive reads the archive of OFCOM's files, which lives in a
+// repository of its own. For the public file: an index with one line per
+// snapshot, and each file as OFCOM published it, gzipped, attached to a
+// release. For the antenna database: an index with one line per file of each
+// delivery, and the files, attached to one release per delivery.
 //
 // Nothing the archive says is trusted. Every value of the index is checked
 // before it is used, downloads are bounded, and a file is returned only when
@@ -58,9 +60,10 @@ type Snapshot struct {
 
 // Client reads an archive over HTTP.
 type Client struct {
-	// IndexURL is the address of the index. ReleasesURL is the address under
-	// which a file is found at <release>/<file>.
-	IndexURL, ReleasesURL string
+	// IndexURL is the address of the snapshots' index, DeliveriesURL that of
+	// the deliveries' index. ReleasesURL is the address under which a file of
+	// either is found at <release>/<file>.
+	IndexURL, DeliveriesURL, ReleasesURL string
 	// HTTP is the client to use. Its timeout bounds each download.
 	HTTP *http.Client
 }
