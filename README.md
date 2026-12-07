@@ -8,9 +8,9 @@ on OFCOM's open data.
   documented at [swisscoverage.ch/en/api](https://swisscoverage.ch/en/api)
 - **Daily archive:** [swisscoverage-data](https://github.com/mathieumaf/swisscoverage-data)
 
-> **Early development.** The map and the API are online. Now: each
-> operator's cells and bands, from OFCOM's antenna database. See the
-> [roadmap](docs/roadmap.md).
+> **Early development.** The map and the API are online. Now: cells and
+> bands from OFCOM's antenna database, for the operators whose files are in.
+> See the [roadmap](docs/roadmap.md).
 
 ## Why
 

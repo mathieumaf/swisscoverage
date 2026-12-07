@@ -6,30 +6,29 @@ was made is in [decisions.md](decisions.md).
 ## At a glance
 
 Milestones carry names, not version numbers: release-please numbers each
-release from its commit titles ([decision 39](decisions.md)), and 1.0 is the
-stable API ([decision 42](decisions.md)).
+release from the commits ([decision 39](decisions.md#39-releases-by-release-please-one-version)), and 1.0 is the stable API
+([decision 42](decisions.md#42-milestones-have-names-10-is-a-stable-api)).
 
-| When      | Milestone            | Goal                                                            | Steps       |
-| --------- | -------------------- | --------------------------------------------------------------- | ----------- |
-| Done      | **Public map**       | OFCOM's public file on a map, behind a public API               | 1 to 6, 10  |
-| Done      | **Antenna files**    | OFCOM's antenna database documented, archived and parsed        | 11 to 13    |
-| **Now**   | **Cells**            | Each operator's cells, with their bands, in the API and the map | 14, 15      |
-| **Next**  | **History**          | What changed, and statistics over time                          | 8, 9        |
-| **Next**  | **MCP server**       | AI assistants query the same data, cells included               | 7           |
-| **Next**  | **Stable API (1.0)** | The contract becomes a promise                                  | 16          |
-| **Later** | —                    | Estimated coverage, speed tests, community features             | Not planned |
+| When      | Milestone            | Goal                                                              | Steps       |
+| --------- | -------------------- | ----------------------------------------------------------------- | ----------- |
+| Done      | **Public map**       | OFCOM's public file on a map, behind a public API                 | 1 to 6, 10  |
+| Done      | **Antenna files**    | OFCOM's antenna database documented, archived and parsed          | 11 to 13    |
+| **Now**   | **Cells**            | Cells and bands from the files OFCOM sent, in the API and the map | 14, 15      |
+| **Next**  | **History**          | What changed, and statistics over time                            | 8, 9        |
+| **Next**  | **MCP server**       | AI assistants query the same data, cells included                 | 7           |
+| **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
+| **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
 - **Now:** [step 14](#step-14-cells-in-the-database-and-the-api), the cells in
   the database and the API.
 - **Waiting on OFCOM:** Salt's file, Sunrise's six empty columns, and columns
   AB to AG, asked again on 5 Dec 2026. Power (K) and correction factor (W)
   wait for a judgment of the Federal Administrative Court. Details in
-  [data-sources.md](data-sources.md). None of it blocks a milestone: each
-  arrives as a release of its own.
+  [data-sources.md](data-sources.md). None of it blocks a milestone.
 
-A release ships whenever a step changes what users see: the maintainer merges
-release-please's pull request then. The released versions and what each
-holds are in [CHANGELOG.md](../CHANGELOG.md).
+The maintainer merges release-please's pull request when a step changes what
+users see, or when fixes are worth shipping. The released versions and what
+each holds are in [CHANGELOG.md](../CHANGELOG.md).
 
 ## All steps
 
@@ -53,7 +52,7 @@ below is the order of work.
 | 8   | Visible history                       | History       | Planned |
 | 9   | Statistics and downloads              | History       | Planned |
 | 7   | MCP server                            | MCP server    | Planned |
-| 16  | Stable API                            | 1.0           | Planned |
+| 16  | Stable API                            | Stable API    | Planned |
 
 What each finished step added, measured and proved is in its pull requests
 and in [CHANGELOG.md](../CHANGELOG.md).
@@ -121,11 +120,13 @@ two operators out of three, shown without saying so, would mislead.
 ### Step 16. Stable API
 
 - **Adds:** a review of `openapi.json` for anything that should not be
-  promised as it is; a written policy for deprecating a field or an endpoint,
-  with its notice period, on the API page; `Release-As: 1.0.0` in the commit
-  that finishes the step.
-- **Done when:** `v1.0.0` is released, and the API page says what 1.0
-  promises and how a change to it is announced.
+  promised as it is; on the API page, the rule the contract already follows
+  (it may add, never remove or change) and a policy for deprecating a field or
+  an endpoint, with its notice period; `Release-As: 1.0.0` in the step's
+  commit, so that release-please proposes `1.0.0`.
+- **Done when:** the API page says what 1.0 promises and how a change to it
+  is announced. Merging the release pull request that follows releases
+  `v1.0.0`.
 
 ## Later
 
