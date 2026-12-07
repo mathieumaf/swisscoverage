@@ -54,7 +54,8 @@ func registerTiles(humaAPI huma.API, h handlers) {
 			"The header `Attribution` gives the credit for the data, and `Snapshot` the snapshot "+
 			"whose sites the cells were linked to. Before the first snapshot, the answer is 503, "+
 			"as for the other answers that link cells to stations. Below zoom %d, a few tiles "+
-			"are made at once, and the others wait their turn, within the time a request may take.",
+			"are made at once, and the others wait their turn, within the time a request may take: "+
+			"when it is up, the answer is 503.",
 			store.CellTileMinZoom, store.CellTileMaxZoom, store.CellTileMaxZoom,
 			store.CellTileCellsZoom, store.CellTileCellsZoom, store.CellTileCellsZoom),
 		Tags:   []string{"Cells"},

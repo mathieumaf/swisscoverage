@@ -246,7 +246,8 @@ func (d heldTiles) CellTile(_ context.Context, id store.TileID) (store.CellTile,
 
 // Tiles below zoom 12, each of up to the whole country, are made two at a
 // time: a third waits its turn, and is answered 503 when the request's time
-// is up, without reaching the database. Other tiles do not wait.
+// is up, without reaching the database, or made once a turn comes. Other
+// tiles do not wait.
 func TestWideTilesWaitTheirTurn(t *testing.T) {
 	data := heldTiles{started: make(chan store.TileID, 3), release: make(chan struct{})}
 	server := httptest.NewServer(api.New(data, slog.New(slog.DiscardHandler), 300*time.Millisecond))
@@ -267,15 +268,29 @@ func TestWideTilesWaitTheirTurn(t *testing.T) {
 		go func() { held <- get(path) }()
 	}
 	for range 2 {
-		<-data.started
+		select {
+		case <-data.started:
+		case status := <-held:
+			t.Fatalf("a tile answered %d before it was begun", status)
+		case <-time.After(5 * time.Second):
+			t.Fatal("the two tiles were not begun")
+		}
 	}
 	wantEqual(t, "a third, once its time is up", get("/v1/cells/tiles/8/134/89"), http.StatusServiceUnavailable)
 	wantEqual(t, "tiles begun", len(data.started), 0)
 	wantEqual(t, "a tile of zoom 12", get("/v1/cells/tiles/12/2134/1431"), http.StatusOK)
 
+	// One more waits, and is made once the two are done, within its time.
+	waiting := make(chan int, 1)
+	go func() { waiting <- get("/v1/cells/tiles/7/66/45") }()
+	select {
+	case status := <-waiting:
+		t.Fatalf("a tile waiting its turn answered %d at once", status)
+	case <-time.After(100 * time.Millisecond):
+	}
 	close(data.release)
 	for range 2 {
 		wantEqual(t, "the two held", <-held, http.StatusOK)
 	}
-	wantEqual(t, "then another", get("/v1/cells/tiles/8/134/89"), http.StatusOK)
+	wantEqual(t, "the one waiting", <-waiting, http.StatusOK)
 }
