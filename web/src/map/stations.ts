@@ -29,6 +29,8 @@ export type PowerClass =
   components["schemas"]["StationProperties"]["powerClass"];
 export type Technology =
   components["schemas"]["StationProperties"]["technologies"][number];
+// The bands of the cells (decision 49), which the public file does not give.
+export type Band = NonNullable<components["schemas"]["StationCell"]["band"]>;
 
 // What the map keeps of a station: its identifier, to open its sheet, its
 // label, to list it among others at the same place, and its operator, to

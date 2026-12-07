@@ -204,6 +204,11 @@ save folder, are removed before archiving ([decision 41](decisions.md)) and
 never published. Check every new column and delivery for personal data before
 publishing it.
 
+Its credit shows wherever cells do: under a station's cells on its page, and
+in the map's attribution while the map draws them, there as "Cells: Federal
+Office of Communications OFCOM, antenna database, obtained under the Freedom
+of Information Act", in the visitor's language, beside the public file's own.
+
 ### How a delivery is archived
 
 - The maintainer runs `scripts/delivery.sh` of `swisscoverage-data` on each

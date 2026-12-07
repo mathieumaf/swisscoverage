@@ -1,4 +1,5 @@
 import type {
+  Band,
   Kind,
   Operator,
   PowerClass,
@@ -20,6 +21,16 @@ const technologyOrder: Record<Technology, number> = {
   "3G": 1,
   "4G": 2,
   "5G": 3,
+};
+const bandOrder: Record<Band, number> = {
+  "700": 0,
+  "800": 1,
+  "900": 2,
+  "1400": 3,
+  "1800": 4,
+  "2100": 5,
+  "2600": 6,
+  "3600": 7,
 };
 const kindOrder: Record<Kind, number> = {
   outdoor: 0,
@@ -43,15 +54,19 @@ function ordered<T extends string>(order: Record<T, number>): T[] {
 
 export const operators = ordered(operatorOrder);
 export const technologies = ordered(technologyOrder);
+export const bands = ordered(bandOrder);
 export const kinds = ordered(kindOrder);
 export const powerClasses = ordered(powerClassOrder);
 
 // What the visitor chose to see: the values kept in each vocabulary. A
 // station shows when its operator, its kind and its power class are kept,
 // and at least one of its technologies is, unless every technology is kept.
+// The public file gives no band: the bands filter the cells only
+// (./cellLayers.ts), as the operators and the technologies do too.
 export interface Filters {
   operators: Set<Operator>;
   technologies: Set<Technology>;
+  bands: Set<Band>;
   kinds: Set<Kind>;
   powerClasses: Set<PowerClass>;
 }
@@ -60,6 +75,7 @@ export function allFilters(): Filters {
   return {
     operators: new Set(operators),
     technologies: new Set(technologies),
+    bands: new Set(bands),
     kinds: new Set(kinds),
     powerClasses: new Set(powerClasses),
   };
@@ -115,6 +131,7 @@ export function including(filters: Filters, station: Station): Filters {
       : new Set([...kept, ...known]);
   }
   return {
+    ...filters,
     operators: widen(filters.operators, operators, [station.operator]),
     kinds: widen(filters.kinds, kinds, [station.kind]),
     powerClasses: widen(filters.powerClasses, powerClasses, [
@@ -158,6 +175,7 @@ export function hasMapPosition(hash: string): boolean {
 const parameters = {
   operators: ["operator", operators],
   technologies: ["technology", technologies],
+  bands: ["band", bands],
   kinds: ["kind", kinds],
   powerClasses: ["power", powerClasses],
 } as const;

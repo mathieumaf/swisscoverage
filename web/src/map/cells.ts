@@ -131,7 +131,7 @@ function word(locale: Locale, prefix: string, value: string): string {
   return Object.hasOwn(en, key) ? translator(locale)(key as MessageKey) : value;
 }
 
-function filesText(locale: Locale, latest: OperatorFile[]): FilesText {
+export function filesText(locale: Locale, latest: OperatorFile[]): FilesText {
   const t = translator(locale);
   const loaded: string[] = [];
   const missing: string[] = [];

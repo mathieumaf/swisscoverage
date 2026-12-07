@@ -246,4 +246,27 @@ export const de: Messages = {
   "direction.sw": "SW",
   "direction.w": "W",
   "direction.nw": "NW",
+  "filters.band": "Band",
+  "mapCells.title": "Zellen",
+  "mapCells.loading": "Die Antennendateien werden geladen…",
+  "mapCells.zoomIn":
+    "Vergrössern Sie die Karte, um die Zellen der Antennendateien zu sehen.",
+  "mapCells.positions":
+    "Zellen an einem Ort: je mehr Zellen, desto grösser der Kreis.",
+  "mapCells.zoomForBeams":
+    "Vergrössern Sie die Karte, um zu sehen, wohin jede Antenne zeigt.",
+  "mapCells.beams":
+    "Ein Strahl pro Zelle, in Richtung ihrer Antenne, nach Band: je tiefer das Band, desto länger der Strahl.",
+  "mapCells.noStation":
+    "Hohl: Zellen, die zu keinem Standort der öffentlichen Datei gehören.",
+  "mapCells.noAzimuth": "Punkt: Richtung nicht angegeben.",
+  "mapCells.noBand": "In keinem Band",
+  "mapCells.approximate":
+    "In diesem Massstab können Band und Technologie eines Ortes zu zwei verschiedenen Zellen gehören: vergrössern Sie die Karte, um nur die Zellen zu sehen, die beides haben.",
+  "mapCells.missing":
+    "Noch keine Antennendatei von {operators}: diese Zellen fehlen auf der Karte.",
+  "mapCells.missingShort": "Keine Datei von {operators}",
+  "mapCells.error": "Die Zellen können zurzeit nicht geladen werden.",
+  "mapCells.attribution":
+    "Zellen: Bundesamt für Kommunikation BAKOM, Antennendatenbank, erhalten gestützt auf das Öffentlichkeitsgesetz",
 };

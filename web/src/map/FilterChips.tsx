@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Locale } from "../i18n/locales";
 import type { MessageKey } from "../i18n/messages/en";
 import { translator } from "../i18n/translate";
+import { bandColors } from "./cellLayers";
 import {
   allFilters,
+  bands,
   type Filters,
   kinds,
   operators,
@@ -86,6 +88,12 @@ export function FilterChips({ locale, filters, onFilters }: Props) {
       label: (value) => value,
     },
     {
+      key: "bands",
+      title: "filters.band",
+      values: bands,
+      label: (value) => `${value} MHz`,
+    },
+    {
       key: "kinds",
       title: "filters.kind",
       values: kinds,
@@ -124,7 +132,7 @@ export function FilterChips({ locale, filters, onFilters }: Props) {
       ref={root}
       className="pointer-events-none absolute top-4 right-[18.5rem] left-[26.25rem] z-[4] max-[64rem]:top-[4.25rem] max-[64rem]:right-[4.5rem] phone:right-0 phone:left-0"
     >
-      <ul className="pointer-events-auto flex w-fit max-w-full flex-wrap gap-2 p-1 phone:flex-nowrap phone:overflow-x-auto phone:px-3 [scrollbar-width:none]">
+      <ul className="pointer-events-auto flex w-fit max-w-full flex-wrap gap-2 p-1 max-[64rem]:flex-nowrap max-[64rem]:overflow-x-auto phone:px-3 [scrollbar-width:thin] phone:[scrollbar-width:none]">
         {groups.map((group) => {
           const values = kept(group.key);
           const full = values.size === group.values.length;
@@ -246,6 +254,15 @@ export function FilterChips({ locale, filters, onFilters }: Props) {
                             operatorColors[
                               value as keyof typeof operatorColors
                             ],
+                        }}
+                      />
+                    )}
+                    {current.key === "bands" && (
+                      <span
+                        className={operatorDot}
+                        style={{
+                          background:
+                            bandColors[value as keyof typeof bandColors],
                         }}
                       />
                     )}

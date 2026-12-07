@@ -405,6 +405,10 @@ address on `/v1/`.
 - **Why:** the site stays reachable without Cloudflare. Caching the API waits
   for measurements.
 - **Revisit when:** measurements show the cluster would gain from the cache.
+- **Tiles:** the cells' tiles are left out of the rate limit, and cached as
+  their `Cache-Control` says
+  ([decision 49](#49-cells-tiles-a-point-per-cell-then-per-position)). (Added
+  7 Dec 2026.)
 
 ### 33. Let's Encrypt at the origin, Full (strict)
 
@@ -830,7 +834,8 @@ the map shows its stations, clustered up to zoom 8.
   path has no file extension, so Cloudflare caches no tile. Before the map
   calls them, the maintainer leaves `/v1/cells/tiles/` out of that rate limit
   and lets Cloudflare cache it as its `Cache-Control` says, and
-  `deploy/cluster/README.md` says so.
+  `deploy/cluster/README.md` says so. Done on 7 Dec 2026, before the map
+  called them. (Added 7 Dec 2026.)
 - **Instead of:** one feature per azimuth or per site and band (fewer
   features, but it groups rows the file does not group); tiles from zoom 0
   (Switzerland is in one tile up to zoom 6); `.mvt` at the end of the path
