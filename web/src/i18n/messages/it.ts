@@ -192,16 +192,16 @@ export const it: Messages = {
   "cells.source":
     "Fonte: Ufficio federale delle comunicazioni UFCOM, banca dati delle antenne, ottenuta in virtù della legge sulla trasparenza",
   "cells.linked":
-    "Una cella appartiene a un impianto quando ne porta il codice e si trova a non più di 100 m da esso, tra i siti pubblicati il {date}.",
+    "Ogni cella è collegata al sito più vicino del suo operatore che ne porta il codice, entro 100 m, tra i siti pubblicati il {date}.",
   "cells.filesLoaded": "File delle antenne disponibili: {files}.",
   "cells.filesMissing":
     "Nessun file finora: {operators}. Queste celle mancano ovunque su questo sito.",
   "cells.noFile":
-    "L’UFCOM non ha ancora inviato il file delle antenne di {operator}: le celle di questo impianto non possono essere mostrate.",
+    "Il sito non ha ancora un file delle antenne di {operator}: le celle di questo impianto non possono essere mostrate.",
   "cells.notRequested":
     "I file delle antenne sono richiesti all’UFCOM solo per Swisscom, Sunrise e Salt: le celle di questo impianto non sono disponibili.",
   "cells.none":
-    "Il file di {operator} non contiene alcuna cella di questo impianto.",
+    "Nessuna cella del file di {operator} è collegata a questo impianto.",
   "cells.notPublished":
     "Le celle sono collegate solo ai siti degli ultimi dati pubblicati, e questo impianto non ne fa più parte.",
   "cells.unavailable": "Le celle non possono essere caricate al momento.",

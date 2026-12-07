@@ -86,8 +86,6 @@ export type CellsView =
       total: number;
     };
 
-const fileOperators: readonly string[] = ["swisscom", "sunrise", "salt"];
-
 // What the page shows of a station's cells, from the API's answer, or its
 // absence when the request failed.
 export function cellsView(
@@ -109,12 +107,14 @@ export function cellsView(
       total: list.total,
     };
   }
-  if (!fileOperators.includes(station.operator)) {
+  // latestFiles names every operator whose files the project requests.
+  const entry = list.latestFiles.find(
+    (one) => one.operator === station.operator,
+  );
+  if (entry === undefined) {
     return { type: "notRequested", files };
   }
-  const file = list.latestFiles.find(
-    (entry) => entry.operator === station.operator,
-  )?.file;
+  const file = entry.file;
   if (file == null) {
     return { type: "noFile", files };
   }
@@ -258,7 +258,8 @@ const otherFields: {
   },
   {
     label: "sheet.kind",
-    value: (locale, cell) => word(locale, "kind", cell.kind),
+    value: (locale, cell) =>
+      cell.kind === "unknown" ? undefined : word(locale, "kind", cell.kind),
   },
   {
     label: "cells.row",
@@ -342,15 +343,16 @@ function describeCell(locale: Locale, cell: StationCell): CellText {
 const technologyOrder = ["5G", "4G", "3G", "2G"];
 
 // The order of groups: the newest technology first, then the lowest band; a
-// value not given last.
+// value the site does not know yet after those, and one not given last.
 function rank(cell: StationCell): [number, number] {
+  const known =
+    cell.technology === null ? -1 : technologyOrder.indexOf(cell.technology);
   const technology =
-    cell.technology === null
-      ? technologyOrder.length
-      : technologyOrder.indexOf(cell.technology);
-  const band =
-    cell.band === null ? Number.POSITIVE_INFINITY : Number(cell.band);
-  return [technology, band];
+    known !== -1
+      ? known
+      : technologyOrder.length + (cell.technology === null ? 1 : 0);
+  const band = Number(cell.band ?? Number.NaN);
+  return [technology, Number.isNaN(band) ? Number.POSITIVE_INFINITY : band];
 }
 
 function groupTitle(locale: Locale, cell: StationCell): string {
@@ -374,7 +376,7 @@ export function describeCells(
   const differing: typeof otherFields = [];
   for (const field of otherFields) {
     const given = cells.map((cell) => field.value(locale, cell));
-    const values = new Set(given.map((value) => value ?? unknown));
+    const values = new Set(given);
     const [only] = values;
     if (given.every((value) => value === undefined)) {
       blank.push(field.label);
@@ -391,6 +393,10 @@ export function describeCells(
     return (
       ta - tb ||
       ba - bb ||
+      // Values of the same rank, such as two the site does not know yet,
+      // stay apart, so that each group is one run of cells.
+      (a.technology ?? "").localeCompare(b.technology ?? "") ||
+      (a.band ?? "").localeCompare(b.band ?? "") ||
       (a.azimuth ?? Number.POSITIVE_INFINITY) -
         (b.azimuth ?? Number.POSITIVE_INFINITY) ||
       a.code.localeCompare(b.code) ||

@@ -193,15 +193,16 @@ export const de: Messages = {
   "cells.source":
     "Quelle: Bundesamt für Kommunikation BAKOM, Antennendatenbank, erhalten gestützt auf das Öffentlichkeitsgesetz",
   "cells.linked":
-    "Eine Zelle gehört zu einer Anlage, wenn sie deren Code trägt und höchstens 100 m von ihr entfernt ist, unter den am {date} veröffentlichten Standorten.",
+    "Jede Zelle wird dem nächsten Standort ihres Betreibers mit ihrem Code zugeordnet, höchstens 100 m entfernt, unter den am {date} veröffentlichten Standorten.",
   "cells.filesLoaded": "Vorhandene Antennendateien: {files}.",
   "cells.filesMissing":
     "Noch keine Datei: {operators}. Diese Zellen fehlen überall auf dieser Website.",
   "cells.noFile":
-    "Das BAKOM hat die Antennendatei von {operator} noch nicht geschickt: Die Zellen dieser Anlage können nicht angezeigt werden.",
+    "Die Website hat noch keine Antennendatei von {operator}: Die Zellen dieser Anlage können nicht angezeigt werden.",
   "cells.notRequested":
     "Antennendateien werden beim BAKOM nur für Swisscom, Sunrise und Salt angefragt: Die Zellen dieser Anlage sind nicht verfügbar.",
-  "cells.none": "Die Datei von {operator} enthält keine Zelle dieser Anlage.",
+  "cells.none":
+    "Keine Zelle aus der Datei von {operator} ist dieser Anlage zugeordnet.",
   "cells.notPublished":
     "Zellen werden nur den Standorten der neuesten veröffentlichten Daten zugeordnet, und diese Anlage gehört nicht mehr dazu.",
   "cells.unavailable": "Die Zellen können gerade nicht geladen werden.",

@@ -1,6 +1,11 @@
 ---
 import { api } from "../../../api/server";
-import { formatDate, formatList, isLocale } from "../../../i18n/locales";
+import {
+  formatDate,
+  formatList,
+  formatNumber,
+  isLocale,
+} from "../../../i18n/locales";
 import { translator } from "../../../i18n/translate";
 import Base from "../../../layouts/Base.astro";
 import {
@@ -53,13 +58,17 @@ const periodLimit = 1000;
 
 // The station and its cells are asked for at once. The cells are a part of
 // the page: when they fail, the page still shows the station, and says so.
+// Each call is in its own function, so that a client that cannot be made,
+// such as from a wrong address, fails as a request does.
 const [stationAnswer, cellsAnswer] = await Promise.allSettled([
-  api().GET("/v1/stations/{id}", {
-    params: { path: { id }, query: { limit: periodLimit } },
-  }),
-  api().GET("/v1/stations/{id}/cells", {
-    params: { path: { id }, query: { limit: cellLimit } },
-  }),
+  (async () =>
+    api().GET("/v1/stations/{id}", {
+      params: { path: { id }, query: { limit: periodLimit } },
+    }))(),
+  (async () =>
+    api().GET("/v1/stations/{id}/cells", {
+      params: { path: { id }, query: { limit: cellLimit } },
+    }))(),
 ]);
 
 let station: StationHistory | undefined;
@@ -449,8 +458,8 @@ const entries =
                     {cells.total > cells.shown && (
                       <p class="mt-4 font-semibold">
                         {t("cells.truncated", {
-                          shown: String(cells.shown),
-                          total: String(cells.total),
+                          shown: formatNumber(locale, cells.shown),
+                          total: formatNumber(locale, cells.total),
                         })}
                       </p>
                     )}

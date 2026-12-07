@@ -197,16 +197,16 @@ export const fr: Messages = {
   "cells.source":
     "Source : Office fédéral de la communication OFCOM, banque de données des antennes, obtenue en vertu de la loi sur la transparence",
   "cells.linked":
-    "Une cellule appartient à une station quand elle porte son code et se trouve à 100 m d’elle au plus, parmi les sites publiés le {date}.",
+    "Chaque cellule est rattachée au site le plus proche de son opérateur qui porte son code, à 100 m au plus, parmi les sites publiés le {date}.",
   "cells.filesLoaded": "Fichiers d’antennes disponibles : {files}.",
   "cells.filesMissing":
     "Pas encore de fichier : {operators}. Ces cellules ne sont montrées nulle part sur ce site.",
   "cells.noFile":
-    "L’OFCOM n’a pas encore envoyé le fichier d’antennes de {operator} : les cellules de cette station ne peuvent pas être montrées.",
+    "Le site n’a pas encore de fichier d’antennes de {operator} : les cellules de cette station ne peuvent pas être montrées.",
   "cells.notRequested":
     "Les fichiers d’antennes sont demandés à l’OFCOM pour Swisscom, Sunrise et Salt seulement : les cellules de cette station ne sont pas disponibles.",
   "cells.none":
-    "Le fichier de {operator} ne contient aucune cellule de cette station.",
+    "Aucune cellule du fichier de {operator} n’est rattachée à cette station.",
   "cells.notPublished":
     "Les cellules ne sont rattachées qu’aux sites des dernières données publiées, et cette station n’en fait plus partie.",
   "cells.unavailable":

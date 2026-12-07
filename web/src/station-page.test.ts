@@ -523,7 +523,7 @@ describe("the cells of a station", () => {
     );
     expect(status).toBe(200);
     expect(text).toContain(
-      "L’OFCOM n’a pas encore envoyé le fichier d’antennes de Salt",
+      "Le site n’a pas encore de fichier d’antennes de Salt",
     );
     expect(text).toContain("Pas encore de fichier : Salt.");
     expect(text).toContain("Swisscom (état au 12 octobre 2026)");
@@ -538,7 +538,7 @@ describe("the cells of a station", () => {
     );
     expect(status).toBe(200);
     expect(text).toContain(
-      "Die Datei von Sunrise enthält keine Zelle dieser Anlage.",
+      "Keine Zelle aus der Datei von Sunrise ist dieser Anlage zugeordnet.",
     );
     expect(text).toContain(
       "Aus der Datei von Sunrise, Stand 2. September 2026, vom BAKOM erhalten am 4. Dezember 2026.",

@@ -191,15 +191,15 @@ export const en = {
   "cells.source":
     "Source: Federal Office of Communications OFCOM, antenna database, obtained under the Freedom of Information Act",
   "cells.linked":
-    "A cell belongs to a station when it carries its code and stands within 100 m of it, among the sites published on {date}.",
+    "Each cell is linked to the nearest site of its operator that has its code, within 100 m, among the sites published on {date}.",
   "cells.filesLoaded": "Antenna files in: {files}.",
   "cells.filesMissing":
     "No file yet: {operators}. Their cells are shown nowhere on this site.",
   "cells.noFile":
-    "OFCOM has not sent {operator}'s antenna file yet: this station's cells cannot be shown.",
+    "The site has no antenna file from {operator} yet: this station's cells cannot be shown.",
   "cells.notRequested":
     "Antenna files are requested from OFCOM for Swisscom, Sunrise and Salt only: this station's cells are not available.",
-  "cells.none": "{operator}'s file lists no cell for this station.",
+  "cells.none": "No cell of {operator}'s file is linked to this station.",
   "cells.notPublished":
     "Cells are linked only to the sites of the latest published data, and this station is no longer among them.",
   "cells.unavailable": "The cells cannot be loaded right now.",

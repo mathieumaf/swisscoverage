@@ -176,6 +176,32 @@ describe("describeCells", () => {
     });
   });
 
+  test("keeps each group whole, values the site does not know yet after the others", () => {
+    const later = (technology: string, azimuth: number) => ({
+      ...cell,
+      technology: technology as StationCell["technology"],
+      azimuth,
+    });
+    const { groups } = describeCells("en", [
+      later("7G", 10),
+      later("6G", 20),
+      later("7G", 30),
+      { ...cell, technology: null },
+      cell,
+    ]);
+    expect(groups.map((group) => group.title)).toEqual([
+      "5G · 700 MHz",
+      "6G · 700 MHz",
+      "7G · 700 MHz",
+      "Technology not stated · 700 MHz",
+    ]);
+  });
+
+  test("counts a kind not given as not stated", () => {
+    const { blank } = describeCells("en", [{ ...cell, kind: "unknown" }]);
+    expect(blank).toContain("sheet.kind");
+  });
+
   test("says why no data sheet is required", () => {
     const { groups } = describeCells("fr", [
       { ...cell, dataSheetDate: null, dataSheetExemption: "tunnel" },
