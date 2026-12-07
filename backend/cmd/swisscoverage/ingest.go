@@ -95,10 +95,12 @@ func runIngest(
 	if status, ok := parseArgs(flags, args, 0); !ok {
 		return status
 	}
-	// Without a value, nothing is allowed: no snapshot has the zero time,
-	// and no workbook an empty checksum.
+	// Without a value, or with an empty one, nothing is allowed.
 	var allowDrop allowances
 	for _, value := range allowed {
+		if value == "" {
+			continue
+		}
 		if err := allowDrop.parse(value); err != nil {
 			fmt.Fprintf(stderr, "swisscoverage ingest: %s\n", printable(err.Error()))
 			return 2
@@ -152,9 +154,6 @@ func ingest(
 	}
 
 	snapshots := ingestSnapshots(ctx, database, source, allowDrop.snapshots, stdout, stderr)
-	if ctx.Err() != nil {
-		return snapshots
-	}
 	workbooks := ingestWorkbooks(ctx, database, source, allowDrop.workbooks, time.Now(), stdout, stderr)
 	return errors.Join(snapshots, workbooks)
 }
@@ -232,7 +231,7 @@ func ingestSnapshots(
 		fmt.Fprintf(stdout, "%s: %d sites, %d appeared, %d disappeared, %d changed, %d warnings\n",
 			published, sites, result.Appeared, result.Disappeared, result.Changed,
 			len(parsed.Warnings)+len(result.Duplicates))
-		printWarnings(stderr, published, parsed.Warnings, result.Duplicates)
+		printWarnings(stderr, published, parsed.Warnings, result.Duplicates, 0)
 	}
 	fmt.Fprintf(stdout, "Loaded %s. The database holds the %s of the archive.\n",
 		count(loadedNow, "snapshot"), count(len(index), "snapshot"))
@@ -316,9 +315,10 @@ func ingestWorkbooks(
 		}
 		loadedNow++
 
+		listed, unlisted := antennaWarnings(parsed)
 		fmt.Fprintf(stdout, "%s: %d rows, %d cells, %d warnings\n",
-			name, file.Rows, file.Cells, len(parsed.Warnings))
-		printWarnings(stderr, name, parsed.Warnings, nil)
+			name, file.Rows, file.Cells, len(listed)+unlisted)
+		printWarnings(stderr, name, listed, nil, unlisted)
 	}
 	fmt.Fprintf(stdout, "Loaded %s. The database holds %s of the antenna database.\n",
 		count(loadedNow, "workbook"), count(len(held)+loadedNow+byAnother, "workbook"))
@@ -365,18 +365,18 @@ func pendingSnapshots(index []archive.Snapshot, loaded []store.Snapshot) ([]arch
 
 // printWarnings reports what the parser did not recognise in a snapshot or a
 // workbook, and the sites a snapshot contains twice, each after the name of
-// what it is about.
-func printWarnings(stderr io.Writer, name string, warnings, duplicates []string) {
+// what it is about. unlisted counts the warnings the parser left out of its
+// list.
+func printWarnings(stderr io.Writer, name string, warnings, duplicates []string, unlisted int) {
 	all := make([]string, 0, len(warnings)+len(duplicates))
 	all = append(all, warnings...)
 	for _, duplicate := range duplicates {
 		all = append(all, duplicate+": published more than once, the first is kept")
 	}
-	for number, warning := range all {
-		if number == printedWarnings {
-			fmt.Fprintf(stderr, "%s: and %d more warnings\n", name, len(all)-printedWarnings)
-			break
-		}
+	for _, warning := range all[:min(len(all), printedWarnings)] {
 		fmt.Fprintf(stderr, "%s: warning: %s\n", name, printable(warning))
+	}
+	if more := len(all) - min(len(all), printedWarnings) + unlisted; more > 0 {
+		fmt.Fprintf(stderr, "%s: and %d more warnings\n", name, more)
 	}
 }

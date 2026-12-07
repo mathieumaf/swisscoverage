@@ -132,14 +132,17 @@ func cellCounts(t *testing.T, address string) string {
 	return strings.Join(counts[0], " ")
 }
 
+// The import runs as swisscoverage_ingest, which may add rows and end
+// periods, and nothing else: that is enough for snapshots and workbooks.
 func TestIngestLoadsTheWorkbooks(t *testing.T) {
 	address := migrated(t)
+	ingest := asRole(t, address, "swisscoverage_ingest")
 	archive := newArchive(t)
 	archive.add(23, sampleWith(t, unchanged))
 	archive.addWorkbook("sunrise", "2026-09-02", "2026-10-20", sampleWorkbook(t, "sunrise", nil))
 	archive.addWorkbook("swisscom", "2026-10-12", "2026-10-20", sampleWorkbook(t, "swisscom", nil))
 
-	stdout, stderr, status := callWith(t, address, archive.arguments()...)
+	stdout, stderr, status := callWith(t, ingest, archive.arguments()...)
 
 	const want = `2026-10-23T22:01:35Z: 9 sites, 9 appeared, 0 disappeared, 0 changed, 0 warnings
 Loaded 1 snapshot. The database holds the 1 snapshot of the archive.
@@ -155,7 +158,7 @@ Loaded 2 workbooks. The database holds 2 workbooks of the antenna database.
 	}
 
 	// Running it again changes nothing.
-	stdout, stderr, status = callWith(t, address, archive.arguments()...)
+	stdout, stderr, status = callWith(t, ingest, archive.arguments()...)
 	const nothing = "Nothing to load: the database holds the 1 snapshot of the archive.\n" +
 		"Nothing to load: the database holds 2 workbooks of the antenna database.\n"
 	if stdout != nothing || stderr != "" || status != 0 {
@@ -170,7 +173,7 @@ Loaded 2 workbooks. The database holds 2 workbooks of the antenna database.
 	// each operator's in the order of its states.
 	archive.addWorkbook("sunrise", "2026-08-01", "2026-10-21", sampleWorkbook(t, "sunrise", rowsUpTo(11)))
 	archive.addWorkbook("swisscom", "2026-10-15", "2026-10-21", sampleWorkbook(t, "swisscom", rowsUpTo(14)))
-	stdout, stderr, status = callWith(t, address, archive.arguments()...)
+	stdout, stderr, status = callWith(t, ingest, archive.arguments()...)
 	const wantLater = `Nothing to load: the database holds the 1 snapshot of the archive.
 antenna-database-2026-10-21/antenna-database_sunrise_2026-08-01.xlsx: 10 rows, 10 cells, 0 warnings
 antenna-database-2026-10-21/antenna-database_swisscom_2026-10-15.xlsx: 13 rows, 13 cells, 0 warnings
@@ -278,8 +281,13 @@ func TestIngestChecksAllowDrop(t *testing.T) {
 			t.Errorf("-allow-drop %q: got status %d and stderr %q", value, status, stderr)
 		}
 	}
+	// An empty value allows nothing, as before.
+	_, stderr, status := call(t, "", append(archive.arguments(), "-allow-drop", "")...)
+	if status != 1 || !strings.Contains(stderr, "DATABASE_URL is not set") {
+		t.Errorf("an empty value: got status %d and stderr %q, want it to go on to the database", status, stderr)
+	}
 	// A value that cannot be printed as it is is written out.
-	_, stderr, status := call(t, "", append(archive.arguments(), "-allow-drop", "\x1b[2J")...)
+	_, stderr, status = call(t, "", append(archive.arguments(), "-allow-drop", "\x1b[2J")...)
 	if status != 2 {
 		t.Errorf("a control character: got status %d", status)
 	}
@@ -298,31 +306,6 @@ func asRole(t *testing.T, address, role string) string {
 	// The driver reads %20 as a space, and + as itself.
 	parsed.RawQuery = strings.ReplaceAll(values.Encode(), "+", "%20")
 	return parsed.String()
-}
-
-// The import runs as swisscoverage_ingest, which may add rows and end
-// periods, and nothing else: that is enough for snapshots and workbooks.
-func TestIngestAsTheImportsRole(t *testing.T) {
-	address := migrated(t)
-	archive := newArchive(t)
-	archive.add(23, sampleWith(t, unchanged))
-	archive.addWorkbook("sunrise", "2026-09-02", "2026-10-20", sampleWorkbook(t, "sunrise", nil))
-	archive.addWorkbook("swisscom", "2026-10-12", "2026-10-20", sampleWorkbook(t, "swisscom", nil))
-	ingest := asRole(t, address, "swisscoverage_ingest")
-
-	stdout, stderr, status := callWith(t, ingest, archive.arguments()...)
-	if status != 0 || stderr != "" ||
-		!strings.HasSuffix(stdout, "Loaded 2 workbooks. The database holds 2 workbooks of the antenna database.\n") {
-		t.Errorf("got status %d, stderr %q and output:\n%s", status, stderr, stdout)
-	}
-	stdout, stderr, status = callWith(t, ingest, archive.arguments()...)
-	if status != 0 || stderr != "" ||
-		!strings.HasSuffix(stdout, "Nothing to load: the database holds 2 workbooks of the antenna database.\n") {
-		t.Errorf("second run: got status %d, stderr %q and output:\n%s", status, stderr, stdout)
-	}
-	if got := cellCounts(t, address); got != "2 45" {
-		t.Errorf("got %s files and cells, want 2 files and their 45 cells", got)
-	}
 }
 
 // Two runs at once: the one that finds a workbook loaded by the other while

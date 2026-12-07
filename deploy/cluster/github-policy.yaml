@@ -158,8 +158,9 @@ spec:
     # The arguments and the environment the chart gives, and no other: an
     # import from another archive, or a database at another address or
     # without TLS, would publish what an attacker chose, or send the owner's
-    # password away. kind's archive is the only other one, inside its own
-    # cluster, where no such namespace can be created from this account.
+    # password away. kind's archive is the only other one, with its two
+    # indexes, inside its own cluster, where no such namespace can be created
+    # from this account.
     - expression: >-
         variables.pod == null ||
         variables.pod.containers.all(c,
@@ -171,6 +172,7 @@ spec:
               c.args == ['ingest'] ||
               c.args == ['ingest',
                 '-index', 'http://archive.archive.svc:8080/index.ndjson',
+                '-deliveries', 'http://archive.archive.svc:8080/deliveries.ndjson',
                 '-releases', 'http://archive.archive.svc:8080/releases'])))
       message: A workload of GitHub's access runs one of the programs as the chart does, with the archive it names.
     - expression: >-
