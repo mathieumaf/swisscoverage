@@ -1,8 +1,15 @@
 ---
 import { api } from "../../../api/server";
-import { formatDate, isLocale } from "../../../i18n/locales";
+import { formatDate, formatList, isLocale } from "../../../i18n/locales";
 import { translator } from "../../../i18n/translate";
 import Base from "../../../layouts/Base.astro";
+import {
+  cellCount,
+  cellLimit,
+  cellsView,
+  type StationCellList,
+  sourceText,
+} from "../../../map/cells";
 import {
   describePeriod,
   history,
@@ -20,9 +27,10 @@ import {
   stationOnMapPath,
 } from "../../../map/stations";
 
-// The page of one station (decision 24): what OFCOM publishes of it, and what
-// changed since the archive began, rendered by the server from
-// GET /v1/stations/{id}.
+// The page of one station (decision 24): what OFCOM publishes of it, what
+// changed since the archive began, and its cells in OFCOM's antenna database,
+// rendered by the server from GET /v1/stations/{id} and
+// GET /v1/stations/{id}/cells.
 
 const { lang } = Astro.params;
 if (!isLocale(lang)) {
@@ -43,11 +51,23 @@ const date = (value: string) => formatDate(locale, new Date(value));
 // Every period the API keeps for the station, up to the most it gives at once.
 const periodLimit = 1000;
 
+// The station and its cells are asked for at once. The cells are a part of
+// the page: when they fail, the page still shows the station, and says so.
+const [stationAnswer, cellsAnswer] = await Promise.allSettled([
+  api().GET("/v1/stations/{id}", {
+    params: { path: { id }, query: { limit: periodLimit } },
+  }),
+  api().GET("/v1/stations/{id}/cells", {
+    params: { path: { id }, query: { limit: cellLimit } },
+  }),
+]);
+
 let station: StationHistory | undefined;
 try {
-  const { data, response } = await api().GET("/v1/stations/{id}", {
-    params: { path: { id }, query: { limit: periodLimit } },
-  });
+  if (stationAnswer.status === "rejected") {
+    throw stationAnswer.reason;
+  }
+  const { data, response } = stationAnswer.value;
   if (response.status === 404) {
     return Astro.rewrite("/404");
   }
@@ -59,6 +79,25 @@ try {
   console.error("Reading the station from the API failed:", cause);
   Astro.response.status = 503;
 }
+
+let cellList: StationCellList | undefined;
+if (station !== undefined) {
+  try {
+    if (cellsAnswer.status === "rejected") {
+      throw cellsAnswer.reason;
+    }
+    const { data, response } = cellsAnswer.value;
+    if (data === undefined) {
+      throw new Error(`The API answered ${response.status}`);
+    }
+    cellList = data;
+  } catch (cause) {
+    console.error("Reading the station's cells from the API failed:", cause);
+  }
+}
+const cells = station && cellsView(locale, station, cellList);
+const cellsLinked =
+  cellList && t("cells.linked", { date: date(cellList.snapshot.publishedAt) });
 
 const current = station?.periods[0];
 const text = current && describePeriod(locale, current);
@@ -157,6 +196,12 @@ const entries =
                 <a
                   class="flex min-h-10 items-center rounded-full bg-field px-4 text-foreground no-underline"
                   href="#history">{t("station.history")}</a
+                >
+              </li>
+              <li>
+                <a
+                  class="flex min-h-10 items-center rounded-full bg-field px-4 text-foreground no-underline"
+                  href="#cells">{t("station.cells")}</a
                 >
               </li>
             </ul>
@@ -258,6 +303,168 @@ const entries =
             )}
           </section>
         </div>
+
+        {cells && (
+          <section id="cells" class="scroll-mt-4 rounded-3xl bg-surface p-6 phone:p-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 class="text-[1.25rem] font-extrabold">{t("station.cells")}</h2>
+              {cells.type === "cells" && (
+                <p class="font-bold text-muted">{cellCount(locale, cells.total)}</p>
+              )}
+            </div>
+            {cells.type === "error" ? (
+              <p class="mt-3 rounded-2xl bg-notice px-5 py-4 font-semibold text-notice-foreground">
+                {t("cells.unavailable")}
+              </p>
+            ) : (
+              <Fragment>
+                <p class="mt-1 text-[0.9375rem] text-muted">{t("cells.intro")}</p>
+                {cells.type === "cells" ? (
+                  cells.sources.map((source) => (
+                    <p class="mt-2 font-semibold">{sourceText(locale, source)}</p>
+                  ))
+                ) : (
+                  <div class="mt-3 rounded-2xl bg-field px-5 py-4">
+                    <p class="font-semibold">
+                      {cells.type === "noFile"
+                        ? t("cells.noFile", { operator: t(`operator.${station.operator}`) })
+                        : cells.type === "notRequested"
+                          ? t("cells.notRequested")
+                          : cells.type === "notPublished"
+                            ? t("cells.notPublished")
+                            : t("cells.none", { operator: t(`operator.${station.operator}`) })}
+                    </p>
+                    {cells.type === "none" && (
+                      <p class="mt-1 text-[0.9375rem] text-muted">{sourceText(locale, cells.file)}</p>
+                    )}
+                  </div>
+                )}
+
+                <div class="mt-3 flex flex-col gap-1 text-[0.9375rem]">
+                  {cells.files.loaded && (
+                    <p class="text-muted">{t("cells.filesLoaded", { files: cells.files.loaded })}</p>
+                  )}
+                  {cells.files.missing && (
+                    <p class="font-semibold text-notice-foreground">
+                      {t("cells.filesMissing", { operators: cells.files.missing })}
+                    </p>
+                  )}
+                </div>
+
+                {cells.type === "cells" && (
+                  <Fragment>
+                    {cells.common.length > 0 && (
+                      <div class="mt-5 rounded-2xl border-[1.5px] border-border p-4">
+                        <h3 class="font-extrabold">{t("cells.common")}</h3>
+                        <dl class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-x-6 gap-y-2 text-[0.9375rem]">
+                          {cells.common.map(({ label, value }) => (
+                            <div class="min-w-0">
+                              <dt class="text-muted">{t(label)}</dt>
+                              <dd class="font-bold wrap-anywhere">{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    )}
+
+                    {cells.blank.length > 0 && (
+                      <p class="mt-3 text-[0.9375rem] text-muted">
+                        {t("cells.blank", {
+                          fields: formatList(
+                            locale,
+                            cells.blank.map((label) => t(label)),
+                          ),
+                        })}
+                      </p>
+                    )}
+
+                    {cells.groups.map((group) => (
+                      <div class="mt-6">
+                        <h3 class="flex items-center gap-2 text-[1.0625rem] font-extrabold">
+                          {group.title}
+                          <span class="rounded-full bg-field px-2.5 py-0.5 text-[0.8125rem] text-muted">
+                            {group.cells.length}
+                          </span>
+                        </h3>
+                        <ul class="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] items-start gap-2.5">
+                          {group.cells.map((cell) => (
+                            <li class="rounded-2xl bg-field p-4">
+                              <div class="flex items-center gap-3">
+                                <svg
+                                  viewBox="-20 -20 40 40"
+                                  class="size-11 flex-none"
+                                  aria-hidden="true"
+                                >
+                                  <circle r="18.5" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+                                  <path d="M0 -18.5 V-14.5" stroke="var(--muted)" stroke-width="2" />
+                                  {cell.azimuth === undefined ? (
+                                    <circle r="3" fill="var(--muted)" />
+                                  ) : (
+                                    <path
+                                      d="M0 -14 L5.5 -3 L1.75 -3 L1.75 11 L-1.75 11 L-1.75 -3 L-5.5 -3 Z"
+                                      fill={operatorColors[station.operator]}
+                                      transform={`rotate(${cell.azimuth})`}
+                                    />
+                                  )}
+                                </svg>
+                                <p class="min-w-0 font-extrabold wrap-anywhere">{cell.code}</p>
+                              </div>
+                              <dl class="mt-3 grid grid-cols-[auto_minmax(9.5rem,1fr)] gap-x-3 gap-y-1 text-[0.9375rem]">
+                                <dt class="text-muted">{t("cells.direction")}</dt>
+                                <dd class="font-bold">{cell.direction}</dd>
+                                <dt class="text-muted">{t("cells.height")}</dt>
+                                <dd class="font-bold">{cell.height}</dd>
+                                <dt class="text-muted">{t("cells.frequency")}</dt>
+                                <dd class="font-bold">{cell.frequency}</dd>
+                                <dt class="text-muted">{t("cells.commissioned")}</dt>
+                                <dd class="font-bold">{cell.commissioned}</dd>
+                                {cell.distance && (
+                                  <Fragment>
+                                    <dt class="text-muted">{t("cells.distance")}</dt>
+                                    <dd class="font-bold">{cell.distance}</dd>
+                                  </Fragment>
+                                )}
+                              </dl>
+                              {cell.others.length > 0 && (
+                                <details class="mt-2">
+                                  <summary class="cursor-pointer py-1 text-[0.875rem] font-bold text-accent">
+                                    {t("cells.others")}
+                                  </summary>
+                                  <dl class="mt-1 flex flex-col gap-1.5 text-[0.875rem]">
+                                    {cell.others.map(({ label, value }) => (
+                                      <div class="min-w-0">
+                                        <dt class="text-muted">{t(label)}</dt>
+                                        <dd class="font-semibold wrap-anywhere">{value}</dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                </details>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+
+                    {cells.total > cells.shown && (
+                      <p class="mt-4 font-semibold">
+                        {t("cells.truncated", {
+                          shown: String(cells.shown),
+                          total: String(cells.total),
+                        })}
+                      </p>
+                    )}
+                  </Fragment>
+                )}
+
+                <div class="mt-6 flex flex-col gap-1 border-t border-border pt-4 text-[0.8125rem] text-muted">
+                  <p>{cellsLinked}</p>
+                  <p>{t("cells.source")}</p>
+                </div>
+              </Fragment>
+            )}
+          </section>
+        )}
       </div>
     </article>
   )}

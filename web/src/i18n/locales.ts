@@ -28,6 +28,14 @@ export function formatNumber(
   return new Intl.NumberFormat(intlTags[locale], options).format(value);
 }
 
+// Items joined as a sentence says them: "Swisscom and Sunrise".
+export function formatList(locale: Locale, items: string[]): string {
+  return new Intl.ListFormat(intlTags[locale], {
+    style: "long",
+    type: "conjunction",
+  }).format(items);
+}
+
 // Dates are shown as they were in Switzerland: a snapshot published at
 // 23:30 UTC on 24 November belongs to 25 November.
 export function formatDate(locale: Locale, value: Date): string {
