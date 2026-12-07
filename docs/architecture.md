@@ -53,7 +53,7 @@ If the database is lost, `ingest` rebuilds it from the archive.
 | Store          | `backend/internal/store`               | exists  | Schema, migrations and queries.                                                          |
 | API            | `backend/internal/api`, `openapi.json` | exists  | The public, read-only HTTP API and its contract.                                         |
 | MCP server     | `backend/internal/mcp`                 | planned | Tools for AI assistants. A client of the API, no database access.                        |
-| Website        | `web/`                                 | exists  | Map, station pages, API docs, in four languages. A client of the API.                    |
+| Website        | `web/`                                 | exists  | Map, station pages with their cells, API docs, in four languages. A client of the API.   |
 | Deployment     | `deploy/`, `.github/workflows/`        | exists  | Compose for local work, images, Helm charts, the public cluster.                         |
 
 The backend is one program, `swisscoverage`, with one command per job:

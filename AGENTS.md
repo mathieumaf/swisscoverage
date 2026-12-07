@@ -133,13 +133,18 @@ started it in the background: `bunx --bun astro dev stop`.
 curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Accept-Language: de-CH' http://127.0.0.1:4321/   # 302 http://127.0.0.1:4321/de/
 curl -sS http://127.0.0.1:4321/fr/ | grep -o 'id="snapshot"[^<]*'                                                # number of sites and latest snapshot
 curl -sS 'http://127.0.0.1:4321/fr/stations/2683328_1247916_Sunrise%20ZE416-1' | grep -o '<h1[^>]*>[^<]*'        # the station's title
+curl -sS 'http://127.0.0.1:4321/fr/stations/2600640_1199640_Swisscom%20BMAO' | grep -o 'Selon le fichier[^<]*'      # its cells' file, state and day received
+curl -sS 'http://127.0.0.1:4321/fr/stations/2658357_1255984_Salt%20AG_0001A' | grep -o 'Pas encore de fichier[^<]*'  # Salt: no file yet
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4321/fr/stations/1_2_Nothing                         # 404
 curl -sS http://127.0.0.1:4321/fr/api | grep -o 'curl -sS[^<]*' | head -1 | sed "s/&#39;/'/g; s/&amp;/\&/g"   # a request that runs
 ```
 
 `/livez` answers `ok`. In a browser, `http://127.0.0.1:4321/fr/` shows the
 map: it loads every station from the API and the base map from OpenFreeMap. A
-click opens a station's sheet, which links to the station's page. The search
+click opens a station's sheet, which links to the station's page. That page
+shows the station's cells by technology and band, each with where it points,
+and says whose antenna files are in and whose are missing; when only the
+cells fail, it still answers 200 and says so. The search
 finds a label, or an address through swisstopo after three characters:
 `Bundesplatz 3 Bern` moves the map to that building. The address keeps the
 filters, the open station and the map's position:
