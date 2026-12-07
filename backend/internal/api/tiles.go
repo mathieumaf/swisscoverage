@@ -68,7 +68,9 @@ func registerTiles(humaAPI huma.API, h handlers) {
 		"database, obtained under the Freedom of Information Act, for the cells, and OFCOM's public " +
 		"file for the stations."
 	ok.Headers["Snapshot"].Description = "The publication time of the snapshot whose sites the " +
-		"cells were linked to: the latest. A cell's `stationId` is one of its sites."
+		"cells were linked to: the latest. A cell's `stationId` is one of its sites. The ETag " +
+		"follows the tile's bytes only, so a new snapshot may leave it unchanged: a 304 gives the " +
+		"current snapshot too."
 	ok.Headers["Snapshot"].Schema.Format = "date-time"
 }
 

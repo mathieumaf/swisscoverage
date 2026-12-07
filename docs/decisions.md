@@ -793,8 +793,10 @@ the map shows its stations, clustered up to zoom 8.
 - **Caching** as for every answer
   ([decision 23](#23-responses-cached-by-their-content)): ETag, 5 minutes,
   errors never cached, gzip. A tile is always the same bytes for the same
-  data: its features come in a set order. Before the first snapshot, 503;
-  without cells, an empty tile.
+  data: its features come in a set order. The ETag follows those bytes
+  only: a new snapshot may leave a tile as it was, and its 304 then gives
+  the new `Snapshot`. Before the first snapshot, 503; without cells, an
+  empty tile.
 - **Before the map uses them (step 15):** a map loads a dozen tiles per view,
   and more while it moves, past Cloudflare's 30 requests per 10 s on `/v1/`
   ([decision 32](#32-cloudflare-as-a-plain-proxy-static-files-cached)). The

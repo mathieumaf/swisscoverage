@@ -127,8 +127,11 @@ func TestCellTiles(t *testing.T) {
 		"ETag, Attribution, Snapshot")
 	wantEqual(t, "Cache-Control", response.Header.Get("Cache-Control"), "public, max-age=300")
 	etag := response.Header.Get("ETag")
+	// A 304 gives the current snapshot too: it may change while the tile's
+	// bytes, and so its ETag, do not.
 	again, empty := f.get(path, "If-None-Match", etag)
-	wantEqual(t, "revalidated", []any{again.StatusCode, len(empty)}, []any{http.StatusNotModified, 0})
+	wantEqual(t, "revalidated", []any{again.StatusCode, len(empty), again.Header.Get("Snapshot")},
+		[]any{http.StatusNotModified, 0, "2026-11-23T22:01:35.611529Z"})
 
 	// A small tile is sent as it is, with the same ETag whether gzip is
 	// asked for or not.

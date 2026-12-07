@@ -1117,7 +1117,7 @@ export interface operations {
                     "Cache-Control"?: string;
                     /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
                     ETag?: string;
-                    /** @description The publication time of the snapshot whose sites the cells were linked to: the latest. A cell's `stationId` is one of its sites. */
+                    /** @description The publication time of the snapshot whose sites the cells were linked to: the latest. A cell's `stationId` is one of its sites. The ETag follows the tile's bytes only, so a new snapshot may leave it unchanged: a 304 gives the current snapshot too. */
                     Snapshot?: string;
                     [name: string]: unknown;
                 };
