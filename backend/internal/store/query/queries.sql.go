@@ -12,6 +12,108 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cellPositionTile = `-- name: CellPositionTile :one
+WITH bounds AS (
+    SELECT ST_TileEnvelope($1::int, $2::int, $3::int) AS tile,
+           ST_Transform(ST_TileEnvelope($1::int, $2::int, $3::int, margin => 64.0 / 4096), 4326) AS area
+), grouped AS (
+    SELECT f.operator, f.name AS file, c.station_code, c.east, c.north,
+           count(*)::int AS cells,
+           bool_or(c.band = '700') AS band700, bool_or(c.band = '800') AS band800,
+           bool_or(c.band = '900') AS band900, bool_or(c.band = '1400') AS band1400,
+           bool_or(c.band = '1800') AS band1800, bool_or(c.band = '2100') AS band2100,
+           bool_or(c.band = '2600') AS band2600, bool_or(c.band = '3600') AS band3600,
+           bool_or(c.technology = '2G') AS technology2g, bool_or(c.technology = '3G') AS technology3g,
+           bool_or(c.technology = '4G') AS technology4g, bool_or(c.technology = '5G') AS technology5g
+    FROM bounds
+    JOIN cell c ON c.position && bounds.area
+    JOIN current_cell_file f ON f.id = c.file_id
+    GROUP BY f.operator, f.name, c.station_code, c.east, c.north
+)
+SELECT coalesce(ST_AsMVT(feature, 'positions', 4096, 'geom'), ''::bytea)::bytea AS tile
+FROM (
+    SELECT ST_AsMVTGeom(
+               ST_Transform(ST_SetSRID(ST_MakePoint(g.east, g.north), 2056), 3857),
+               bounds.tile, 4096, 64, true
+           ) AS geom,
+           g.operator, g.file, g.cells,
+           -- Only the bands and technologies that are there: a property
+           -- left out is one the cells do not have.
+           nullif(g.band700, false) AS "band700", nullif(g.band800, false) AS "band800",
+           nullif(g.band900, false) AS "band900", nullif(g.band1400, false) AS "band1400",
+           nullif(g.band1800, false) AS "band1800", nullif(g.band2100, false) AS "band2100",
+           nullif(g.band2600, false) AS "band2600", nullif(g.band3600, false) AS "band3600",
+           nullif(g.technology2g, false) AS "technology2G", nullif(g.technology3g, false) AS "technology3G",
+           nullif(g.technology4g, false) AS "technology4G", nullif(g.technology5g, false) AS "technology5G",
+           site.no_site AS "noStation"
+    FROM bounds
+    CROSS JOIN grouped g
+    CROSS JOIN LATERAL cell_site(g.operator, g.station_code, g.east, g.north)
+        AS site (station_id, station_name, station_east, station_north, distance, no_site)
+    ORDER BY g.operator, g.station_code, g.east, g.north
+) feature
+WHERE feature.geom IS NOT NULL
+`
+
+type CellPositionTileParams struct {
+	Z int32
+	X int32
+	Y int32
+}
+
+// Below zoom 12: one feature per operator, station code and position of the
+// cells of the operators' latest files in the tile, by operator, code and
+// position. It says how many cells are there, in which bands and
+// technologies, and why they have no site, when they have none: the cells
+// of one code at one position share their site.
+func (q *Queries) CellPositionTile(ctx context.Context, arg CellPositionTileParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cellPositionTile, arg.Z, arg.X, arg.Y)
+	var tile []byte
+	err := row.Scan(&tile)
+	return tile, err
+}
+
+const cellTile = `-- name: CellTile :one
+WITH bounds AS (
+    SELECT ST_TileEnvelope($1::int, $2::int, $3::int) AS tile,
+           ST_Transform(ST_TileEnvelope($1::int, $2::int, $3::int, margin => 64.0 / 4096), 4326) AS area
+)
+SELECT coalesce(ST_AsMVT(feature, 'cells', 4096, 'geom'), ''::bytea)::bytea AS tile
+FROM (
+    SELECT ST_AsMVTGeom(ST_Transform(c.position, 3857), bounds.tile, 4096, 64, true) AS geom,
+           f.operator, f.name AS file, c.sheet_row AS row, c.band, c.technology, c.azimuth, c.kind,
+           site.station_east::text || '_' || site.station_north::text || '_' || site.station_name
+               AS "stationId",
+           site.no_site AS "noStation"
+    FROM bounds
+    -- The tile's rectangle in WGS84 is a rectangle in degrees too: the
+    -- index on the position finds the cells in it.
+    JOIN cell c ON c.position && bounds.area
+    JOIN current_cell_file f ON f.id = c.file_id
+    CROSS JOIN LATERAL cell_site(f.operator, c.station_code, c.east, c.north)
+        AS site (station_id, station_name, station_east, station_north, distance, no_site)
+    ORDER BY f.operator, c.sheet_row
+) feature
+WHERE feature.geom IS NOT NULL
+`
+
+type CellTileParams struct {
+	Z int32
+	X int32
+	Y int32
+}
+
+// From zoom 12: one feature per cell of the operators' latest files whose own
+// position is in the tile, by operator then row in their file, with its
+// site among those of the latest snapshot, or why it has none. A value the
+// file leaves blank is left out of the feature.
+func (q *Queries) CellTile(ctx context.Context, arg CellTileParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cellTile, arg.Z, arg.X, arg.Y)
+	var tile []byte
+	err := row.Scan(&tile)
+	return tile, err
+}
+
 const clearIncomingStations = `-- name: ClearIncomingStations :exec
 TRUNCATE incoming_station
 `
@@ -1391,4 +1493,25 @@ func (q *Queries) SearchStationsInBox(ctx context.Context, arg SearchStationsInB
 		return nil, err
 	}
 	return items, nil
+}
+
+const writeShortestFloats = `-- name: WriteShortestFloats :exec
+
+SELECT set_config('extra_float_digits', '1', true)
+`
+
+// The cells' vector tiles (decision 49), in Mapbox Vector Tile format, as
+// the map draws them. A tile is z/x/y in the Web Mercator grid
+// (EPSG:3857), as ST_TileEnvelope reads it. Each holds the points within 64
+// units of its edges too (of 4096), so that what a client draws around a
+// point near an edge is not cut off. Features come in a set order, so that
+// one tile is always the same bytes, and its ETag the same.
+// A number written as text, for the rest of the transaction, is the
+// shortest that reads back as the same number, as Go's strconv writes it
+// with -1 digits: the identifier of a station that a tile builds is the
+// API's. Without exponent, too, for numbers between 1e-4 and 1e15, which a
+// position in LV95 always is.
+func (q *Queries) WriteShortestFloats(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, writeShortestFloats)
+	return err
 }

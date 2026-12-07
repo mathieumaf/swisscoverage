@@ -116,6 +116,13 @@ access.
      bytes at most, so a page is at most about 43 MB. Built from values made
      to escape that way, one took about 220 MB of memory at its peak, against
      the API pod's 512 MiB.
+   - The cells' tiles take zooms 6 to 14 and a column and row within the
+     zoom's grid, nothing else. Like the station list, a tile is bounded by
+     the dataset, not by a limit: the heaviest, zoom 6, holds the whole
+     country, about 550 KB (135 KB gzipped) and 1.2 s of database time
+     ([decision 49](../decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
+     Its text is file names, codes and station labels, in binary, never
+     escaped.
    - Statements stop at 10 s, requests at 20 s. Headers get 10 s and 16 KB.
    - Errors a client cannot act on are logged and answered without details.
    - Responses are held in memory for their ETag, safe given their bounds.
@@ -128,6 +135,10 @@ access.
    for 5 minutes ([decision 32](../decisions.md)). Another Cloudflare customer
    could point a domain at the origin and bypass the limit: accepted
    ([decision 36](../decisions.md)).
+   Before the map loads the cells' tiles, `/v1/cells/tiles/` leaves the rate
+   limit, and Cloudflare caches each tile for the 5 minutes it allows
+   (decision 49): about 8,000 tiles hold cells, 4,515 of them at zoom 14,
+   and a request that misses the cache costs the database 1.2 s at most.
 
 5. **API → database.** One role per program (`0004_roles.sql`, then
    `0005_cells.sql` for the cells, tested in `store/roles_test.go`).

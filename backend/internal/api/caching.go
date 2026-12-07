@@ -38,7 +38,7 @@ func withCaching(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
 		header.Set("Access-Control-Allow-Origin", "*")
-		header.Set("Access-Control-Expose-Headers", "ETag")
+		header.Set("Access-Control-Expose-Headers", "ETag, Attribution")
 		header.Set("X-Content-Type-Options", "nosniff")
 		if r.Method == http.MethodOptions {
 			// The preflight of a browser that sends If-None-Match itself.
