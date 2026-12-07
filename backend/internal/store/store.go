@@ -1,6 +1,7 @@
 // Package store keeps the stations in PostgreSQL with PostGIS: the snapshots
 // that were loaded, the sites, and how each site changed from one snapshot to
-// the next. docs/architecture.md describes the model.
+// the next; and the cells of OFCOM's antenna database, file by file.
+// docs/architecture.md describes the model.
 //
 // Queries are written in queries.sql and turned into the typed code of the
 // query package. The schema is the migrations directory.

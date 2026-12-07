@@ -5,10 +5,14 @@ package storetest
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mathieumaf/swisscoverage/backend/internal/archive"
 	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
 	"github.com/mathieumaf/swisscoverage/backend/internal/store"
 	"github.com/mathieumaf/swisscoverage/backend/internal/testdb"
@@ -68,4 +72,83 @@ func With(original ofcom.MobileStation, change func(*ofcom.MobileStation)) ofcom
 func Snapshot(publishedAt time.Time, sites int) store.Snapshot {
 	checksum := strings.Repeat("0", 60) + publishedAt.Format("0102")
 	return store.Snapshot{PublishedAt: publishedAt, SHA256: checksum, Sites: sites}
+}
+
+// Cell returns a cell with ordinary values, which a test then changes. Its
+// code is "<station> <cell>"; Workbook numbers its row.
+func Cell(code string, east, north float64) ofcom.Cell {
+	station, cell, _ := strings.Cut(code, " ")
+	return ofcom.Cell{
+		Address:                "Bern Spitalgasse 33",
+		Note:                   "Macrocell",
+		Code:                   code,
+		Station:                station,
+		Cell:                   cell,
+		Unit:                   Pointer(1),
+		Standard:               Pointer(15),
+		Technology:             Pointer(ofcom.Technology4G),
+		FrequencyKHz:           Pointer(int64(806_000)),
+		Band:                   "800",
+		LV95:                   ofcom.LV95{East: east, North: north},
+		Azimuth:                Pointer(120.0),
+		HorizontalDiagram:      "WIEN 033EA06",
+		VerticalDiagram:        "WIEN 033EA06",
+		Height:                 Pointer(22.6),
+		Altitude:               Pointer(540.0),
+		Canton:                 "BE",
+		Commissioned:           "2021-12-01",
+		Adaptive:               Pointer(false),
+		PowerLock:              Pointer(false),
+		SubArrays:              Pointer(1),
+		PCI:                    Pointer(123),
+		StartOfOperation:       "2021-12-01",
+		InstallationLimitValue: Pointer(5.0),
+		DataSheetDate:          "2021-06-03",
+		Kind:                   ofcom.CellOutdoor,
+	}
+}
+
+// Workbook returns an operator's workbook as the archive's index lists it,
+// as of state and received on received (both YYYY-MM-DD), and as the parser
+// returns it: cells, numbered from row 2 in their order, each naming the
+// operator. Its checksums depend on the operator and both days.
+func Workbook(operator ofcom.Operator, state, received string, cells ...ofcom.Cell) (
+	archive.DeliveryFile, ofcom.AntennaDatabase,
+) {
+	name := fmt.Sprintf("antenna-database_%s_%s.xlsx", operator, state)
+	file := archive.DeliveryFile{
+		Received:  day(received),
+		Release:   "antenna-database-" + received,
+		File:      name,
+		SHA256:    checksum("archived " + name + " " + received),
+		Content:   archive.ContentCells,
+		Reference: "BAKOM-D-03003501/274",
+		Original:  archive.OriginalFile{File: name, SHA256: checksum("original " + name + " " + received)},
+		Operator:  string(operator),
+		State:     day(state),
+		Rows:      len(cells),
+		Columns:   []string{"A", "C", "F", "G", "H", "I", "J"},
+	}
+	parsed := ofcom.AntennaDatabase{Rows: len(cells), Cells: make([]ofcom.Cell, 0, len(cells)), Warnings: []string{}}
+	for index, cell := range cells {
+		cell.Row = index + 2
+		if cell.Operator == nil {
+			cell.Operator = Pointer(operator)
+		}
+		parsed.Cells = append(parsed.Cells, cell)
+	}
+	return file, parsed
+}
+
+func day(value string) time.Time {
+	parsed, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		panic(err)
+	}
+	return parsed
+}
+
+func checksum(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])
 }

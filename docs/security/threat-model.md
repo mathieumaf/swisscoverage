@@ -120,14 +120,15 @@ access.
    could point a domain at the origin and bypass the limit: accepted
    ([decision 36](../decisions.md)).
 
-5. **API → database.** One role per program (`0004_roles.sql`, tested in
-   `store/roles_test.go`).
+5. **API → database.** One role per program (`0004_roles.sql`, then
+   `0005_cells.sql` for the cells, tested in `store/roles_test.go`).
    - `swisscoverage_api` can only read; its connections also refuse writes
      (`default_transaction_read_only`) and it reads in read-only transactions, but the role is what holds
      against a bug. It is the only internet-facing program with database
      access.
    - `swisscoverage_ingest` adds snapshots, sites and periods, may change only
-     a period's end, and deletes nothing. Ending only open periods, in order,
+     a period's end, and deletes nothing. It adds files of cells and their
+     cells, and changes none. Ending only open periods, in order,
      is the import's own guarantee (`LoadSnapshot`, under its lock).
    - Migrations run as the schema owner. Neither they nor the import are
      reachable from the internet.

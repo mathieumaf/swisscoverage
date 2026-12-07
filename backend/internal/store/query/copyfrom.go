@@ -9,6 +9,68 @@ import (
 	"context"
 )
 
+// iteratorForCopyCells implements pgx.CopyFromSource.
+type iteratorForCopyCells struct {
+	rows                 []CopyCellsParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForCopyCells) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForCopyCells) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].FileID,
+		r.rows[0].SheetRow,
+		r.rows[0].Address,
+		r.rows[0].Note,
+		r.rows[0].Code,
+		r.rows[0].StationCode,
+		r.rows[0].CellCode,
+		r.rows[0].Unit,
+		r.rows[0].Standard,
+		r.rows[0].Technology,
+		r.rows[0].Operator,
+		r.rows[0].FrequencyKhz,
+		r.rows[0].Band,
+		r.rows[0].East,
+		r.rows[0].North,
+		r.rows[0].Azimuth,
+		r.rows[0].HorizontalDiagram,
+		r.rows[0].VerticalDiagram,
+		r.rows[0].Height,
+		r.rows[0].Altitude,
+		r.rows[0].Canton,
+		r.rows[0].Commissioned,
+		r.rows[0].Adaptive,
+		r.rows[0].PowerLock,
+		r.rows[0].SubArrays,
+		r.rows[0].Pci,
+		r.rows[0].StartOfOperation,
+		r.rows[0].InstallationLimitValue,
+		r.rows[0].DataSheetDate,
+		r.rows[0].DataSheetExemption,
+		r.rows[0].Kind,
+	}, nil
+}
+
+func (r iteratorForCopyCells) Err() error {
+	return nil
+}
+
+func (q *Queries) CopyCells(ctx context.Context, arg []CopyCellsParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"cell"}, []string{"file_id", "sheet_row", "address", "note", "code", "station_code", "cell_code", "unit", "standard", "technology", "operator", "frequency_khz", "band", "east", "north", "azimuth", "horizontal_diagram", "vertical_diagram", "height", "altitude", "canton", "commissioned", "adaptive", "power_lock", "sub_arrays", "pci", "start_of_operation", "installation_limit_value", "data_sheet_date", "data_sheet_exemption", "kind"}, &iteratorForCopyCells{rows: arg})
+}
+
 // iteratorForCopyIncomingStations implements pgx.CopyFromSource.
 type iteratorForCopyIncomingStations struct {
 	rows                 []CopyIncomingStationsParams

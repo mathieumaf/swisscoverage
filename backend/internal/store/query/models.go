@@ -10,6 +10,107 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Cell struct {
+	FileID                 int64
+	SheetRow               int32
+	Address                string
+	Note                   string
+	Code                   string
+	StationCode            string
+	CellCode               string
+	Unit                   pgtype.Int8
+	Standard               pgtype.Int8
+	Technology             pgtype.Text
+	Operator               pgtype.Text
+	FrequencyKhz           pgtype.Int8
+	Band                   pgtype.Text
+	East                   float64
+	North                  float64
+	Position               interface{}
+	Azimuth                pgtype.Float8
+	HorizontalDiagram      string
+	VerticalDiagram        string
+	Height                 pgtype.Float8
+	Altitude               pgtype.Float8
+	Canton                 string
+	Commissioned           pgtype.Date
+	Adaptive               pgtype.Bool
+	PowerLock              pgtype.Bool
+	SubArrays              pgtype.Int8
+	Pci                    pgtype.Int8
+	StartOfOperation       pgtype.Date
+	InstallationLimitValue pgtype.Float8
+	DataSheetDate          pgtype.Date
+	DataSheetExemption     pgtype.Text
+	Kind                   string
+}
+
+type CellFile struct {
+	ID             int64
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
+	Name           string
+	Sha256         string
+	OriginalSha256 string
+	Rows           int32
+	Cells          int32
+	LoadedAt       time.Time
+}
+
+type CurrentCell struct {
+	FileOperator           string
+	FileName               string
+	StateDate              pgtype.Date
+	Received               pgtype.Date
+	FileID                 int64
+	SheetRow               int32
+	Address                string
+	Note                   string
+	Code                   string
+	StationCode            string
+	CellCode               string
+	Unit                   pgtype.Int8
+	Standard               pgtype.Int8
+	Technology             pgtype.Text
+	Operator               pgtype.Text
+	FrequencyKhz           pgtype.Int8
+	Band                   pgtype.Text
+	East                   float64
+	North                  float64
+	Latitude               float64
+	Longitude              float64
+	Azimuth                pgtype.Float8
+	HorizontalDiagram      string
+	VerticalDiagram        string
+	Height                 pgtype.Float8
+	Altitude               pgtype.Float8
+	Canton                 string
+	Commissioned           pgtype.Date
+	Adaptive               pgtype.Bool
+	PowerLock              pgtype.Bool
+	SubArrays              pgtype.Int8
+	Pci                    pgtype.Int8
+	StartOfOperation       pgtype.Date
+	InstallationLimitValue pgtype.Float8
+	DataSheetDate          pgtype.Date
+	DataSheetExemption     pgtype.Text
+	Kind                   string
+}
+
+type CurrentCellFile struct {
+	ID             int64
+	Operator       string
+	StateDate      pgtype.Date
+	Received       pgtype.Date
+	Name           string
+	Sha256         string
+	OriginalSha256 string
+	Rows           int32
+	Cells          int32
+	LoadedAt       time.Time
+}
+
 type CurrentStation struct {
 	ID                     int64
 	Name                   string
