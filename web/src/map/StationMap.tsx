@@ -239,6 +239,9 @@ export default function StationMap({ locale, apiUrl }: Props) {
   // Groups the cells in view into directions again: set once the map is
   // made, and read with the filters of the moment.
   const refreshDirections = useRef<() => void>(() => {});
+  // The theme the map is drawn in, which the base map's style decides: it
+  // lags the page's while the next style loads, and stays when it fails.
+  const drawnTheme = useRef<Theme>(currentTheme());
   // Each station's point, from which its directions are drawn.
   const stationPoints = useRef(new Map<string, [number, number]>());
   // The stations the filters keep, and the cells they keep: those of the
@@ -308,7 +311,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
     // asked for, `drawnTheme` the one drawn: the sectors change with the base
     // map, once its style has loaded, and not when it fails.
     let theme = currentTheme();
-    let drawnTheme = theme;
+    drawnTheme.current = theme;
     let loaded = false;
     const changeTheme = () => {
       const current = instance;
@@ -321,7 +324,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
           if (!switched || cancelled) {
             return;
           }
-          drawnTheme = next;
+          drawnTheme.current = next;
           for (const { name, image } of sectorImages(next)) {
             if (current.hasImage(name)) {
               current.updateImage(name, image);
@@ -466,7 +469,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
 
       instance.on("load", async () => {
         loaded = true;
-        const paint = overlayPaint(drawnTheme);
+        const paint = overlayPaint(drawnTheme.current);
         addCellLayers(instance);
         instance.addSource("stations", {
           type: "geojson",
@@ -566,7 +569,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
             "circle-stroke-width": 3.5,
           },
         });
-        if (theme !== drawnTheme) {
+        if (theme !== drawnTheme.current) {
           changeTheme();
         }
 
@@ -719,8 +722,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
     // stations are grouped. Their credit joins the map's attribution while
     // they are drawn.
     function addCellLayers(instance: MapLibreMap) {
-      const paint = overlayPaint(drawnTheme);
-      for (const { name, image } of sectorImages(drawnTheme)) {
+      const paint = overlayPaint(drawnTheme.current);
+      for (const { name, image } of sectorImages(drawnTheme.current)) {
         instance.addImage(name, image, { pixelRatio: sectorPixelRatio });
       }
       instance.addSource("cells", {
@@ -1072,8 +1075,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
     } else {
       instance.addSource("place", { type: "geojson", data });
       // A halo around a dot, unlike the stations' coloured points, in the
-      // colours of the theme the page is drawn in.
-      const paint = overlayPaint(currentTheme());
+      // colours of the theme the map is drawn in.
+      const paint = overlayPaint(drawnTheme.current);
       instance.addLayer({
         id: "place-halo",
         type: "circle",

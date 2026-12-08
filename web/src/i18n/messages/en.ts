@@ -122,6 +122,7 @@ export const en = {
     "Background map: OpenFreeMap, © OpenMapTiles, data from OpenStreetMap contributors.",
   "about.sourceMapDark":
     "In the dark theme, the background map's style comes from Dark Matter by OpenMapTiles (© MapTiler, © CartoDB), under the CC BY 4.0 licence; this site changes its colours.",
+  "about.sourceMapDarkNotice": "Dark Matter's licence and credits",
   "about.sourceSearch":
     "Search for addresses, postcodes and municipalities: Federal Office of Topography swisstopo.",
   "about.privacyTitle": "What your browser sends",

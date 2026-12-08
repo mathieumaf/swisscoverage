@@ -128,6 +128,7 @@ export const fr: Messages = {
     "Fond de carte : OpenFreeMap, © OpenMapTiles, données des contributeurs d’OpenStreetMap.",
   "about.sourceMapDark":
     "Dans le thème sombre, le style du fond de carte vient de Dark Matter d’OpenMapTiles (© MapTiler, © CartoDB), sous licence CC BY 4.0 ; ce site en modifie les couleurs.",
+  "about.sourceMapDarkNotice": "Licence et crédits de Dark Matter",
   "about.sourceSearch":
     "Recherche d’adresses, de NPA et de communes : Office fédéral de topographie swisstopo.",
   "about.privacyTitle": "Ce qu’envoie votre navigateur",

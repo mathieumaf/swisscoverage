@@ -123,6 +123,7 @@ export const de: Messages = {
     "Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten der OpenStreetMap-Mitwirkenden.",
   "about.sourceMapDark":
     "Im dunklen Design stammt der Stil der Hintergrundkarte aus Dark Matter von OpenMapTiles (© MapTiler, © CartoDB), unter der Lizenz CC BY 4.0; diese Website ändert seine Farben.",
+  "about.sourceMapDarkNotice": "Lizenz und Urheber von Dark Matter",
   "about.sourceSearch":
     "Suche nach Adressen, Postleitzahlen und Gemeinden: Bundesamt für Landestopografie swisstopo.",
   "about.privacyTitle": "Was Ihr Browser sendet",

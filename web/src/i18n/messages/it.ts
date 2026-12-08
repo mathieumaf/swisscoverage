@@ -123,6 +123,7 @@ export const it: Messages = {
     "Mappa di sfondo: OpenFreeMap, © OpenMapTiles, dati dei contributori di OpenStreetMap.",
   "about.sourceMapDark":
     "Nel tema scuro, lo stile della mappa di sfondo deriva da Dark Matter di OpenMapTiles (© MapTiler, © CartoDB), con licenza CC BY 4.0; questo sito ne modifica i colori.",
+  "about.sourceMapDarkNotice": "Licenza e crediti di Dark Matter",
   "about.sourceSearch":
     "Ricerca di indirizzi, NPA e comuni: Ufficio federale di topografia swisstopo.",
   "about.privacyTitle": "Cosa invia il vostro browser",
