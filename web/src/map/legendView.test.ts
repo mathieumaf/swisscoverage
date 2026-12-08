@@ -40,7 +40,11 @@ describe("legendView", () => {
   test("names the operators without a file and the date of each file", () => {
     const view = legendView("en", ready, false, 12, allFilters());
     expect(view.drawn).toBe(true);
-    expect(view.summary).toBe("No file from Salt");
+    expect(view.summary).toEqual({
+      files: "Swisscom 12 Oct 2026 · Sunrise 2 Sept 2026",
+      missing: "no Salt",
+      error: undefined,
+    });
     expect(view.missing).toBe(
       "No antenna file yet from Salt: their cells are missing from the map.",
     );
@@ -54,12 +58,17 @@ describe("legendView", () => {
     expect(legendView("fr", ready, false, 12, allFilters()).missing).toBe(
       "Pas encore de fichier d’antennes de Salt : ces cellules manquent sur la carte.",
     );
-    expect(legendView("de", ready, false, 8, allFilters()).summary).toBe(
-      "Keine Datei von Salt",
-    );
-    expect(legendView("it", ready, false, 8, allFilters()).summary).toBe(
-      "Nessun file da Salt",
-    );
+    expect(legendView("fr", ready, false, 8, allFilters()).summary).toEqual({
+      files: "Swisscom 12 oct. 2026 · Sunrise 2 sept. 2026",
+      missing: "sans Salt",
+      error: undefined,
+    });
+    expect(
+      legendView("de", ready, false, 8, allFilters()).summary.missing,
+    ).toBe("ohne Salt");
+    expect(
+      legendView("it", ready, false, 8, allFilters()).summary.missing,
+    ).toBe("senza Salt");
   });
 
   test("says nothing is missing once every operator has a file", () => {
@@ -89,7 +98,8 @@ describe("legendView", () => {
       allFilters(),
     );
     expect(view.missing).toBeUndefined();
-    expect(view.summary).toBeUndefined();
+    expect(view.summary.missing).toBeUndefined();
+    expect(view.summary.files).toContain("Salt 15 Jan 2027");
     expect(view.loaded).toContain("Salt (as of 15 January 2027)");
   });
 
@@ -114,7 +124,11 @@ describe("legendView", () => {
       error: true,
     });
     // Folded, the legend still says so.
-    expect(failed.summary).toBe("The cells cannot be loaded right now.");
+    expect(failed.summary).toEqual({
+      files: undefined,
+      missing: undefined,
+      error: "The cells cannot be loaded right now.",
+    });
     expect(failed.missing).toBeUndefined();
   });
 
@@ -122,9 +136,8 @@ describe("legendView", () => {
     const view = legendView("en", ready, true, 12, allFilters());
     expect(view.drawn).toBe(true);
     expect(view.status?.error).toBe(true);
-    expect(view.summary).toBe(
-      "The cells cannot be loaded right now. No file from Salt",
-    );
+    expect(view.summary.error).toBe("The cells cannot be loaded right now.");
+    expect(view.summary.missing).toBe("no Salt");
     expect(view.missing).toContain("Salt");
   });
 
@@ -135,37 +148,11 @@ describe("legendView", () => {
 
     const places = legendView("en", ready, false, 10, allFilters());
     expect(places.scale).toBe("positions");
-    expect(places.hint).toBe("Zoom in to see where each antenna points.");
-    expect(places.bands).toEqual([]);
+    expect(places.hint).toBe("Zoom in to see where the cells point.");
 
-    const beams = legendView("en", ready, false, 12, allFilters());
-    expect(beams.scale).toBe("beams");
-    expect(beams.hint).toBeUndefined();
-    expect(beams.bands.map((band) => band.label)).toEqual([
-      "700 MHz",
-      "800 MHz",
-      "900 MHz",
-      "1400 MHz",
-      "1800 MHz",
-      "2100 MHz",
-      "2600 MHz",
-      "3600 MHz",
-      "In no band",
-    ]);
-  });
-
-  test("lists only the bands kept", () => {
-    const view = legendView(
-      "en",
-      ready,
-      false,
-      14,
-      readFilters(new URLSearchParams("band=3600,700")),
-    );
-    expect(view.bands.map((band) => band.label)).toEqual([
-      "700 MHz",
-      "3600 MHz",
-    ]);
+    const directions = legendView("en", ready, false, 12, allFilters());
+    expect(directions.scale).toBe("directions");
+    expect(directions.hint).toBeUndefined();
   });
 
   test("warns that a band and a technology are not exact below zoom 12", () => {

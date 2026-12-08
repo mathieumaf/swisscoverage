@@ -28,6 +28,15 @@ export function formatNumber(
   return new Intl.NumberFormat(intlTags[locale], options).format(value);
 }
 
+// A day in few characters, such as "12 Oct 2026", for a line that must
+// stay short.
+export function formatShortDate(locale: Locale, value: Date): string {
+  return new Intl.DateTimeFormat(intlTags[locale], {
+    dateStyle: "medium",
+    timeZone: "Europe/Zurich",
+  }).format(value);
+}
+
 // Items joined as a sentence says them: "Swisscom and Sunrise".
 export function formatList(locale: Locale, items: string[]): string {
   return new Intl.ListFormat(intlTags[locale], {

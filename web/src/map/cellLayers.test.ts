@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
-  beamImage,
   cellFilter,
   isApproximate,
   positionFilter,
-  sectorDistance,
   tileUrl,
 } from "./cellLayers";
 import { allFilters, readFilters } from "./filters";
@@ -161,33 +159,5 @@ describe("isApproximate", () => {
     expect(
       isApproximate(readFilters(new URLSearchParams("technology=5G")), 8),
     ).toBe(false);
-  });
-});
-
-describe("beamImage", () => {
-  test("is a sector pointing up from the image's centre", () => {
-    const { width, height, data } = beamImage();
-    expect(width).toBe(height);
-    const alpha = (column: number, row: number) =>
-      data[(row * width + column) * 4 + 3] ?? 0;
-    const centre = width / 2;
-    // Inside, along the axis, above the apex: past the edge's 0.75.
-    expect(alpha(centre, centre - 20)).toBeGreaterThan(0.75 * 255);
-    // Below the apex and to its sides: outside.
-    expect(alpha(centre, centre + 20)).toBeLessThan(0.75 * 255);
-    expect(alpha(centre + 20, centre - 5)).toBeLessThan(0.75 * 255);
-    // The same on either side of the axis.
-    expect(alpha(centre - 4, centre - 30)).toBe(alpha(centre + 3, centre - 30));
-    // Only the alpha is written: the colour comes from the style.
-    expect(data[0]).toBe(0);
-  });
-
-  test("measures the distance to the sector", () => {
-    const sin = Math.sin(Math.PI / 6);
-    const cos = Math.cos(Math.PI / 6);
-    // Inside, on the axis: the nearest edge is a side, 5 sin 30° away.
-    expect(sectorDistance(0, 5, sin, cos, 10)).toBeCloseTo(-2.5, 5);
-    expect(sectorDistance(0, 12, sin, cos, 10)).toBeCloseTo(2, 5);
-    expect(sectorDistance(0, -3, sin, cos, 10)).toBeCloseTo(3, 5);
   });
 });

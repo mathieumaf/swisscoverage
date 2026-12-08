@@ -248,20 +248,32 @@ export const en = {
   "mapCells.loading": "Loading the antenna files…",
   "mapCells.zoomIn": "Zoom in to see the cells of the antenna files.",
   "mapCells.positions": "Cells at one place: the larger, the more cells.",
-  "mapCells.zoomForBeams": "Zoom in to see where each antenna points.",
-  "mapCells.beams":
-    "A beam per cell, where its antenna points, by band: the lower the band, the longer the beam.",
-  "mapCells.noStation": "Hollow: cells that no site of the public file has.",
   "mapCells.noAzimuth": "Dot: direction not stated.",
-  "mapCells.noBand": "In no band",
   "mapCells.approximate":
     "At this zoom, a place's band and technology may be those of two different cells: zoom in to see only the cells that have both.",
   "mapCells.missing":
     "No antenna file yet from {operators}: their cells are missing from the map.",
-  "mapCells.missingShort": "No file from {operators}",
   "mapCells.error": "The cells cannot be loaded right now.",
   "mapCells.attribution":
     "Cells: Federal Office of Communications OFCOM, antenna database, obtained under the Freedom of Information Act",
+  "mapCells.zoomForDirections": "Zoom in to see where the cells point.",
+  "mapCells.sectors":
+    "A sector per direction of a station's cells, in its operator's colour: where they point, not how far they reach.",
+  "mapCells.noStation":
+    "White inside: cells that no site of the public file has.",
+  "mapCells.summaryFile": "{operator} {date}",
+  "sheet.cellsLoading": "Loading the cells…",
+  "sheet.directions": "Directions",
+  "sheet.directionsHint":
+    "Where the cells point, not how far they reach: the file gives no beam width. Choose a direction to list only its cells.",
+  "sheet.allDirections": "All",
+  "sheet.noDirection": "None stated",
+  "sheet.cellsPage": "Every value of each cell, on the station's page",
+  "cells.bandChip": "Band {band}",
+  "cells.code": "Code in the file",
+  "cells.sinceShort": "since {date}",
+  "cells.heightShort": "{height} high",
+  "mapCells.summaryMissing": "no {operators}",
 } as const;
 
 export type MessageKey = keyof typeof en;

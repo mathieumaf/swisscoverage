@@ -143,7 +143,12 @@ curl -sS http://127.0.0.1:4321/fr/api | grep -o 'curl -sS[^<]*' | head -1 | sed 
 
 `/livez` answers `ok`. In a browser, `http://127.0.0.1:4321/fr/` shows the
 map: it loads every station from the API and the base map from OpenFreeMap. A
-click opens a station's sheet, which links to the station's page. That page
+click opens a station's sheet, which links to the station's page. The sheet
+shows a rose of the station's directions and its cells by technology,
+frequency and band first; a click on a direction, on the rose or on the map,
+lists only its cells and makes it stand out on the map, where the other
+stations' sectors fade. A Salt station's sheet says there is no file from
+Salt yet. That page
 shows the station's cells by technology and band, each with where it points,
 and says whose antenna files are in and whose are missing; when only the
 cells fail, it still answers 200 and says so. The search
@@ -153,11 +158,12 @@ filters, the open station and the map's position:
 `/fr/?operator=swisscom&technology=5G` opens with only Swisscom's 5G sites.
 From zoom 6 the map draws the cells under the stations, from the API's tiles:
 below zoom 12 a circle per place, the larger the more cells; from zoom 12 a
-beam per cell along its azimuth, coloured by band, a dot when it has none.
-Cells no public site has are hollow, at every zoom: around Zürich main
-station at zoom 16 (`/en/#map=16/47.3779/8.5396`). The legend, at the right
-(on a phone, folded under the filters), names each file with its date and
-says Salt has none, and the map's credits gain the antenna database's while
+sector per direction of a station, in its operator's colour, a dot for cells
+without an azimuth. Cells no public site has are hollow (white inside), at
+every zoom: around Zürich main station at zoom 16
+(`/en/#map=16/47.3779/8.5396`). The legend, a button under the controls (on
+a phone, under the filters), says "no Salt" and unfolds to name each file
+with its date, and the map's credits gain the antenna database's while
 cells show. `/fr/?operator=swisscom&band=3600&technology=5G` keeps Swisscom's
 5G cells in 3600 MHz; below zoom 12 the legend says that filter is not exact.
 With the API stopped once the map is up, moving it says the cells cannot be

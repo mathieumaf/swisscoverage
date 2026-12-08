@@ -2,8 +2,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import { browserTimeoutMs, createApiClient } from "../api/client";
 import { formatDate, type Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
+import { cellLimit, cellsView, type StationCellList } from "./cells";
 import { describePeriod, periodFields, positionText } from "./describe";
 import { Sheet } from "./Sheet";
+import { StationCells } from "./StationCells";
 import {
   mutedText,
   operatorColors,
@@ -20,6 +22,9 @@ interface Props {
   onClose: () => void;
   // When the sheet was opened from the list of stations at one place.
   back?: { label: string; onBack: () => void } | undefined;
+  // The direction of its cells chosen, on the sheet or on the map.
+  direction: string | undefined;
+  onDirection: (key: string | undefined) => void;
 }
 
 type State =
@@ -27,10 +32,24 @@ type State =
   | { status: "error" }
   | { status: "ready"; station: StationHistory };
 
+// The cells, read at the same time: undefined while they load, null when
+// they cannot be.
+type CellsState = StationCellList | null | undefined;
+
 // The sheet of one station, read from GET /v1/stations/{id}: what OFCOM
-// publishes of it today, or last published. Its page has the history.
-export function StationSheet({ id, locale, apiUrl, onClose, back }: Props) {
+// publishes of it today, or last published, and its cells, from
+// GET /v1/stations/{id}/cells. Its page has the history.
+export function StationSheet({
+  id,
+  locale,
+  apiUrl,
+  onClose,
+  back,
+  direction,
+  onDirection,
+}: Props) {
   const [state, setState] = useState<State>({ status: "loading" });
+  const [cells, setCells] = useState<CellsState>(undefined);
   const t = translator(locale);
 
   useEffect(() => {
@@ -52,6 +71,26 @@ export function StationSheet({ id, locale, apiUrl, onClose, back }: Props) {
         console.error("Loading the station failed:", cause);
         if (!cancelled) {
           setState({ status: "error" });
+        }
+      });
+    // The cells are a part of the sheet: when they fail, the station still
+    // shows, and the sheet says so.
+    api
+      .GET("/v1/stations/{id}/cells", {
+        params: { path: { id }, query: { limit: cellLimit } },
+      })
+      .then(({ data, response }) => {
+        if (data === undefined) {
+          throw new Error(`The API answered ${response.status}`);
+        }
+        if (!cancelled) {
+          setCells(data);
+        }
+      })
+      .catch((cause: unknown) => {
+        console.error("Loading the station's cells failed:", cause);
+        if (!cancelled) {
+          setCells(null);
         }
       });
     return () => {
@@ -121,6 +160,18 @@ export function StationSheet({ id, locale, apiUrl, onClose, back }: Props) {
               {t("sheet.notPublished")}
             </p>
           )}
+          <StationCells
+            locale={locale}
+            operator={station.operator}
+            view={
+              cells === undefined
+                ? undefined
+                : cellsView(locale, station, cells ?? undefined)
+            }
+            pagePath={stationPath(locale, station.id)}
+            direction={direction}
+            onDirection={onDirection}
+          />
           <dl className="mt-4 rounded-2xl bg-field px-4 text-[0.875rem]">
             {periodFields
               // The technologies show as chips under the title, or here when

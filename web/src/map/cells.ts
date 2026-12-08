@@ -3,6 +3,7 @@ import {
   formatDate,
   formatList,
   formatNumber,
+  formatShortDate,
   type Locale,
 } from "../i18n/locales";
 import { en, type MessageKey } from "../i18n/messages/en";
@@ -32,14 +33,22 @@ export interface CellValue {
 
 // One cell as its line on the page shows it.
 export interface CellText {
+  // Its file and row, which name it (decision 47).
+  key: string;
   // Column C as written, such as "HOSO 8P".
   code: string;
+  // Such as "5G", or that it is not stated.
+  technology: string;
+  // Such as "Band 3600", or that the frequency is in none.
+  band: string;
   // Degrees to turn an arrow pointing north, or undefined when not given.
   azimuth: number | undefined;
   direction: string;
   height: string;
   frequency: string;
   commissioned: string;
+  // The same day in few characters, such as "7 Oct 2024", when stated.
+  since: string | undefined;
   // Metres from the station's position, only when it is not the same.
   distance: string | undefined;
   // The values that differ between the station's cells.
@@ -321,7 +330,13 @@ function describeCell(locale: Locale, cell: StationCell): CellText {
   const unknown = t("sheet.unknown");
   const direction = directionText(locale, cell.azimuth);
   return {
+    key: `${cell.file.name}\n${cell.row}`,
     code: cell.code === "" ? unknown : cell.code,
+    technology: cell.technology ?? t("cells.noTechnology"),
+    band:
+      cell.band === null
+        ? t("cells.noBand")
+        : t("cells.bandChip", { band: cell.band }),
     azimuth: direction.azimuth,
     direction: direction.text,
     height: cell.height === null ? unknown : number(locale, cell.height, "m"),
@@ -332,6 +347,10 @@ function describeCell(locale: Locale, cell: StationCell): CellText {
           number(locale, cell.frequencyKHz / 1000, "MHz", 3, false),
     commissioned:
       cell.commissioned === null ? unknown : day(locale, cell.commissioned),
+    since:
+      cell.commissioned === null
+        ? undefined
+        : formatShortDate(locale, new Date(cell.commissioned)),
     distance:
       cell.distanceToStation > 0
         ? number(locale, cell.distanceToStation, "m", 1)
@@ -441,4 +460,71 @@ export function sourceText(
     state: day(locale, file.state),
     received: day(locale, file.received),
   });
+}
+
+// A direction of a station's cells, as its sheet lists them: an azimuth some
+// of them give, or none for those that give none.
+export interface DirectionChoice {
+  // "10", or "none".
+  key: string;
+  azimuth: number | undefined;
+  // "10° N", or that none is stated.
+  label: string;
+  count: number;
+}
+
+export function directionKey(cell: Pick<CellText, "azimuth">): string {
+  return cell.azimuth === undefined ? "none" : String(cell.azimuth);
+}
+
+// The directions of the cells, by azimuth, those without one last.
+export function cellDirections(
+  locale: Locale,
+  groups: CellGroup[],
+): DirectionChoice[] {
+  const t = translator(locale);
+  const found = new Map<string, DirectionChoice>();
+  for (const cell of groups.flatMap((group) => group.cells)) {
+    const key = directionKey(cell);
+    const known = found.get(key);
+    if (known) {
+      known.count += 1;
+    } else {
+      found.set(key, {
+        key,
+        azimuth: cell.azimuth,
+        label:
+          cell.azimuth === undefined
+            ? t("sheet.noDirection")
+            : directionText(locale, cell.azimuth).text,
+        count: 1,
+      });
+    }
+  }
+  return [...found.values()].sort(
+    (a, b) =>
+      (a.azimuth ?? Number.POSITIVE_INFINITY) -
+      (b.azimuth ?? Number.POSITIVE_INFINITY),
+  );
+}
+
+// The cells grouped by technology alone, in the order of `groups`, keeping
+// only those of one direction when one is chosen.
+export function cellsByTechnology(
+  groups: CellGroup[],
+  direction: string | undefined,
+): { technology: string; cells: CellText[] }[] {
+  const result: { technology: string; cells: CellText[] }[] = [];
+  for (const cell of groups.flatMap((group) => group.cells)) {
+    if (direction !== undefined && directionKey(cell) !== direction) {
+      continue;
+    }
+    let group = result.find((one) => one.technology === cell.technology);
+    if (!group) {
+      group = { technology: cell.technology, cells: [] };
+      result.push(group);
+    }
+    group.cells.push(cell);
+  }
+  return result;
 }

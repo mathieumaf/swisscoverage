@@ -1,14 +1,9 @@
-import type { Locale } from "../i18n/locales";
+import { formatList, formatShortDate, type Locale } from "../i18n/locales";
+import { en, type MessageKey } from "../i18n/messages/en";
 import { translator } from "../i18n/translate";
-import {
-  bandColors,
-  cellZoom,
-  isApproximate,
-  noBandColor,
-  tileMinZoom,
-} from "./cellLayers";
+import { cellZoom, isApproximate, tileMinZoom } from "./cellLayers";
 import { filesText, type OperatorFile } from "./cells";
-import { bands, type Filters } from "./filters";
+import type { Filters } from "./filters";
 
 // What the legend of the cells on the map says, from the answer of
 // GET /v1/cells/files, the zoom and the filters. The rule for the cells
@@ -23,17 +18,21 @@ export type CellFilesState =
   | { type: "ready"; latest: OperatorFile[] };
 
 export interface LegendView {
-  // What the legend says when folded, such as "No file from Salt".
-  summary: string | undefined;
+  // What the legend says when folded, in one short line: each file with its
+  // date, such as "Swisscom 12 Oct 2026 · Sunrise 2 Sept 2026"; the
+  // operators without one, "no Salt"; and why cells are not shown, if so.
+  summary: {
+    files: string | undefined;
+    missing: string | undefined;
+    error: string | undefined;
+  };
   // A line in place of the rest: loading, or the cells cannot be loaded.
   status: { text: string; error: boolean } | undefined;
   // Which marks the map draws at this zoom: none below the tiles' zooms, a
-  // point per place below zoom 12, a beam per cell from it.
-  scale: "none" | "positions" | "beams";
+  // point per place below zoom 12, a sector per direction from it.
+  scale: "none" | "positions" | "directions";
   // What zooming in would show.
   hint: string | undefined;
-  // The bands the filters keep, with their colour, for the beams.
-  bands: { label: string; color: string }[];
   // The filters keep some bands and some technologies, and this zoom cannot
   // tell which cell has which.
   approximate: string | undefined;
@@ -54,13 +53,12 @@ export function legendView(
 ): LegendView {
   const t = translator(locale);
   const scale =
-    zoom < tileMinZoom ? "none" : zoom < cellZoom ? "positions" : "beams";
+    zoom < tileMinZoom ? "none" : zoom < cellZoom ? "positions" : "directions";
   const view: LegendView = {
-    summary: undefined,
+    summary: { files: undefined, missing: undefined, error: undefined },
     status: undefined,
     scale,
     hint: undefined,
-    bands: [],
     approximate: undefined,
     loaded: undefined,
     missing: undefined,
@@ -73,7 +71,7 @@ export function legendView(
   if (files.type === "error") {
     const text = t("mapCells.error");
     view.status = { text, error: true };
-    view.summary = text;
+    view.summary.error = text;
     return view;
   }
   const { loaded, missing } = filesText(locale, files.latest);
@@ -81,31 +79,61 @@ export function legendView(
     loaded === undefined
       ? undefined
       : t("cells.filesLoaded", { files: loaded });
+  const short = shortFiles(locale, files.latest);
+  view.summary.files = short.files;
   if (missing !== undefined) {
     view.missing = t("mapCells.missing", { operators: missing });
-    view.summary = t("mapCells.missingShort", { operators: missing });
+    view.summary.missing = short.missing;
   }
   if (tilesFailed) {
     const text = t("mapCells.error");
     view.status = { text, error: true };
     // Folded, the legend still names the missing files.
-    view.summary =
-      view.summary === undefined ? text : `${text} ${view.summary}`;
+    view.summary.error = text;
   }
   if (scale === "none") {
     view.hint = t("mapCells.zoomIn");
   } else if (scale === "positions") {
-    view.hint = t("mapCells.zoomForBeams");
-  } else {
-    view.bands = bands
-      .filter((band) => filters.bands.has(band))
-      .map((band) => ({ label: `${band} MHz`, color: bandColors[band] }));
-    if (filters.bands.size === bands.length) {
-      view.bands.push({ label: t("mapCells.noBand"), color: noBandColor });
-    }
+    view.hint = t("mapCells.zoomForDirections");
   }
   if (isApproximate(filters, zoom)) {
     view.approximate = t("mapCells.approximate");
   }
   return view;
+}
+
+// The files in few words, for the folded legend: "Swisscom 12 Oct 2026 ·
+// Sunrise 2 Sep 2026", and "Salt: none".
+function shortFiles(
+  locale: Locale,
+  latest: OperatorFile[],
+): { files: string | undefined; missing: string | undefined } {
+  const t = translator(locale);
+  const name = (operator: string) => {
+    const key = `operator.${operator}`;
+    return Object.hasOwn(en, key) ? t(key as MessageKey) : operator;
+  };
+  const files: string[] = [];
+  const missing: string[] = [];
+  for (const { operator, file } of latest) {
+    if (file == null) {
+      missing.push(name(operator));
+    } else {
+      files.push(
+        t("mapCells.summaryFile", {
+          operator: name(operator),
+          date: formatShortDate(locale, new Date(file.state)),
+        }),
+      );
+    }
+  }
+  return {
+    files: files.length === 0 ? undefined : files.join(" · "),
+    missing:
+      missing.length === 0
+        ? undefined
+        : t("mapCells.summaryMissing", {
+            operators: formatList(locale, missing),
+          }),
+  };
 }

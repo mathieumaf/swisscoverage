@@ -16,11 +16,6 @@ import { translate, translator } from "../i18n/translate";
 import { loadBaseMap } from "./basemap";
 import { CellsLegend } from "./CellsLegend";
 import {
-  bandColor,
-  beamImage,
-  beamLength,
-  beamOrder,
-  beamPixelRatio,
   cellFilter,
   cellZoom,
   positionColor,
@@ -30,6 +25,14 @@ import {
   tileMinZoom,
   tileUrl,
 } from "./cellLayers";
+import {
+  groupDirections,
+  inSector,
+  sectorImages,
+  sectorPixelRatio,
+  sectorRadiusAt,
+  sectorSizes,
+} from "./directions";
 import { FilterChips } from "./FilterChips";
 import {
   allFilters,
@@ -153,6 +156,16 @@ export default function StationMap({ locale, apiUrl }: Props) {
   const [tilesFailed, setTilesFailed] = useState(false);
   const [cellLayersReady, setCellLayersReady] = useState(false);
   const [zoom, setZoom] = useState(0);
+  const [direction, setDirection] = useState<
+    { station: string; key: string } | undefined
+  >(undefined);
+  // Groups the cells in view into directions again: set once the map is
+  // made, and read with the filters of the moment.
+  const refreshDirections = useRef<() => void>(() => {});
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  // Each station's point, from which its directions are drawn.
+  const stationPoints = useRef(new Map<string, [number, number]>());
   const shown = useMemo(
     () => stations.filter((station) => matches(station, filters)),
     [stations, filters],
@@ -427,6 +440,10 @@ export default function StationMap({ locale, apiUrl }: Props) {
         try {
           const data = await stations;
           if (!cancelled) {
+            stationPoints.current = new Map(
+              data.map((station) => [station.id, station.coordinates]),
+            );
+            refreshDirections.current();
             setStations(data);
             setSourceReady(true);
             setStatus(baseMapFailed ? "baseMapError" : "ready");
@@ -485,6 +502,79 @@ export default function StationMap({ locale, apiUrl }: Props) {
         });
       }
 
+      // A sector of a station opens its sheet on that direction. A station's
+      // point, drawn over the sectors, takes the click first. MapLibre finds
+      // an icon by its square: the click is measured against the sector's
+      // shape, and the topmost sector that holds it wins.
+      const sectorAt = (point: { x: number; y: number }) => {
+        if (
+          !instance.getLayer("cell-sectors") ||
+          instance.getZoom() < cellZoom ||
+          instance.queryRenderedFeatures([point.x, point.y], {
+            layers: ["stations", "clusters"],
+          }).length > 0
+        ) {
+          return undefined;
+        }
+        const radius = sectorRadiusAt(instance.getZoom());
+        const found = instance.queryRenderedFeatures(
+          [
+            [point.x - radius, point.y - radius],
+            [point.x + radius, point.y + radius],
+          ],
+          { layers: ["cell-sectors"] },
+        );
+        for (const feature of found) {
+          const { stationId, operator, azimuth } = feature.properties;
+          if (
+            feature.geometry.type !== "Point" ||
+            typeof stationId !== "string" ||
+            typeof azimuth !== "number"
+          ) {
+            continue;
+          }
+          const apex = instance.project(
+            feature.geometry.coordinates as [number, number],
+          );
+          if (inSector(point.x - apex.x, point.y - apex.y, azimuth, radius)) {
+            return {
+              station: {
+                id: stationId,
+                name: "",
+                operator: (Object.hasOwn(operatorColors, operator)
+                  ? operator
+                  : "other") as MapStation["operator"],
+              },
+              direction: String(azimuth),
+            };
+          }
+        }
+        return undefined;
+      };
+      instance.on("click", (event) => {
+        const hit = sectorAt(event.point);
+        if (hit) {
+          setChoice([]);
+          setSelected([hit.station]);
+          setDirection({ station: hit.station.id, key: hit.direction });
+        }
+      });
+      instance.on("mousemove", (event) => {
+        if (instance.getZoom() < cellZoom) {
+          return;
+        }
+        const canvas = instance.getCanvas();
+        if (sectorAt(event.point)) {
+          canvas.style.cursor = "pointer";
+        } else if (
+          instance.queryRenderedFeatures([event.point.x, event.point.y], {
+            layers: ["stations", "clusters"],
+          }).length === 0
+        ) {
+          canvas.style.cursor = "";
+        }
+      });
+
       return instance;
     }
 
@@ -492,10 +582,9 @@ export default function StationMap({ locale, apiUrl }: Props) {
     // until the files are known. Their credit joins the map's attribution
     // while they are drawn.
     function addCellLayers(instance: MapLibreMap) {
-      instance.addImage("cell-beam", beamImage(), {
-        sdf: true,
-        pixelRatio: beamPixelRatio,
-      });
+      for (const { name, image } of sectorImages()) {
+        instance.addImage(name, image, { pixelRatio: sectorPixelRatio });
+      }
       instance.addSource("cells", {
         type: "vector",
         tiles: [tileUrl(apiUrl)],
@@ -543,42 +632,45 @@ export default function StationMap({ locale, apiUrl }: Props) {
           ],
         },
       });
-      // From zoom 12: a beam per cell along its azimuth, in its band's
-      // colour, the lower the band the longer; hollow when no station has
-      // it.
+      // From zoom 12: a sector per direction of a station, in its
+      // operator's colour, grouped in the browser from the cells the tiles
+      // hold (src/map/directions.ts); white inside when no station has them.
+      instance.addSource("directions", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
       instance.addLayer({
-        id: "cell-beams",
+        id: "cell-sectors",
         type: "symbol",
-        source: "cells",
-        "source-layer": "cells",
+        source: "directions",
         minzoom: cellZoom,
-        filter: ["has", "azimuth"],
         layout: {
-          visibility: "none",
-          "icon-image": "cell-beam",
+          "icon-image": [
+            "concat",
+            "sector-",
+            [
+              "match",
+              ["get", "operator"],
+              Object.keys(operatorColors),
+              ["get", "operator"],
+              "other",
+            ],
+            ["case", noStation, "-hollow", ""],
+          ],
           "icon-rotate": ["get", "azimuth"],
           "icon-rotation-alignment": "map",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
-          "symbol-sort-key": beamOrder,
           "icon-size": [
             "interpolate",
             ["linear"],
             ["zoom"],
-            cellZoom,
-            ["*", 1, beamLength],
-            16,
-            ["*", 2, beamLength],
-          ],
+            ...sectorSizes.flat(),
+          ] as unknown as ExpressionSpecification,
         },
-        paint: {
-          "icon-color": ["case", noStation, "#ffffff", bandColor],
-          "icon-halo-color": ["case", noStation, bandColor, "#ffffff"],
-          "icon-halo-width": ["case", noStation, 1.5, 0.75],
-          "icon-opacity": 0.9,
-        },
+        paint: { "icon-opacity": 1 },
       });
-      // A cell without an azimuth: a dot.
+      // A cell without an azimuth: a dot in its operator's colour.
       instance.addLayer({
         id: "cell-dots",
         type: "circle",
@@ -588,7 +680,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
         filter: ["!", ["has", "azimuth"]],
         layout: { visibility: "none" },
         paint: {
-          "circle-color": ["case", noStation, "#ffffff", bandColor],
+          "circle-color": ["case", noStation, "#ffffff", positionColor],
           "circle-radius": [
             "interpolate",
             ["linear"],
@@ -598,10 +690,49 @@ export default function StationMap({ locale, apiUrl }: Props) {
             16,
             5,
           ],
-          "circle-stroke-color": ["case", noStation, bandColor, "#ffffff"],
+          "circle-stroke-color": ["case", noStation, positionColor, "#ffffff"],
           "circle-stroke-width": ["case", noStation, 1.5, 1],
         },
       });
+      // The directions are grouped again once a tile of cells arrives, the
+      // map has moved, or the filters change; at most once a frame.
+      let frame = 0;
+      let empty = true;
+      const regroup = () => {
+        const source = instance.getSource<GeoJSONSource>("directions");
+        if (!source) {
+          return;
+        }
+        const shown =
+          instance.getLayoutProperty("cell-dots", "visibility") === "visible";
+        if (!shown || instance.getZoom() < cellZoom) {
+          if (!empty) {
+            source.setData({ type: "FeatureCollection", features: [] });
+            empty = true;
+          }
+          return;
+        }
+        const cells = instance.querySourceFeatures("cells", {
+          sourceLayer: "cells",
+          filter: ["all", ["has", "azimuth"], cellFilter(filtersRef.current)],
+        });
+        source.setData(
+          groupDirections(cells, (id) => stationPoints.current.get(id)),
+        );
+        empty = false;
+      };
+      const refresh = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(regroup);
+      };
+      instance.on("sourcedata", (event) => {
+        if (event.sourceId === "cells") {
+          refresh();
+        }
+      });
+      instance.on("moveend", refresh);
+      instance.once("remove", () => cancelAnimationFrame(frame));
+      refreshDirections.current = refresh;
       setCellLayersReady(true);
     }
 
@@ -612,6 +743,22 @@ export default function StationMap({ locale, apiUrl }: Props) {
       instance?.remove();
     };
   }, [apiUrl, locale]);
+
+  const [only] = selected;
+  const openId = selected.length === 1 ? only?.id : undefined;
+  // The direction chosen on the open station's sheet or on the map; it ends
+  // with that sheet.
+  const chosenDirection =
+    direction?.station === openId ? direction?.key : undefined;
+  const chooseDirection = useCallback(
+    (key: string | undefined) =>
+      setDirection(
+        key === undefined || openId === undefined
+          ? undefined
+          : { station: openId, key },
+      ),
+    [openId],
+  );
 
   // Outline the stations whose sheet or list is open.
   useEffect(() => {
@@ -645,7 +792,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
     const cells = cellFilter(filters);
     const layers: [string, FilterSpecification][] = [
       ["cell-positions", positionFilter(filters)],
-      ["cell-beams", ["all", ["has", "azimuth"], cells]],
       ["cell-dots", ["all", ["!", ["has", "azimuth"]], cells]],
     ];
     for (const [id, filter] of layers) {
@@ -655,7 +801,43 @@ export default function StationMap({ locale, apiUrl }: Props) {
       instance.setLayoutProperty(id, "visibility", visibility);
       instance.setFilter(id, filter);
     }
+    refreshDirections.current();
   }, [cellLayersReady, cellFiles, filters]);
+
+  // The sectors of the station whose sheet is open stay vivid, on top; the
+  // others fade, so that one operator's directions read apart from the
+  // others' at the same place.
+  useEffect(() => {
+    const instance = map.current;
+    if (!cellLayersReady || !instance?.getLayer("cell-sectors")) {
+      return;
+    }
+    // The open station's sectors, and among them the chosen direction's.
+    let opacity: ExpressionSpecification | number = 1;
+    let order: ExpressionSpecification | undefined;
+    let station: ExpressionSpecification | undefined;
+    if (openId !== undefined) {
+      station = ["==", ["get", "stationId"], openId];
+      opacity = ["case", station, 1, 0.2];
+      order = ["case", station, 1, 0];
+      if (chosenDirection !== undefined) {
+        const pointing: ExpressionSpecification = [
+          "all",
+          station,
+          ["==", ["to-string", ["get", "azimuth"]], chosenDirection],
+        ];
+        opacity = ["case", pointing, 1, station, 0.4, 0.15];
+        order = ["case", pointing, 2, station, 1, 0];
+      }
+    }
+    instance.setPaintProperty("cell-sectors", "icon-opacity", opacity);
+    instance.setLayoutProperty("cell-sectors", "symbol-sort-key", order);
+    const dots: ExpressionSpecification | number = station
+      ? ["case", station, 1, 0.2]
+      : 1;
+    instance.setPaintProperty("cell-dots", "circle-opacity", dots);
+    instance.setPaintProperty("cell-dots", "circle-stroke-opacity", dots);
+  }, [cellLayersReady, openId, chosenDirection]);
 
   // Keep the filters in the address.
   useEffect(() => {
@@ -664,8 +846,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
 
   // Keep the station whose sheet is open in the address, once the one it
   // named is restored.
-  const [only] = selected;
-  const openId = selected.length === 1 ? only?.id : undefined;
   useEffect(() => {
     if (!restored) {
       return;
@@ -819,6 +999,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
     selected.length === 1 && only ? (
       <StationSheet
         key={only.id}
+        direction={chosenDirection}
+        onDirection={chooseDirection}
         id={only.id}
         locale={locale}
         apiUrl={apiUrl}
@@ -914,7 +1096,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
           <CellsLegend
             locale={locale}
             view={legendView(locale, cellFiles, tilesFailed, zoom, filters)}
-            open={!isPhone()}
           />
         )}
       </div>
