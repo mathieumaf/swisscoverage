@@ -142,9 +142,18 @@ describe("legendView", () => {
   });
 
   test("explains the marks of each zoom", () => {
-    const below = legendView("en", ready, false, 5.5, allFilters());
-    expect(below.scale).toBe("none");
-    expect(below.hint).toBe("Zoom in to see the cells of the antenna files.");
+    // While the stations are grouped, up to zoom 8, the map draws no cell.
+    for (const zoom of [5.5, 7.6, 8, 8.99]) {
+      const below = legendView("en", ready, false, zoom, allFilters());
+      expect(below.scale).toBe("none");
+      expect(below.hint).toBe("Zoom in to see the cells of the antenna files.");
+      expect(below.drawn).toBe(true);
+      // Folded, it still names whose file is missing.
+      expect(below.summary.missing).toBe("no Salt");
+    }
+
+    const first = legendView("en", ready, false, 9, allFilters());
+    expect(first.scale).toBe("positions");
 
     const places = legendView("en", ready, false, 10, allFilters());
     expect(places.scale).toBe("positions");
@@ -153,6 +162,21 @@ describe("legendView", () => {
     const directions = legendView("en", ready, false, 12, allFilters());
     expect(directions.scale).toBe("directions");
     expect(directions.hint).toBeUndefined();
+  });
+
+  test("says to zoom in, in each language, while the stations are grouped", () => {
+    const hint = (locale: "en" | "fr" | "de" | "it") =>
+      legendView(locale, ready, false, 8, allFilters()).hint;
+    expect(hint("fr")).toBe(
+      "Zoomez pour voir les cellules des fichiers d’antennes.",
+    );
+    expect(hint("de")).toBe(
+      "Vergrössern Sie die Karte, um die Zellen der Antennendateien zu sehen.",
+    );
+    expect(hint("it")).toBe(
+      "Ingrandisci la mappa per vedere le celle dei file delle antenne.",
+    );
+    expect(hint("en")).toBe("Zoom in to see the cells of the antenna files.");
   });
 
   test("warns that a band and a technology are not exact below zoom 12", () => {
@@ -165,6 +189,10 @@ describe("legendView", () => {
     ).toBeUndefined();
     expect(
       legendView("en", ready, false, 10, allFilters()).approximate,
+    ).toBeUndefined();
+    // No cell below zoom 9: nothing to say about them.
+    expect(
+      legendView("en", ready, false, 8, filters).approximate,
     ).toBeUndefined();
   });
 });

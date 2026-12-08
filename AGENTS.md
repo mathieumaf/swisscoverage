@@ -156,8 +156,10 @@ finds a label, or an address through swisstopo after three characters:
 `Bundesplatz 3 Bern` moves the map to that building. The address keeps the
 filters, the open station and the map's position:
 `/fr/?operator=swisscom&technology=5G` opens with only Swisscom's 5G sites.
-From zoom 6 the map draws the cells under the stations, from the API's tiles:
-below zoom 12 a circle per place, the larger the more cells; from zoom 12 a
+Up to zoom 8 the map groups the stations and asks for no tile of cells; the
+legend says to zoom in. From zoom 9 it draws the cells under the stations,
+from the API's tiles: below zoom 12 a circle per place, the larger the more
+cells; from zoom 12 a
 sector per direction of a station, in its operator's colour, a dot for cells
 without an azimuth. Cells no public site has are hollow (white inside), at
 every zoom: around Zürich main station at zoom 16

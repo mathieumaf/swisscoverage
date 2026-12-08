@@ -768,8 +768,9 @@ cut off.
 | 6–11  | `positions` | operator, station code and position | `operator`, `file`, `received`, `cells` (how many), `band700`…`band3600` and `technology2G`…`technology5G` if any has it, `noStation` |
 
 A value a cell lacks is left out. `file` and `received` name the file: a
-correction of the same state keeps its name. Below zoom 6 there is no tile:
-the map shows its stations, clustered up to zoom 8.
+correction of the same state keeps its name. Below zoom 6 there is no tile.
+The map asks for none below zoom 9: up to zoom 8 it shows its stations,
+clustered, and the cells from zoom 9 (see below).
 
 - **Why points, one per cell:** the map draws a beam from a point and its
   azimuth, and filters by band, technology and operator with MapLibre's
@@ -810,6 +811,31 @@ the map shows its stations, clustered up to zoom 8.
   the others wait their turn, within the request's 20 s: repeated, they take
   two of the pool's connections at most, not those the other answers and the
   readiness probe need.
+- **The map from zoom 9:** MapLibre groups the stations, up to zoom 8, but
+  cannot group the points of vector tiles. Drawn from zoom 6, the cells put
+  thousands of points around the stations' black groups. The map loads and
+  draws the cells from the zoom after the groups end, one constant in
+  `web/src/map/cellLayers.ts`, and below it the legend says to zoom in. The
+  API still serves zooms 6 to 14, for other maps. Measured on the local API
+  with the files of 4 Dec 2026, the tiles over the whole of Switzerland,
+  gzipped:
+
+  | Zoom | Tiles | Gzip   | Database time, summed |
+  | ---- | ----- | ------ | --------------------- |
+  | 6    | 1     | 132 KB | 3.1 s (cold)          |
+  | 7    | 4     | 151 KB | 3.0 s                 |
+  | 8    | 12    | 157 KB | 3.0 s                 |
+  | 9    | 40    | 170 KB | 3.1 s                 |
+  | 10   | 150   | 200 KB | 3.5 s                 |
+
+  In a browser 1920 by 873 pixels, opening the map (zoom 7.6) loaded 4
+  tiles, 155 KB gzipped, and zooming to 9 brought it to 31 tiles, 452 KB.
+  With the cells from zoom 9, the same steps load no tile up to zoom 8.99,
+  then 15 tiles, 136 KB. For scale, `GET /v1/stations` is 655 KB gzipped. Instead of:
+  grouping the cells in the browser (MapLibre groups GeoJSON only: every
+  cell at once, which the tiles avoid); stopping the stations' groups at
+  zoom 5 (thousands of station points over a country-wide view).
+  (Amended 8 Dec 2026.)
 - **Where the rest comes from:** a tile cannot say which operators have no
   file. `GET /v1/cells/files` does, with the file each operator's cells come
   from; each feature's `file` and `received` show when a tile and that

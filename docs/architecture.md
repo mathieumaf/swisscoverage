@@ -181,7 +181,10 @@ openapi.json           the API contract, generated and committed
   The map draws them under its stations, at an address made of
   `SWISSCOVERAGE_API_URL` and the contract's path, and reads
   `GET /v1/cells/files` to give each file's date and say whose is missing:
-  without that answer, it draws no cell. From zoom 12 it groups the cells it
+  without that answer, it draws no cell. It asks for tiles from zoom 9 only,
+  once its stations are no longer grouped
+  ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position)).
+  From zoom 12 it groups the cells it
   has loaded into a sector per direction of a station
   ([decision 50](decisions.md#50-the-map-draws-a-sector-per-direction)).
 - **Consistent:** each request that reads the database does so in one
