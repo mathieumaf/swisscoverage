@@ -17,10 +17,16 @@ export function tileUrl(apiUrl: string): string {
   return `${apiUrl}${tilePath}`;
 }
 
-// The zooms the API serves tiles for; MapLibre draws those of the last one
-// larger beyond it.
-export const tileMinZoom = 6;
+// The zooms the map asks tiles for. The API serves them from zoom 6, but
+// MapLibre cannot group the points of vector tiles as it groups the
+// stations: the map loads and draws the cells only from the zoom after the
+// stations' groups end, so that the two never show together (decision 49).
+// MapLibre draws the tiles of the last zoom larger beyond it.
+export const tileMinZoom = 9;
 export const tileMaxZoom = 14;
+// The stations are grouped up to this zoom; beyond it, each one shows, and
+// so do the cells.
+export const clusterMaxZoom = tileMinZoom - 1;
 // From this zoom, the tiles hold a point per cell, and a filter on both a
 // band and a technology is exact.
 export const cellZoom = 12;

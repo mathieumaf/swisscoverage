@@ -156,18 +156,20 @@ finds a label, or an address through swisstopo after three characters:
 `Bundesplatz 3 Bern` moves the map to that building. The address keeps the
 filters, the open station and the map's position:
 `/fr/?operator=swisscom&technology=5G` opens with only Swisscom's 5G sites.
-From zoom 6 the map draws the cells under the stations, from the API's tiles:
-below zoom 12 a circle per place, the larger the more cells; from zoom 12 a
+Up to zoom 8 the map groups the stations and asks for no tile of cells; the
+legend says to zoom in. From zoom 9 it draws the cells under the stations,
+from the API's tiles: below zoom 12 a circle per place, the larger the more
+cells; from zoom 12 a
 sector per direction of a station, in its operator's colour, a dot for cells
 without an azimuth. Cells no public site has are hollow (white inside), at
-every zoom: around Zürich main station at zoom 16
+every zoom that shows cells: around Zürich main station at zoom 16
 (`/en/#map=16/47.3779/8.5396`). The legend, a button under the controls (on
 a phone, under the filters), says "no Salt" and unfolds to name each file
 with its date, and the map's credits gain the antenna database's while
 cells show. `/fr/?operator=swisscom&band=3600&technology=5G` keeps Swisscom's
-5G cells in 3600 MHz; below zoom 12 the legend says that filter is not exact.
-With the API stopped once the map is up, moving it says the cells cannot be
-loaded, and the stations stay.
+5G cells in 3600 MHz; from zoom 9 to 11 the legend says that filter is not
+exact. With the API stopped once the map is up, moving it at zoom 9 or more
+says the cells cannot be loaded, and the stations stay.
 The last request above prints the API page's first example: run it, and the
 API answers the stations around a point. With the API
 stopped, the page still answers 200 and says the data cannot be loaded.

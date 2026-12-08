@@ -69,6 +69,16 @@ describe("legendView", () => {
     expect(
       legendView("it", ready, false, 8, allFilters()).summary.missing,
     ).toBe("senza Salt");
+    // Below zoom 9, it says to zoom in to see the cells.
+    expect(legendView("fr", ready, false, 8, allFilters()).hint).toBe(
+      "Zoomez pour voir les cellules des fichiers d’antennes.",
+    );
+    expect(legendView("de", ready, false, 8, allFilters()).hint).toBe(
+      "Vergrössern Sie die Karte, um die Zellen der Antennendateien zu sehen.",
+    );
+    expect(legendView("it", ready, false, 8, allFilters()).hint).toBe(
+      "Ingrandisci la mappa per vedere le celle dei file delle antenne.",
+    );
   });
 
   test("says nothing is missing once every operator has a file", () => {
@@ -142,9 +152,18 @@ describe("legendView", () => {
   });
 
   test("explains the marks of each zoom", () => {
-    const below = legendView("en", ready, false, 5.5, allFilters());
-    expect(below.scale).toBe("none");
-    expect(below.hint).toBe("Zoom in to see the cells of the antenna files.");
+    // While the stations are grouped, up to zoom 8, the map draws no cell.
+    for (const zoom of [5.5, 8.99]) {
+      const below = legendView("en", ready, false, zoom, allFilters());
+      expect(below.scale).toBe("none");
+      expect(below.hint).toBe("Zoom in to see the cells of the antenna files.");
+      expect(below.drawn).toBe(true);
+      // Folded, it still names whose file is missing.
+      expect(below.summary.missing).toBe("no Salt");
+    }
+
+    const first = legendView("en", ready, false, 9, allFilters());
+    expect(first.scale).toBe("positions");
 
     const places = legendView("en", ready, false, 10, allFilters());
     expect(places.scale).toBe("positions");
@@ -165,6 +184,10 @@ describe("legendView", () => {
     ).toBeUndefined();
     expect(
       legendView("en", ready, false, 10, allFilters()).approximate,
+    ).toBeUndefined();
+    // No cell below zoom 9: nothing to say about them.
+    expect(
+      legendView("en", ready, false, 8, filters).approximate,
     ).toBeUndefined();
   });
 });

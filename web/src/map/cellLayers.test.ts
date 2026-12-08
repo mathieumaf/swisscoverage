@@ -147,17 +147,18 @@ describe("isApproximate", () => {
   const both = readFilters(new URLSearchParams("band=3600&technology=5G"));
 
   test("only when a band and a technology are both filtered, below zoom 12", () => {
-    expect(isApproximate(both, 10)).toBe(true);
+    expect(isApproximate(both, 9)).toBe(true);
     expect(isApproximate(both, 11.9)).toBe(true);
     expect(isApproximate(both, 12)).toBe(false);
     expect(isApproximate(both, 14)).toBe(false);
-    // No cells below zoom 6: nothing to say.
-    expect(isApproximate(both, 5)).toBe(false);
+    // No cells below zoom 9: nothing to say.
+    expect(isApproximate(both, 8.9)).toBe(false);
+    expect(isApproximate(both, 6)).toBe(false);
     expect(
-      isApproximate(readFilters(new URLSearchParams("band=3600")), 8),
+      isApproximate(readFilters(new URLSearchParams("band=3600")), 10),
     ).toBe(false);
     expect(
-      isApproximate(readFilters(new URLSearchParams("technology=5G")), 8),
+      isApproximate(readFilters(new URLSearchParams("technology=5G")), 10),
     ).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ import { CellsLegend } from "./CellsLegend";
 import {
   cellFilter,
   cellZoom,
+  clusterMaxZoom,
   positionColor,
   positionFilter,
   tileBounds,
@@ -66,9 +67,6 @@ const switzerland: [[number, number], [number, number]] = [
   [5.8, 45.75],
   [10.6, 47.85],
 ];
-
-// Stations are grouped up to this zoom; beyond it, each one shows.
-const clusterMaxZoom = 8;
 
 // The zoom at which the map shows a station found by its label or named in
 // the address.
@@ -584,8 +582,9 @@ export default function StationMap({ locale, apiUrl }: Props) {
     }
 
     // The cells' tiles and how they are drawn, under the stations, hidden
-    // until the files are known. Their credit joins the map's attribution
-    // while they are drawn.
+    // until the files are known, and neither loaded nor drawn while the
+    // stations are grouped. Their credit joins the map's attribution while
+    // they are drawn.
     function addCellLayers(instance: MapLibreMap) {
       for (const { name, image } of sectorImages()) {
         instance.addImage(name, image, { pixelRatio: sectorPixelRatio });
@@ -618,8 +617,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
             ["linear"],
             ["zoom"],
             tileMinZoom,
-            ["min", 5, ["+", 1, ["*", 0.3, ["sqrt", ["get", "cells"]]]]],
-            9,
             ["min", 12, ["+", 2, ["*", 0.9, ["sqrt", ["get", "cells"]]]]],
             cellZoom,
             ["min", 22, ["+", 4, ["*", 1.8, ["sqrt", ["get", "cells"]]]]],
@@ -631,7 +628,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
             ["linear"],
             ["zoom"],
             tileMinZoom,
-            ["case", noStation, 1, 0.5],
+            ["case", noStation, 1.5, 0.75],
             cellZoom,
             ["case", noStation, 2, 1],
           ],
