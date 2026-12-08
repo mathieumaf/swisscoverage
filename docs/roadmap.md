@@ -15,19 +15,15 @@ release from the commits
 | --------- | -------------------- | ----------------------------------------------------------------- | ----------- |
 | Done      | **Public map**       | OFCOM's public file on a map, behind a public API                 | 1 to 6, 10  |
 | Done      | **Antenna files**    | OFCOM's antenna database documented, archived and parsed          | 11 to 13    |
-| **Now**   | **Cells**            | Cells and bands from the files OFCOM sent, in the API and the map | 14, 15      |
-| **Next**  | **History**          | What changed, and statistics over time                            | 8, 9        |
+| Done      | **Cells**            | Cells and bands from the files OFCOM sent, in the API and the map | 14, 15      |
+| **Now**   | **History**          | What changed, and statistics over time                            | 8, 9        |
 | **Next**  | **MCP server**       | AI assistants query the same data, cells included                 | 7           |
 | **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
 | **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
-- **Now:** [step 15](#step-15-cells-on-the-map), the cells on the map. The
-  API serves them since step 14
-  ([decision 47](decisions.md#47-cells-in-the-api-per-station-by-area-per-file)),
-  and as vector tiles since the start of step 15
-  ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position));
-  each station's page shows its cells, and the map draws them, filtered by
-  band, with a sheet per station that shows its directions and cells.
+- **Now:** [step 8](#step-8-visible-history), what was added, removed or
+  changed between two dates, on the site. Step 9 follows, with statistics
+  and downloads.
 - **Waiting on OFCOM:** Salt's file, Sunrise's six empty columns, and columns
   AB to AG, asked again on 5 Dec 2026. Power (K) and correction factor (W)
   wait for a judgment of the Federal Administrative Court. Details in
@@ -55,8 +51,8 @@ below is the order of work.
 | 12  | Antenna database archived             | Antenna files | Done    |
 | 13  | Parser for the antenna database       | Antenna files | Done    |
 | 14  | Cells in the database and the API     | Cells         | Done    |
-| 15  | Cells on the map                      | Cells         | **Now** |
-| 8   | Visible history                       | History       | Planned |
+| 15  | Cells on the map                      | Cells         | Done    |
+| 8   | Visible history                       | History       | **Now** |
 | 9   | Statistics and downloads              | History       | Planned |
 | 7   | MCP server                            | MCP server    | Planned |
 | 16  | Stable API                            | Stable API    | Planned |
@@ -64,40 +60,18 @@ below is the order of work.
 What each finished step added, measured and proved is in its pull requests
 and in [CHANGELOG.md](../CHANGELOG.md).
 
+## Rule for the cells
+
+The API and the website say, wherever they show cells, which operators have
+none, Salt included until its file is in. A map of two operators out of
+three, shown without saying so, would mislead. Every step that shows cells
+keeps this rule.
+
 ## Steps to come
 
 Each step is one pull request, or a short series. It is done when its "Done
 when" is true on `main`, and the pull request that finishes it updates this
 page.
-
-### Step 15. Cells on the map
-
-- **Adds:** first the cells' vector tiles
-  ([decision 48](decisions.md#48-vector-tiles-move-to-the-maps-step)), done:
-  `GET /v1/cells/tiles/{z}/{x}/{y}`
-  ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position));
-  then where the cells point, a sheet per station with its cells, filters by
-  band, and the cells the public file leaves out, marked as such. Before the map calls the tiles,
-  Cloudflare's rate limit leaves them out and its cache keeps them, as
-  decision 49 says.
-- **Progress:** the tiles; a station's page with its cells, their file and
-  where each points; the map's cells: below zoom 12 a circle per place, the
-  larger the more cells, from zoom 12 a sector per direction of a station, in
-  its operator's colour
-  ([decision 50](decisions.md#50-the-map-draws-a-sector-per-direction)),
-  those no public site has white inside, filters by band and technology kept
-  in the address, and a legend, folded to a button, that names whose file is
-  missing and unfolds to each file's date; a sheet per station with a rose of
-  its directions, which filters the list of its cells, and the same direction
-  stands out on the map. Cloudflare is set as decision 49 asks. The step is
-  done once this is on the public site.
-- **Done when:** a station on the public site shows its cells and where each
-  points, with the date of their file, and the map says when an operator's
-  data is missing.
-
-**Rule for the cells:** the API and the website say, wherever they show
-cells, which operators have none, Salt included until its file is in. A map of
-two operators out of three, shown without saying so, would mislead.
 
 ### Step 8. Visible history
 

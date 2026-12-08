@@ -8,9 +8,9 @@ on OFCOM's open data.
   documented at [swisscoverage.ch/en/api](https://swisscoverage.ch/en/api)
 - **Daily archive:** [swisscoverage-data](https://github.com/mathieumaf/swisscoverage-data)
 
-> **Early development.** The map and the API are online. Now: cells and
-> bands from OFCOM's antenna database, for the operators whose files are in.
-> See the [roadmap](docs/roadmap.md).
+> **Early development.** The map and the API are online, with cells and
+> bands from OFCOM's antenna database for the operators whose files are in.
+> Now: the history of what changed. See the [roadmap](docs/roadmap.md).
 
 ## Why
 
@@ -26,7 +26,8 @@ The project is independent of the operators and of OFCOM.
 OFCOM's daily open data: about 23,000 sites with their operator, position,
 technologies, type and power class. Frequencies and directions come from
 OFCOM's antenna database, obtained under the Freedom of Information Act, and
-are on their way to the API and the map; exact powers are still withheld.
+are in the API and on the map for Swisscom and Sunrise; Salt's file has not
+arrived, and exact powers are still withheld.
 Every source and its terms: [docs/data-sources.md](docs/data-sources.md).
 
 Source of the antenna data: Federal Office of Communications OFCOM.
