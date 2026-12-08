@@ -21,6 +21,10 @@ its quality. Do not open a pull request that contains any.
 | [OpenFreeMap](#base-map-openfreemap)              | The base map, loaded by the browser        | OSM, BSD-3, CC BY 4.0                 | "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"                                                              |
 | [swisstopo search](#address-search-swisstopo)     | Addresses, postcodes, municipalities       | swisstopo free geodata (OGD)          | "© swisstopo"                                                                                                     |
 
+The API and the pages give these texts as written. The map's credits, where
+room is short, name OFCOM's two sources in one shorter credit: see
+[the map's credits](#the-maps-credits).
+
 ## OFCOM public file
 
 The base dataset: mobile phone base stations.
@@ -30,7 +34,7 @@ The base dataset: mobile phone base stations.
 | Dataset | `ch.bakom.standorte-mobilfunkanlagen`, on [data.geo.admin.ch](https://data.geo.admin.ch/browser/index.html#/collections/ch.bakom.standorte-mobilfunkanlagen)                                             |
 | Format  | One GeoJSON file, about 28 MB, coordinates in LV95 (EPSG:2056)                                                                                                                                           |
 | Update  | Daily. OFCOM keeps no history                                                                                                                                                                            |
-| Terms   | Open government data: free use, [the source must be given](https://opendata.swiss/en/terms-of-use/#terms_by)                                                                                             |
+| Terms   | Open government data: free use, [the source must be given](https://opendata.swiss/en/terms-of-use/#terms_by): author, title and link to the dataset (read 8 Dec 2026)                                    |
 | Notes   | [OFCOM's explanations](https://www.bakom.admin.ch/en/explanations-on-overview-map)                                                                                                                       |
 | Archive | Every version since 23 Nov 2026 in [swisscoverage-data](https://github.com/mathieumaf/swisscoverage-data), listed in `ofcom/mobile-stations/snapshots.ndjson`. The import reads the archive, never OFCOM |
 | Parser  | `backend/internal/ofcom/mobile_stations.go`                                                                                                                                                              |
@@ -205,9 +209,8 @@ never published. Check every new column and delivery for personal data before
 publishing it.
 
 Its credit shows wherever cells do: under a station's cells on its page, and
-in the map's attribution while the map draws them, there as "Cells: Federal
-Office of Communications OFCOM, antenna database, obtained under the Freedom
-of Information Act", in the visitor's language, beside the public file's own.
+in the map's credits while the map draws them. See
+[the map's credits](#the-maps-credits).
 
 ### How a delivery is archived
 
@@ -246,7 +249,10 @@ from it.
 | Used by   | `web/src/map/`: the browser loads style, tiles, fonts and sprites from `tiles.openfreemap.org`                         |
 
 Attribution to show: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
-with links. The tiles declare it, and MapLibre shows it next to OFCOM's.
+with links. The tiles declare it, and MapLibre shows it next to OFCOM's, as
+written: OpenStreetMap's credit, linked to its copyright page, is what
+[OSMF's attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
+(adopted 25 Jun 2021, read 8 Dec 2026) ask for.
 
 - **No guarantee.** Free, funded by donations, may stop. Self-hosting is the
   way out.
@@ -270,7 +276,8 @@ site moves the map there and reads nothing else.
 | Used by   | `web/src/map/places.ts`: the browser sends what the visitor types to `api3.geo.admin.ch`                                                                                                                                 |
 
 Attribution to show: "© swisstopo", wherever the results are shown: the site
-shows it under the places found and in the map's attribution.
+shows it under the places found and in the map's attribution. The free geodata
+terms list it, as "©swisstopo", among the source references to give.
 
 - **Fair use**: 40 requests a minute and 21 million a year, without saying
   whether per address or per application. Web apps averaging 20,000 users a
@@ -299,3 +306,37 @@ transmitters).
 Open an issue first: who publishes it, under which terms, how often it changes,
 and how it is kept up to date. A source behind a login, a key or a manual
 download needs a plan for that before any code.
+
+## The map's credits
+
+The map of every station names each source in its credits, in the bottom
+right corner, in the visitor's language:
+
+| Credit                                                              | Source                                      |
+| ------------------------------------------------------------------- | ------------------------------------------- |
+| "© swisstopo"                                                       | Address search                              |
+| "Data: OFCOM", OFCOM linked to the public file's dataset            | OFCOM public file                           |
+| "Data: OFCOM (sites; cells: antenna database, FoIA)", the same link | Both, in place of the above, with the cells |
+| "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", with links    | Base map, as its tiles declare it           |
+
+- **Short, not lost.** OFCOM is named by its official abbreviation (BAKOM,
+  UFCOM); the link's title gives its full name and the dataset's title
+  ("Mobile phone base stations", as geo.admin.ch names it in each language),
+  and the link leads to the dataset. The page around the map still says
+  "Source: Federal Office of Communications OFCOM", as the API's responses
+  do. FoIA is the Freedom of Information Act (LTrans, BGÖ, LTras).
+- **One OFCOM credit.** The credit with the cells holds the one without:
+  MapLibre shows only the longer one while the cells are drawn.
+- **Visible where they fit.** OpenMapTiles' guidance on
+  [attribution](https://openmaptiles.org/docs/terminology/attribution/) (read
+  8 Dec 2026) puts the credit behind an information icon only "if the map is
+  too small for a visible credit". On a map wider than 640 px, the credits
+  stay unfolded.
+- **Behind a button on a small map.** There MapLibre shows them unfolded when
+  the map opens; they fold at the visitor's first pan, zoom or click, or after
+  five seconds, and an "i" button unfolds them again. OSMF's guidelines allow
+  a credit to collapse "automatically on map interaction such as panning,
+  clicking, or zooming" or "automatically after five seconds", provided the
+  user can still find it "from an '(i)' button in the corner of the map". The
+  map at the head of a station's page, which nobody can move, folds them after
+  five seconds, on a phone only.

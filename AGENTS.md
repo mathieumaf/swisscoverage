@@ -166,10 +166,12 @@ every zoom that shows cells: around Zürich main station at zoom 16
 (`/en/#map=16/47.3779/8.5396`). The legend, a button under the controls (on
 a phone, under the filters), says "no Salt" and unfolds to name each file
 with its date, and the map's credits gain the antenna database's while
-cells show. `/fr/?operator=swisscom&band=3600&technology=5G` keeps Swisscom's
-5G cells in 3600 MHz; from zoom 9 to 11 the legend says that filter is not
-exact. With the API stopped once the map is up, moving it at zoom 9 or more
-says the cells cannot be loaded, and the stations stay.
+cells show. On a phone they unfold when the map opens and fold behind an
+"i" button at the first pan, zoom or click, or after five seconds.
+`/fr/?operator=swisscom&band=3600&technology=5G` keeps Swisscom's 5G cells in
+3600 MHz; from zoom 9 to 11 the legend says that filter is not exact. With the
+API stopped once the map is up, moving it at zoom 9 or more says the cells
+cannot be loaded, and the stations stay.
 The last request above prints the API page's first example: run it, and the
 API answers the stations around a point. With the API
 stopped, the page still answers 200 and says the data cannot be loaded.

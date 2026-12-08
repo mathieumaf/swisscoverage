@@ -12,7 +12,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browserTimeoutMs, createApiClient } from "../api/client";
 import { formatNumber, type Locale } from "../i18n/locales";
-import { translate, translator } from "../i18n/translate";
+import { translator } from "../i18n/translate";
 import { loadBaseMap } from "./basemap";
 import { CellsLegend } from "./CellsLegend";
 import {
@@ -26,6 +26,7 @@ import {
   tileMinZoom,
   tileUrl,
 } from "./cellLayers";
+import { foldCredits, foldCreditsSoon, mapCredits } from "./credits";
 import {
   groupDirections,
   inSector,
@@ -259,17 +260,34 @@ export default function StationMap({ locale, apiUrl }: Props) {
       }
 
       instance.touchZoomRotate.disableRotation();
-      // Compact, behind a button, only on a small map. swisstopo's credit,
-      // for the search by address, is there from the start: an attribution
-      // that changes unfolds over the controls of a small map.
+      // Behind a button only on a small map: OpenMapTiles asks for a visible
+      // credit where it fits. There MapLibre shows them unfolded; they fold
+      // at the first pan, zoom or click (MapLibre folds them on a drag), or
+      // after five seconds, as OpenStreetMap's attribution guidelines allow:
+      // unfolded, they cover the bottom of the panel. The button unfolds them
+      // again. swisstopo's credit, for the search by address, is there from
+      // the start.
       instance.addControl(
         new AttributionControl({
-          customAttribution: [
-            translate(locale, "footer.source"),
-            placeAttribution,
-          ],
+          customAttribution: [mapCredits(locale).stations, placeAttribution],
         }),
       );
+      if (element) {
+        const mapElement = element;
+        instance.on("movestart", (event) => {
+          // Only the visitor's moves: not the map placed from the address.
+          if (event.originalEvent) {
+            foldCredits(mapElement);
+          }
+        });
+        instance.on("click", () => foldCredits(mapElement));
+        // The five seconds count once the base map's credit is in.
+        let cancelFold = () => {};
+        instance.once("load", () => {
+          cancelFold = foldCreditsSoon(mapElement);
+        });
+        instance.once("remove", () => cancelFold());
+      }
       // The credits grow with the cells' and wrap on a narrow map: what stands
       // at the bottom of the map stays above them.
       const credits = element?.querySelector<HTMLElement>(
@@ -595,7 +613,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
         minzoom: tileMinZoom,
         maxzoom: tileMaxZoom,
         bounds: tileBounds,
-        attribution: translate(locale, "mapCells.attribution"),
+        attribution: mapCredits(locale).cells,
       });
       const noStation: ExpressionSpecification = ["has", "noStation"];
       // Below zoom 12: a circle per place, in its operator's colour, the
@@ -865,17 +883,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
       }
     });
   }, [openId, restored]);
-
-  // On a small map MapLibre shows its attribution unfolded until the map is
-  // dragged, over the bottom of the panel: once the stations show, it folds,
-  // as a drag would. Its button unfolds it again.
-  useEffect(() => {
-    if (status !== "loading" && isPhone()) {
-      container.current
-        ?.querySelector(".maplibregl-compact-show")
-        ?.classList.remove("maplibregl-compact-show");
-    }
-  }, [status]);
 
   // Open the station the address names, once the stations are loaded, and
   // show it unless the address also gives the map's position.

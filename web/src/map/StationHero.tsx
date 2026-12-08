@@ -3,6 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import type { Locale } from "../i18n/locales";
 import { loadBaseMap } from "./basemap";
+import { foldCreditsSoon } from "./credits";
 import { localizeLabel, type Operator, operatorColors } from "./stations";
 import "./map.css";
 
@@ -59,18 +60,19 @@ export default function StationHero({ locale, operator, position }: Props) {
         new AttributionControl({ compact: true }),
         "top-right",
       );
-      // On a phone the credits open folded, as on the map of every station:
-      // unfolded, they would cover the station. MapLibre unfolds them the
-      // first time they fill; they fold right after. Their
-      // button unfolds them.
+      // On a phone the credits fold, as on the map of every station:
+      // unfolded, they cover part of the station. This map cannot be moved,
+      // so they fold five seconds after MapLibre first unfolds them, as
+      // OpenStreetMap's attribution guidelines allow. Their button unfolds
+      // them again.
       if (phone) {
         const fold = () => {
           const credits = element.querySelector(
             ".maplibregl-ctrl-attrib.maplibregl-compact",
           );
           if (credits) {
-            credits.classList.remove("maplibregl-compact-show");
             instance?.off("data", fold);
+            instance?.once("remove", foldCreditsSoon(element));
           }
         };
         instance.on("data", fold);

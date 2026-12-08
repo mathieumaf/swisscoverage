@@ -19,6 +19,10 @@ export const fr: Messages = {
   "map.baseMapError":
     "Le fond de carte ne peut pas être chargé pour l’instant.",
   "map.noScript": "La carte a besoin de JavaScript.",
+  "map.attribution": "Données : {office}",
+  "map.attributionOffice": "OFCOM",
+  "map.attributionTitle":
+    "Office fédéral de la communication OFCOM : Stations de téléphonie mobile",
   "sheet.close": "Fermer",
   "sheet.loading": "Chargement du site…",
   "sheet.error": "Ce site ne peut pas être chargé pour l’instant.",
@@ -265,7 +269,7 @@ export const fr: Messages = {
     "Pas encore de fichier d’antennes de {operators} : ces cellules manquent sur la carte.",
   "mapCells.error": "Les cellules ne peuvent pas être chargées pour l’instant.",
   "mapCells.attribution":
-    "Cellules : Office fédéral de la communication OFCOM, banque de données des antennes, obtenue en vertu de la loi sur la transparence",
+    "Données : {office} (sites ; cellules : banque de données des antennes, LTrans)",
   "mapCells.zoomForDirections": "Zoomez pour voir où pointent les cellules.",
   "mapCells.sectors":
     "Un secteur par direction des cellules d’une station, à la couleur de son opérateur : où elles pointent, pas jusqu’où elles portent.",
