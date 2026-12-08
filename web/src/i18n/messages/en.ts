@@ -17,6 +17,10 @@ export const en = {
   "map.error": "The sites cannot be loaded right now.",
   "map.baseMapError": "The background map cannot be loaded right now.",
   "map.noScript": "The map needs JavaScript.",
+  "map.attribution": "Data: {office}",
+  "map.attributionOffice": "OFCOM",
+  "map.attributionTitle":
+    "Federal Office of Communications OFCOM: Mobile phone base stations",
   "sheet.close": "Close",
   "sheet.loading": "Loading the site…",
   "sheet.error": "This site cannot be loaded right now.",
@@ -255,7 +259,7 @@ export const en = {
     "No antenna file yet from {operators}: their cells are missing from the map.",
   "mapCells.error": "The cells cannot be loaded right now.",
   "mapCells.attribution":
-    "Cells: Federal Office of Communications OFCOM, antenna database, obtained under the Freedom of Information Act",
+    "Data: {office} (sites; cells: antenna database, FoIA)",
   "mapCells.zoomForDirections": "Zoom in to see where the cells point.",
   "mapCells.sectors":
     "A sector per direction of a station's cells, in its operator's colour: where they point, not how far they reach.",

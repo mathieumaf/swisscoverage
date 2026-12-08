@@ -17,6 +17,10 @@ export const it: Messages = {
   "map.error": "Al momento gli impianti non possono essere caricati.",
   "map.baseMapError": "Al momento la mappa di sfondo non può essere caricata.",
   "map.noScript": "La mappa richiede JavaScript.",
+  "map.attribution": "Dati: {office}",
+  "map.attributionOffice": "UFCOM",
+  "map.attributionTitle":
+    "Ufficio federale delle comunicazioni UFCOM: Impianti di telefonia mobile",
   "sheet.close": "Chiudi",
   "sheet.loading": "Caricamento dell’impianto…",
   "sheet.error": "Al momento questo impianto non può essere caricato.",
@@ -259,7 +263,7 @@ export const it: Messages = {
     "Nessun file delle antenne finora da {operators}: queste celle mancano sulla mappa.",
   "mapCells.error": "Al momento le celle non possono essere caricate.",
   "mapCells.attribution":
-    "Celle: Ufficio federale delle comunicazioni UFCOM, banca dati delle antenne, ottenuta in virtù della legge sulla trasparenza",
+    "Dati: {office} (impianti; celle: banca dati delle antenne, LTras)",
   "mapCells.zoomForDirections":
     "Ingrandisci la mappa per vedere dove puntano le celle.",
   "mapCells.sectors":

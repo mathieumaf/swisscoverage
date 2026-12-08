@@ -17,6 +17,9 @@ export const de: Messages = {
   "map.error": "Die Standorte können zurzeit nicht geladen werden.",
   "map.baseMapError": "Die Hintergrundkarte kann zurzeit nicht geladen werden.",
   "map.noScript": "Die Karte braucht JavaScript.",
+  "map.attribution": "Daten: {office}",
+  "map.attributionOffice": "BAKOM",
+  "map.attributionTitle": "Bundesamt für Kommunikation BAKOM: Mobilfunkanlagen",
   "sheet.close": "Schliessen",
   "sheet.loading": "Der Standort wird geladen…",
   "sheet.error": "Dieser Standort kann zurzeit nicht geladen werden.",
@@ -260,7 +263,7 @@ export const de: Messages = {
     "Noch keine Antennendatei von {operators}: diese Zellen fehlen auf der Karte.",
   "mapCells.error": "Die Zellen können zurzeit nicht geladen werden.",
   "mapCells.attribution":
-    "Zellen: Bundesamt für Kommunikation BAKOM, Antennendatenbank, erhalten gestützt auf das Öffentlichkeitsgesetz",
+    "Daten: {office} (Standorte; Zellen: Antennendatenbank, BGÖ)",
   "mapCells.zoomForDirections":
     "Vergrössern Sie die Karte, um zu sehen, wohin die Zellen zeigen.",
   "mapCells.sectors":
