@@ -255,6 +255,8 @@ export const en = {
   "mapCells.noAzimuth": "Dot: direction not stated.",
   "mapCells.approximate":
     "At this zoom, a place's band and technology may be those of two different cells: zoom in to see only the cells that have both.",
+  "mapCells.stationFilters":
+    "At this zoom, the places of the cells do not follow the type and power class filters: zoom in to see only the cells of the stations shown.",
   "mapCells.missing":
     "No antenna file yet from {operators}: their cells are missing from the map.",
   "mapCells.error": "The cells cannot be loaded right now.",

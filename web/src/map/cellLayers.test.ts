@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   cellFilter,
+  ignoresStationFilters,
   isApproximate,
+  keepsStation,
   positionFilter,
   tileUrl,
 } from "./cellLayers";
@@ -38,6 +40,17 @@ function evaluate(expression: unknown, properties: Properties): unknown {
       return null;
     case "literal":
       return args[0];
+    case "match": {
+      // ["match", input, label or labels, output, ..., fallback]
+      const input = evaluate(args[0], properties);
+      for (let index = 1; index + 1 < args.length; index += 2) {
+        const labels = args[index];
+        if (Array.isArray(labels) ? labels.includes(input) : labels === input) {
+          return evaluate(args[index + 1], properties);
+        }
+      }
+      return evaluate(args.at(-1), properties);
+    }
     case "in":
       return (evaluate(args[1], properties) as unknown[]).includes(
         evaluate(args[0], properties),
@@ -120,6 +133,51 @@ describe("cellFilter", () => {
     const filter = cellFilter(readFilters(new URLSearchParams("band=")));
     expect(evaluate(filter, swisscom3600)).toBe(false);
   });
+
+  test("keeps only the cells of the stations shown", () => {
+    const filters = readFilters(new URLSearchParams("kind=indoor"));
+    const other = { ...swisscom3600, stationId: "2683328_1247916_Other" };
+    const filter = cellFilter(filters, [other.stationId]);
+    expect(evaluate(filter, other)).toBe(true);
+    // A station the filters hide, or one the browser does not know.
+    expect(evaluate(filter, swisscom3600)).toBe(false);
+    // No station: no type to keep.
+    expect(evaluate(filter, sunrise800)).toBe(false);
+    expect(evaluate(filter, blank)).toBe(false);
+    // Before the stations are known, no cell of a station shows.
+    expect(evaluate(cellFilter(filters, []), other)).toBe(false);
+
+    const power = cellFilter(readFilters(new URLSearchParams("power=high")), [
+      other.stationId,
+    ]);
+    expect(evaluate(power, sunrise800)).toBe(false);
+    expect(evaluate(power, other)).toBe(true);
+  });
+
+  test("keeps the cells without a station while no type or power class is filtered", () => {
+    const filter = cellFilter(
+      readFilters(new URLSearchParams("operator=sunrise")),
+      [],
+    );
+    expect(evaluate(filter, sunrise800)).toBe(true);
+    expect(evaluate(filter, swisscom3600)).toBe(false);
+  });
+
+  test("asks nothing of the stations while every one shows", () => {
+    expect(cellFilter(allFilters(), [])).toEqual(["all"]);
+  });
+});
+
+describe("keepsStation", () => {
+  test("says what the filter says of a cell's station", () => {
+    const shown = new Set(["2683328_1247916_Other"]);
+    const other = { ...swisscom3600, stationId: "2683328_1247916_Other" };
+    expect(keepsStation(other, shown)).toBe(true);
+    expect(keepsStation(swisscom3600, shown)).toBe(false);
+    expect(keepsStation(sunrise800, shown)).toBe(true);
+    expect(keepsStation(swisscom3600, undefined)).toBe(true);
+    expect(keepsStation(swisscom3600, new Set())).toBe(false);
+  });
 });
 
 describe("positionFilter", () => {
@@ -140,6 +198,35 @@ describe("positionFilter", () => {
     expect(evaluate(filter, only4G)).toBe(true);
     expect(evaluate(filter, mixed)).toBe(false);
     expect(evaluate(positionFilter(allFilters()), mixed)).toBe(true);
+  });
+});
+
+describe("positionFilter and the stations' filters", () => {
+  test("hides the places without a station while a type or a power class is filtered", () => {
+    const hollow = { ...only4G, noStation: "unknown_code" };
+    for (const query of ["kind=outdoor", "power=high"]) {
+      const filter = positionFilter(readFilters(new URLSearchParams(query)));
+      expect(evaluate(filter, hollow)).toBe(false);
+      // A place does not name its station: it stays.
+      expect(evaluate(filter, only4G)).toBe(true);
+    }
+    expect(evaluate(positionFilter(allFilters()), hollow)).toBe(true);
+  });
+});
+
+describe("ignoresStationFilters", () => {
+  test("only when a type or a power class is filtered, from zoom 9 to below 12", () => {
+    for (const query of ["kind=outdoor,outdoor_low_power", "power=high"]) {
+      const filters = readFilters(new URLSearchParams(query));
+      expect(ignoresStationFilters(filters, 9)).toBe(true);
+      expect(ignoresStationFilters(filters, 11.9)).toBe(true);
+      expect(ignoresStationFilters(filters, 12)).toBe(false);
+      expect(ignoresStationFilters(filters, 8.9)).toBe(false);
+    }
+    expect(
+      ignoresStationFilters(readFilters(new URLSearchParams("band=3600")), 10),
+    ).toBe(false);
+    expect(ignoresStationFilters(allFilters(), 10)).toBe(false);
   });
 });
 

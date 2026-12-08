@@ -265,6 +265,8 @@ export const fr: Messages = {
   "mapCells.noAzimuth": "Point : direction non indiquée.",
   "mapCells.approximate":
     "À ce zoom, la bande et la technologie d’un lieu peuvent être celles de deux cellules différentes : zoomez pour ne voir que les cellules qui ont les deux.",
+  "mapCells.stationFilters":
+    "À ce zoom, les lieux des cellules ne suivent pas les filtres de type et de classe de puissance : zoomez pour ne voir que les cellules des stations affichées.",
   "mapCells.missing":
     "Pas encore de fichier d’antennes de {operators} : ces cellules manquent sur la carte.",
   "mapCells.error": "Les cellules ne peuvent pas être chargées pour l’instant.",

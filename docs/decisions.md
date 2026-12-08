@@ -911,5 +911,14 @@ one, there or on the map, lists only its cells.
 - **Instead of:** a feature per direction in the tiles (an addition to the
   contract, and filters by band or technology no longer exact); a sector per
   cell; sectors sized or coloured by band.
+- **The stations' filters:** a station's cells follow its point. Those of a
+  station the filters hide, by type, power class or any other, hide with it:
+  while a filter hides stations, a cell shows only when its `stationId` is
+  among those shown, when the map groups the cells and in the layer of dots;
+  until the stations are loaded, none is. A
+  type or a power class is a station's, so cells without a station hide while
+  either is filtered. Below zoom 12 a place does not name its station: only
+  places without one hide, and the legend says the others do not follow
+  these filters. (Added 8 Dec 2026.)
 - **Revisit when:** grouping takes more than 100 ms on a phone, or Salt's
   file arrives (measure again), or a delivery gives beam widths.

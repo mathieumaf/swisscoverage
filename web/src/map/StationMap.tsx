@@ -19,6 +19,7 @@ import {
   cellFilter,
   cellZoom,
   clusterMaxZoom,
+  keepsStation,
   positionColor,
   positionFilter,
   tileBounds,
@@ -161,14 +162,25 @@ export default function StationMap({ locale, apiUrl }: Props) {
   // Groups the cells in view into directions again: set once the map is
   // made, and read with the filters of the moment.
   const refreshDirections = useRef<() => void>(() => {});
-  const filtersRef = useRef(filters);
-  filtersRef.current = filters;
   // Each station's point, from which its directions are drawn.
   const stationPoints = useRef(new Map<string, [number, number]>());
-  const shown = useMemo(
-    () => stations.filter((station) => matches(station, filters)),
-    [stations, filters],
-  );
+  // The stations the filters keep, and the cells they keep: those of the
+  // stations shown, so that a station's sectors hide with its point. Until
+  // the stations are known, a filter hides every cell of a station.
+  const { shown, cells, directions } = useMemo(() => {
+    const shown = stations.filter((station) => matches(station, filters));
+    const ids = shown.map((station) => station.id);
+    return {
+      shown,
+      cells: cellFilter(filters, ids),
+      directions: {
+        filter: cellFilter(filters),
+        shown: isEveryStationShown(filters) ? undefined : new Set(ids),
+      },
+    };
+  }, [stations, filters]);
+  const directionsRef = useRef(directions);
+  directionsRef.current = directions;
   const t = translator(locale);
 
   useEffect(() => {
@@ -732,10 +744,13 @@ export default function StationMap({ locale, apiUrl }: Props) {
           }
           return;
         }
-        const cells = instance.querySourceFeatures("cells", {
-          sourceLayer: "cells",
-          filter: ["all", ["has", "azimuth"], cellFilter(filtersRef.current)],
-        });
+        const { filter, shown: stationsShown } = directionsRef.current;
+        const cells = instance
+          .querySourceFeatures("cells", {
+            sourceLayer: "cells",
+            filter: ["all", ["has", "azimuth"], filter],
+          })
+          .filter((cell) => keepsStation(cell.properties, stationsShown));
         source.setData(
           groupDirections(cells, (id) => stationPoints.current.get(id)),
         );
@@ -807,14 +822,13 @@ export default function StationMap({ locale, apiUrl }: Props) {
   }, [shown, sourceReady]);
 
   // Draw the cells once the files are known, with the filters: the
-  // operators, the technologies and the bands.
+  // operators, the technologies and the bands, and the stations shown.
   useEffect(() => {
     const instance = map.current;
     if (!cellLayersReady || !instance) {
       return;
     }
     const visibility = cellFiles.type === "ready" ? "visible" : "none";
-    const cells = cellFilter(filters);
     const layers: [string, FilterSpecification][] = [
       ["cell-positions", positionFilter(filters)],
       ["cell-dots", ["all", ["!", ["has", "azimuth"]], cells]],
@@ -827,7 +841,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
       instance.setFilter(id, filter);
     }
     refreshDirections.current();
-  }, [cellLayersReady, cellFiles, filters]);
+  }, [cellLayersReady, cellFiles, filters, cells]);
 
   // The sectors of the station whose sheet is open stay vivid, on top; the
   // others fade, so that one operator's directions read apart from the

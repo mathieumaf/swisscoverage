@@ -259,6 +259,8 @@ export const it: Messages = {
   "mapCells.noAzimuth": "Punto: direzione non indicata.",
   "mapCells.approximate":
     "A questo livello di zoom, la banda e la tecnologia di un luogo possono essere quelle di due celle diverse: ingrandisci per vedere solo le celle che hanno entrambe.",
+  "mapCells.stationFilters":
+    "A questo livello di zoom, i luoghi delle celle non seguono i filtri per tipo e classe di potenza: ingrandisci per vedere solo le celle degli impianti visualizzati.",
   "mapCells.missing":
     "Nessun file delle antenne finora da {operators}: queste celle mancano sulla mappa.",
   "mapCells.error": "Al momento le celle non possono essere caricate.",

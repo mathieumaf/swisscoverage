@@ -190,4 +190,19 @@ describe("legendView", () => {
       legendView("en", ready, false, 8, filters).approximate,
     ).toBeUndefined();
   });
+  test("warns that the places do not follow the stations' filters below zoom 12", () => {
+    const filters = readFilters(new URLSearchParams("kind=outdoor"));
+    expect(legendView("en", ready, false, 10, filters).approximate).toContain(
+      "type and power class",
+    );
+    expect(
+      legendView("en", ready, false, 12, filters).approximate,
+    ).toBeUndefined();
+    const both = readFilters(
+      new URLSearchParams("kind=outdoor&band=3600&technology=5G"),
+    );
+    const text = legendView("en", ready, false, 10, both).approximate;
+    expect(text).toContain("two different cells");
+    expect(text).toContain("type and power class");
+  });
 });
