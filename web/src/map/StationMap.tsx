@@ -628,7 +628,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
             ["linear"],
             ["zoom"],
             tileMinZoom,
-            ["case", noStation, 1, 0.5],
+            ["case", noStation, 1.5, 0.75],
             cellZoom,
             ["case", noStation, 2, 1],
           ],

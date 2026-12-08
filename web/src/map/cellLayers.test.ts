@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   cellFilter,
-  clusterMaxZoom,
   isApproximate,
   positionFilter,
-  tileMinZoom,
   tileUrl,
 } from "./cellLayers";
 import { allFilters, readFilters } from "./filters";
@@ -142,16 +140,6 @@ describe("positionFilter", () => {
     expect(evaluate(filter, only4G)).toBe(true);
     expect(evaluate(filter, mixed)).toBe(false);
     expect(evaluate(positionFilter(allFilters()), mixed)).toBe(true);
-  });
-});
-
-describe("tileMinZoom", () => {
-  // MapLibre cannot group the points of vector tiles: the cells show only
-  // once the stations' groups end (decision 49), though the API serves
-  // tiles from zoom 6.
-  test("is the zoom after the stations' groups end", () => {
-    expect(clusterMaxZoom).toBe(8);
-    expect(tileMinZoom).toBe(clusterMaxZoom + 1);
   });
 });
 

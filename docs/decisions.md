@@ -816,17 +816,19 @@ clustered, and the cells from zoom 9 (see below).
   thousands of points around the stations' black groups. The map loads and
   draws the cells from the zoom after the groups end, one constant in
   `web/src/map/cellLayers.ts`, and below it the legend says to zoom in. The
-  API still serves zooms 6 to 14, for other maps. Measured on the local API
-  with the files of 4 Dec 2026, the tiles over the whole of Switzerland,
-  gzipped:
+  API still serves zooms 6 to 14, for other maps. Measured on 8 Dec 2026
+  with the same files, on the local API: every tile of the map's bounds
+  (`tileBounds`), asked one after the other, gzipped, and the requests'
+  time summed. Together, the tiles of a zoom hold every cell, so the sum
+  hardly changes.
 
-  | Zoom | Tiles | Gzip   | Database time, summed |
-  | ---- | ----- | ------ | --------------------- |
-  | 6    | 1     | 132 KB | 3.1 s (cold)          |
-  | 7    | 4     | 151 KB | 3.0 s                 |
-  | 8    | 12    | 157 KB | 3.0 s                 |
-  | 9    | 40    | 170 KB | 3.1 s                 |
-  | 10   | 150   | 200 KB | 3.5 s                 |
+  | Zoom | Tiles | Gzip   | Time, summed | Slowest tile |
+  | ---- | ----- | ------ | ------------ | ------------ |
+  | 6    | 1     | 135 KB | 2.8 s        | 2.8 s        |
+  | 7    | 4     | 155 KB | 3.0 s        | 1.1 s        |
+  | 8    | 16    | 161 KB | 3.0 s        | 783 ms       |
+  | 9    | 48    | 175 KB | 3.1 s        | 574 ms       |
+  | 10   | 165   | 205 KB | 3.5 s        | 390 ms       |
 
   In a browser 1920 by 873 pixels, opening the map (zoom 7.6) loaded 4
   tiles, 155 KB gzipped, and zooming to 9 brought it to 31 tiles, 452 KB.

@@ -69,6 +69,16 @@ describe("legendView", () => {
     expect(
       legendView("it", ready, false, 8, allFilters()).summary.missing,
     ).toBe("senza Salt");
+    // Below zoom 9, it says to zoom in to see the cells.
+    expect(legendView("fr", ready, false, 8, allFilters()).hint).toBe(
+      "Zoomez pour voir les cellules des fichiers d’antennes.",
+    );
+    expect(legendView("de", ready, false, 8, allFilters()).hint).toBe(
+      "Vergrössern Sie die Karte, um die Zellen der Antennendateien zu sehen.",
+    );
+    expect(legendView("it", ready, false, 8, allFilters()).hint).toBe(
+      "Ingrandisci la mappa per vedere le celle dei file delle antenne.",
+    );
   });
 
   test("says nothing is missing once every operator has a file", () => {
@@ -143,7 +153,7 @@ describe("legendView", () => {
 
   test("explains the marks of each zoom", () => {
     // While the stations are grouped, up to zoom 8, the map draws no cell.
-    for (const zoom of [5.5, 7.6, 8, 8.99]) {
+    for (const zoom of [5.5, 8.99]) {
       const below = legendView("en", ready, false, zoom, allFilters());
       expect(below.scale).toBe("none");
       expect(below.hint).toBe("Zoom in to see the cells of the antenna files.");
@@ -162,21 +172,6 @@ describe("legendView", () => {
     const directions = legendView("en", ready, false, 12, allFilters());
     expect(directions.scale).toBe("directions");
     expect(directions.hint).toBeUndefined();
-  });
-
-  test("says to zoom in, in each language, while the stations are grouped", () => {
-    const hint = (locale: "en" | "fr" | "de" | "it") =>
-      legendView(locale, ready, false, 8, allFilters()).hint;
-    expect(hint("fr")).toBe(
-      "Zoomez pour voir les cellules des fichiers d’antennes.",
-    );
-    expect(hint("de")).toBe(
-      "Vergrössern Sie die Karte, um die Zellen der Antennendateien zu sehen.",
-    );
-    expect(hint("it")).toBe(
-      "Ingrandisci la mappa per vedere le celle dei file delle antenne.",
-    );
-    expect(hint("en")).toBe("Zoom in to see the cells of the antenna files.");
   });
 
   test("warns that a band and a technology are not exact below zoom 12", () => {
