@@ -10,7 +10,7 @@ interface Props {
 }
 
 // A direction, as the map draws it from zoom 12: a sector, in an operator's
-// colour, translucent, or white inside.
+// colour, translucent, or hollow: filled with the theme's `--hollow`.
 function Sector({ hollow }: { hollow?: boolean }) {
   const color = operatorColors.swisscom;
   return (
@@ -23,7 +23,8 @@ function Sector({ hollow }: { hollow?: boolean }) {
     >
       <path
         d="M10 18 L3.2 3.4 A16 16 0 0 1 16.8 3.4 Z"
-        fill={hollow ? "#ffffff" : color}
+        fill={hollow ? undefined : color}
+        style={hollow ? { fill: "var(--hollow)" } : undefined}
         fillOpacity={hollow ? 0.7 : 0.3}
         stroke={color}
         strokeWidth="1.5"
@@ -47,7 +48,8 @@ function Place({ hollow }: { hollow?: boolean }) {
         cx="10"
         cy="10"
         r="7"
-        fill={hollow ? "#ffffff" : "#2563eb"}
+        fill={hollow ? undefined : "#2563eb"}
+        style={hollow ? { fill: "var(--hollow)" } : undefined}
         fillOpacity={hollow ? 1 : 0.25}
         stroke="#2563eb"
         strokeWidth={hollow ? 2 : 1.25}

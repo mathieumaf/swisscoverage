@@ -4,6 +4,10 @@ export const it: Messages = {
   "site.description":
     "Le antenne di telefonia mobile in Svizzera, su una mappa aperta, con un’API pubblica.",
   "nav.language": "Lingua",
+  "nav.theme": "Tema",
+  "theme.auto": "Sistema",
+  "theme.light": "Chiaro",
+  "theme.dark": "Scuro",
   "home.title": "Le antenne di telefonia mobile in Svizzera",
   "home.snapshot": "{count} impianti nei dati pubblicati il {date}.",
   "home.unavailable": "Al momento i dati non possono essere caricati.",
@@ -121,7 +125,7 @@ export const it: Messages = {
     "Ricerca di indirizzi, NPA e comuni: Ufficio federale di topografia swisstopo.",
   "about.privacyTitle": "Cosa invia il vostro browser",
   "about.privacy1":
-    "Questo sito non imposta cookie e non conta i suoi visitatori.",
+    "Questo sito non imposta cookie e non conta i suoi visitatori. Il tema che scegliete resta nel vostro browser, che non lo invia a nessuno.",
   "about.privacy2":
     "Per disegnare le mappe, nella pagina iniziale e nella pagina di ogni impianto, il vostro browser chiede a OpenFreeMap lo sfondo della zona mostrata.",
   "about.privacy3":
@@ -271,7 +275,7 @@ export const it: Messages = {
   "mapCells.sectors":
     "Un settore per direzione delle celle di una stazione, nel colore del suo operatore: dove puntano, non fin dove arrivano.",
   "mapCells.noStation":
-    "Bianco all’interno: celle che nessun impianto del file pubblico ha.",
+    "Vuoto all’interno: celle che nessun impianto del file pubblico ha.",
   "mapCells.summaryFile": "{operator} {date}",
   "sheet.cellsLoading": "Caricamento delle celle…",
   "sheet.directions": "Direzioni",

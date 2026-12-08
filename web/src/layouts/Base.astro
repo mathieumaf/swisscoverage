@@ -48,6 +48,19 @@ const linkTo = (other: Locale) =>
     <meta name="description" content={description ?? t("site.description")} />
     <title>{pageTitle}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script is:inline>
+      // The theme the visitor chose (src/theme.ts keeps it under the same
+      // name), applied before the page is drawn: otherwise a page in the
+      // dark theme would first show light.
+      try {
+        const theme = localStorage.getItem("theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {
+        // Storage refused: the page follows the system.
+      }
+    </script>
     {alternates.map((other) => (
       <link rel="alternate" hreflang={other} href={localizedPath(path, other)} />
     ))}
@@ -100,10 +113,12 @@ const linkTo = (other: Locale) =>
       </footer>
     )}
     <script>
-      // The menu of languages closes when the visitor clicks elsewhere or
-      // presses Escape, as other menus do.
+      import { chooseTheme, type ThemeChoice, themeChoice } from "../theme";
+
+      // The menus of the theme and of the languages close when the visitor
+      // clicks elsewhere or presses Escape, as other menus do.
       const menus = document.querySelectorAll<HTMLDetailsElement>(
-        "details.language-menu",
+        "details.language-menu, details.theme-menu",
       );
       document.addEventListener("click", (event) => {
         for (const menu of menus) {
@@ -124,6 +139,33 @@ const linkTo = (other: Locale) =>
           }
         }
       });
+
+      // The theme's menu marks the visitor's choice, and applies the one
+      // they pick.
+      const choices = document.querySelectorAll<HTMLButtonElement>(
+        "[data-theme-choice]",
+      );
+      const showChoice = () => {
+        const chosen = themeChoice();
+        for (const button of choices) {
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.themeChoice === chosen),
+          );
+        }
+      };
+      showChoice();
+      for (const button of choices) {
+        button.addEventListener("click", () => {
+          chooseTheme(button.dataset.themeChoice as ThemeChoice);
+          showChoice();
+          const menu = button.closest("details");
+          if (menu) {
+            menu.open = false;
+            menu.querySelector("summary")?.focus();
+          }
+        });
+      }
     </script>
   </body>
 </html>

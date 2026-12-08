@@ -2,9 +2,10 @@ import { AttributionControl, Map as MapLibreMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import type { Locale } from "../i18n/locales";
-import { loadBaseMap } from "./basemap";
+import { currentTheme, onThemeChange } from "../theme";
+import { loadBaseMap, switchBaseMap } from "./basemap";
 import { foldCreditsSoon } from "./credits";
-import { localizeLabel, type Operator, operatorColors } from "./stations";
+import { type Operator, operatorColors } from "./stations";
 import "./map.css";
 
 interface Props {
@@ -26,8 +27,18 @@ export default function StationHero({ locale, operator, position }: Props) {
     let cancelled = false;
     let instance: MapLibreMap | undefined;
     const center: [number, number] = [position.lon, position.lat];
+    // The base map follows the site's theme, even when it changes while the
+    // page is open.
+    let theme = currentTheme();
+    const stopWatching = onThemeChange((next) => {
+      theme = next;
+      if (instance) {
+        switchBaseMap(instance, next, locale);
+      }
+    });
 
-    loadBaseMap().then(({ style }) => {
+    const loading = theme;
+    loadBaseMap(loading, locale).then(({ style }) => {
       if (cancelled) {
         return;
       }
@@ -82,24 +93,15 @@ export default function StationHero({ locale, operator, position }: Props) {
       marker.className = "station-hero-marker";
       marker.style.setProperty("--operator", operatorColors[operator]);
       new Marker({ element: marker }).setLngLat(center).addTo(instance);
-      instance.on("load", () => {
-        if (!instance) {
-          return;
-        }
-        for (const layer of instance.getStyle().layers) {
-          if (layer.type === "symbol" && layer.layout?.["text-field"]) {
-            instance.setLayoutProperty(
-              layer.id,
-              "text-field",
-              localizeLabel(layer.layout["text-field"], locale),
-            );
-          }
-        }
-      });
+      // The theme changed while the base map loaded.
+      if (theme !== loading) {
+        switchBaseMap(instance, theme, locale);
+      }
     });
 
     return () => {
       cancelled = true;
+      stopWatching();
       instance?.remove();
     };
   }, [locale, operator, position.lat, position.lon]);

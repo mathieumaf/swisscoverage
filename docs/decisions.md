@@ -66,6 +66,7 @@ copy.
 | 48  | [Vector tiles move to the map's step](#48-vector-tiles-move-to-the-maps-step)                            | API      |
 | 49  | [Cells' tiles: a point per cell, then per position](#49-cells-tiles-a-point-per-cell-then-per-position)  | API      |
 | 50  | [The map draws a sector per direction](#50-the-map-draws-a-sector-per-direction)                         | Website  |
+| 51  | [A theme the visitor picks, and a dark base map](#51-a-theme-the-visitor-picks-and-a-dark-base-map)      | Website  |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -319,7 +320,9 @@ _26 Nov 2026._ Astro in server mode, run by Bun. Each station has
 
 ### 25. OpenFreeMap Liberty as the base map
 
-_26 Nov 2026._ Loaded by each browser from `tiles.openfreemap.org`.
+_26 Nov 2026._ Loaded by each browser from `tiles.openfreemap.org`. In
+the dark theme, OpenFreeMap's Dark style
+([decision 51](#51-a-theme-the-visitor-picks-and-a-dark-base-map)).
 
 - **Why:** read best under 23,000 points in a comparison of six maps; no key,
   no limit, covers the border.
@@ -882,8 +885,9 @@ a direction, where some of the station's cells point. It is in the
 operator's colour, translucent with an outline, from the station's point.
 Every sector has the same width and length; the legend says they show where
 the cells point, not how far they reach. Cells without a station get a
-sector per position and azimuth, white inside; cells without an azimuth, a
-dot. The browser groups the cells of the tiles it has loaded, those the
+sector per position and azimuth, white inside (near black in the dark
+theme, [decision 51](#51-a-theme-the-visitor-picks-and-a-dark-base-map));
+cells without an azimuth, a dot. The browser groups the cells of the tiles it has loaded, those the
 filters keep, each time a tile arrives, the map moves or a filter changes.
 The tiles stay as
 [decision 49](#49-cells-tiles-a-point-per-cell-then-per-position) says. A
@@ -922,3 +926,33 @@ one, there or on the map, lists only its cells.
   these filters. (Added 8 Dec 2026.)
 - **Revisit when:** grouping takes more than 100 ms on a phone, or Salt's
   file arrives (measure again), or a delivery gives beam widths.
+
+### 51. A theme the visitor picks, and a dark base map
+
+_8 Dec 2026._ The site follows the system's light or dark mode, unless the
+visitor picks Light or Dark in the menu of the pages; "System" returns to
+the system's. The choice stays in the browser's `localStorage`, which a
+script at the top of each page reads before the page is drawn. In the dark
+theme the base map is OpenFreeMap's Dark style, retouched in the browser
+(`web/src/map/baseMapStyle.ts`): lighter water, glaciers, buildings, roads,
+railways, borders and names, and Liberty's relief up to zoom 7. The map's
+own colours follow: its groups of stations, the outline of the open ones,
+and the inside of hollow cells. When the theme changes, from the menu or
+the system, the base map changes under the stations and cells, without
+reloading, and the view stays.
+
+- **Why:** at night the page turned dark and the map stayed a bright
+  rectangle. Dark comes from the same publisher, tiles, sprites and fonts
+  as Liberty: no new source, the same credit. As published, its water,
+  roads and borders are a few shades from its black background: under the
+  stations' groups, Switzerland could not be made out.
+- **Why `localStorage`:** the site sets no cookies, and the server does not
+  need the choice. The cost is a script in each page's head; without
+  scripts, the menu is hidden and the site follows the system.
+- **Instead of:** Liberty recoloured in the browser (the same detail, but
+  every colour to choose and keep up); OpenFreeMap's Fiord (its blue
+  background mixes with Swisscom's blue); a CSS filter inverting the map
+  (it inverts the operators' colours too).
+- **Revisit when:** OpenFreeMap reworks the Dark style (the retouch names
+  its layers: one renamed keeps its own colours), or the base map is
+  self-hosted ([decision 25](#25-openfreemap-liberty-as-the-base-map)).

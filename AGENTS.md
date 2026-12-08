@@ -161,7 +161,8 @@ legend says to zoom in. From zoom 9 it draws the cells under the stations,
 from the API's tiles: below zoom 12 a circle per place, the larger the more
 cells; from zoom 12 a
 sector per direction of a station, in its operator's colour, a dot for cells
-without an azimuth. Cells no public site has are hollow (white inside), at
+without an azimuth. Cells no public site has are hollow (white inside, near
+black in the dark theme), at
 every zoom that shows cells: around Zürich main station at zoom 16
 (`/en/#map=16/47.3779/8.5396`). The legend, a button under the controls (on
 a phone, under the filters), says "no Salt" and unfolds to name each file
@@ -175,6 +176,10 @@ sector without its station's point, nor hollow ones; from zoom 9 to 11 the
 legend says the places do not follow the type and power class filters. With the
 API stopped once the map is up, moving it at zoom 9 or more says the cells
 cannot be loaded, and the stations stay.
+The pill's theme button offers System, Light and Dark: the page and the
+map's base map change at once, without losing the view, and the choice
+stays after a reload. In the dark theme, at zoom 8, the lakes, borders and
+names show under the stations' groups.
 The last request above prints the API page's first example: run it, and the
 API answers the stations around a point. With the API
 stopped, the page still answers 200 and says the data cannot be loaded.

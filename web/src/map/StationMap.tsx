@@ -4,6 +4,7 @@ import {
   type FilterSpecification,
   type GeoJSONSource,
   GeolocateControl,
+  type LayerSpecification,
   Map as MapLibreMap,
   NavigationControl,
   type StyleSpecification,
@@ -13,7 +14,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browserTimeoutMs, createApiClient } from "../api/client";
 import { formatNumber, type Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
-import { loadBaseMap } from "./basemap";
+import { currentTheme, onThemeChange, type Theme } from "../theme";
+import { loadBaseMap, switchBaseMap } from "./basemap";
 import { CellsLegend } from "./CellsLegend";
 import {
   cellFilter,
@@ -30,6 +32,7 @@ import {
 import { foldCredits, foldCreditsSoon, mapCredits } from "./credits";
 import {
   groupDirections,
+  hollowColors,
   inSector,
   sectorImages,
   sectorPixelRatio,
@@ -55,7 +58,6 @@ import { StationChoice } from "./StationChoice";
 import { StationSheet } from "./StationSheet";
 import {
   isStationId,
-  localizeLabel,
   type MapStation,
   operatorColors,
   type Station,
@@ -113,6 +115,61 @@ const operatorColor: ExpressionSpecification = [
   ...Object.entries(operatorColors).flat(),
   operatorColors.other,
 ] as unknown as ExpressionSpecification;
+
+// What the map draws in colours of its own rather than an operator's, in
+// each theme: the groups of stations stand out dark on the light base map and
+// light on the dark one, as does the outline of the open stations.
+const overlayColors: Record<
+  Theme,
+  { cluster: string; outline: string; count: string; selected: string }
+> = {
+  light: {
+    cluster: "#16181c",
+    outline: "#ffffff",
+    count: "#ffffff",
+    selected: "#16181c",
+  },
+  dark: {
+    cluster: "#eceef1",
+    outline: "#0f1115",
+    count: "#16181c",
+    selected: "#ffffff",
+  },
+};
+
+// Cells no station of the public file has, drawn hollow.
+const noStation: ExpressionSpecification = ["has", "noStation"];
+
+function overlayPaint(theme: Theme) {
+  const colors = overlayColors[theme];
+  const cellColor: ExpressionSpecification = [
+    "case",
+    noStation,
+    hollowColors[theme],
+    positionColor,
+  ];
+  return {
+    clusters: {
+      "circle-color": colors.cluster,
+      "circle-stroke-color": colors.outline,
+    },
+    "cluster-counts": { "text-color": colors.count },
+    selected: { "circle-stroke-color": colors.selected },
+    "cell-positions": { "circle-color": cellColor },
+    "cell-dots": { "circle-color": cellColor },
+  };
+}
+
+// Gives the map's own layers their colours in another theme.
+function restyleOverlay(theme: Theme) {
+  const paint: Record<string, object> = overlayPaint(theme);
+  return (layer: LayerSpecification): LayerSpecification => {
+    const own = paint[layer.id];
+    return own && "paint" in layer
+      ? ({ ...layer, paint: { ...layer.paint, ...own } } as LayerSpecification)
+      : layer;
+  };
+}
 
 interface Props {
   locale: Locale;
@@ -225,9 +282,31 @@ export default function StationMap({ locale, apiUrl }: Props) {
         }
       });
 
+    // The base map follows the site's theme, even when it changes while the
+    // page is open: the stations, the cells and the view stay. A change
+    // before the map has loaded is made once it has.
+    let theme = currentTheme();
+    let drawnTheme = theme;
+    let loaded = false;
+    const changeTheme = () => {
+      if (instance && loaded && theme !== drawnTheme) {
+        drawnTheme = theme;
+        switchBaseMap(instance, theme, locale, restyleOverlay(theme));
+        for (const { name, image } of sectorImages(theme)) {
+          if (instance.hasImage(name)) {
+            instance.updateImage(name, image);
+          }
+        }
+      }
+    };
+    const stopWatching = onThemeChange((next) => {
+      theme = next;
+      changeTheme();
+    });
+
     // When the base map's style fails, the map is drawn on a plain
     // background and the stations stay on screen.
-    loadBaseMap().then(({ style, failed }) => {
+    loadBaseMap(theme, locale).then(({ style, failed }) => {
       if (!cancelled) {
         instance = start(style, failed);
       }
@@ -263,7 +342,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
         return undefined;
       }
       map.current = instance;
-      let loaded = false;
       let baseMapFailed = styleFailed;
       if (styleFailed) {
         setStatus((current) =>
@@ -357,15 +435,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
 
       instance.on("load", async () => {
         loaded = true;
-        for (const layer of instance.getStyle().layers) {
-          if (layer.type === "symbol" && layer.layout?.["text-field"]) {
-            instance.setLayoutProperty(
-              layer.id,
-              "text-field",
-              localizeLabel(layer.layout["text-field"], locale),
-            );
-          }
-        }
+        const paint = overlayPaint(drawnTheme);
         addCellLayers(instance);
         instance.addSource("stations", {
           type: "geojson",
@@ -380,7 +450,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
           source: "stations",
           filter: ["has", "point_count"],
           paint: {
-            "circle-color": "#16181c",
+            ...paint.clusters,
             "circle-opacity": 0.85,
             "circle-radius": [
               "step",
@@ -393,7 +463,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
               1000,
               29,
             ],
-            "circle-stroke-color": "#ffffff",
             "circle-stroke-width": 2,
           },
         });
@@ -411,7 +480,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
               "text-size": 12,
               "text-allow-overlap": true,
             },
-            paint: { "text-color": "#ffffff" },
+            paint: paint["cluster-counts"],
           });
         }
         instance.addLayer({
@@ -462,10 +531,11 @@ export default function StationMap({ locale, apiUrl }: Props) {
               16,
               15,
             ],
-            "circle-stroke-color": "#16181c",
+            ...paint.selected,
             "circle-stroke-width": 3.5,
           },
         });
+        changeTheme();
 
         try {
           const data = await stations;
@@ -616,7 +686,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
     // stations are grouped. Their credit joins the map's attribution while
     // they are drawn.
     function addCellLayers(instance: MapLibreMap) {
-      for (const { name, image } of sectorImages()) {
+      const paint = overlayPaint(drawnTheme);
+      for (const { name, image } of sectorImages(drawnTheme)) {
         instance.addImage(name, image, { pixelRatio: sectorPixelRatio });
       }
       instance.addSource("cells", {
@@ -627,7 +698,6 @@ export default function StationMap({ locale, apiUrl }: Props) {
         bounds: tileBounds,
         attribution: mapCredits(locale).cells,
       });
-      const noStation: ExpressionSpecification = ["has", "noStation"];
       // Below zoom 12: a circle per place, in its operator's colour, the
       // larger the more cells; hollow when no station of the public file has
       // them.
@@ -640,7 +710,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
         maxzoom: cellZoom,
         layout: { visibility: "none" },
         paint: {
-          "circle-color": ["case", noStation, "#ffffff", positionColor],
+          ...paint["cell-positions"],
           "circle-opacity": ["case", noStation, 0.9, 0.22],
           "circle-radius": [
             "interpolate",
@@ -666,7 +736,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
       });
       // From zoom 12: a sector per direction of a station, in its
       // operator's colour, grouped in the browser from the cells the tiles
-      // hold (src/map/directions.ts); white inside when no station has them.
+      // hold (src/map/directions.ts); hollow when no station has them.
       instance.addSource("directions", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -712,7 +782,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
         filter: ["!", ["has", "azimuth"]],
         layout: { visibility: "none" },
         paint: {
-          "circle-color": ["case", noStation, "#ffffff", positionColor],
+          ...paint["cell-dots"],
           "circle-radius": [
             "interpolate",
             ["linear"],
@@ -773,6 +843,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
 
     return () => {
       cancelled = true;
+      stopWatching();
       map.current = null;
       setCellLayersReady(false);
       instance?.remove();

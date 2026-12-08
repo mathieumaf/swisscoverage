@@ -1,3 +1,4 @@
+import type { Theme } from "../theme";
 import { type Operator, operatorColors } from "./stations";
 
 // The directions of the cells on the map, from zoom 12: a sector per
@@ -140,11 +141,20 @@ function rgb(hex: string): [number, number, number] {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
+// The inside of what the map draws hollow, for cells no public site has: the
+// colour of the theme's page, white or near black, as `--hollow` in
+// global.css.
+export const hollowColors: Record<Theme, string> = {
+  light: "#ffffff",
+  dark: "#0f1115",
+};
+
 // A sector in an operator's colour: a translucent fill and an opaque outline;
-// hollow, the fill is white, for cells no public site has.
+// hollow, the fill is the theme's hollow colour.
 export function sectorImage(
   color: string,
   hollow: boolean,
+  theme: Theme,
 ): { width: number; height: number; data: Uint8ClampedArray } {
   const size = 2 * (sectorRadius + padding);
   const data = new Uint8ClampedArray(size * size * 4);
@@ -153,7 +163,7 @@ export function sectorImage(
   const sin = Math.sin(angle);
   const cos = Math.cos(angle);
   const stroke = rgb(color);
-  const fill = hollow ? ([255, 255, 255] as const) : stroke;
+  const fill = hollow ? rgb(hollowColors[theme]) : stroke;
   const fillAlpha = hollow ? hollowOpacity : fillOpacity;
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {
@@ -187,15 +197,15 @@ function clamp(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-// Every sector image: each operator, filled and hollow.
-export function sectorImages(): {
+// Every sector image: each operator, filled and hollow, in a theme.
+export function sectorImages(theme: Theme): {
   name: string;
   image: ReturnType<typeof sectorImage>;
 }[] {
   return (Object.keys(operatorColors) as Operator[]).flatMap((operator) =>
     [false, true].map((hollow) => ({
       name: sectorImageName(operator, hollow),
-      image: sectorImage(operatorColors[operator], hollow),
+      image: sectorImage(operatorColors[operator], hollow, theme),
     })),
   );
 }

@@ -152,7 +152,7 @@ describe("groupDirections", () => {
 
 describe("sectorImage", () => {
   test("is a sector pointing up from the image's centre, outlined", () => {
-    const { width, height, data } = sectorImage("#2563eb", false);
+    const { width, height, data } = sectorImage("#2563eb", false, "light");
     expect(width).toBe(height);
     const pixel = (column: number, row: number) => [
       ...data.slice((row * width + column) * 4, (row * width + column) * 4 + 4),
@@ -174,14 +174,24 @@ describe("sectorImage", () => {
   });
 
   test("is white inside, hollow, for cells no station has", () => {
-    const { width, data } = sectorImage("#2563eb", true);
+    const { width, data } = sectorImage("#2563eb", true, "light");
     const centre = width / 2;
     const offset = ((centre - 60) * width + centre) * 4;
     expect([...data.slice(offset, offset + 3)]).toEqual([255, 255, 255]);
   });
 
+  test("is near black inside, hollow, in the dark theme", () => {
+    const { width, data } = sectorImage("#2563eb", true, "dark");
+    const centre = width / 2;
+    const offset = ((centre - 60) * width + centre) * 4;
+    expect([...data.slice(offset, offset + 3)]).toEqual([0x0f, 0x11, 0x15]);
+    // The outline keeps the operator's colour.
+    const arc = ((centre - 110) * width + centre) * 4;
+    expect([...data.slice(arc, arc + 3)]).toEqual([0x25, 0x63, 0xeb]);
+  });
+
   test("is drawn for each operator, filled and hollow", () => {
-    const names = sectorImages().map((image) => image.name);
+    const names = sectorImages("dark").map((image) => image.name);
     expect(names).toContain(sectorImageName("salt", true));
     expect(names).toContain(sectorImageName("other", false));
     expect(names).toHaveLength(10);
