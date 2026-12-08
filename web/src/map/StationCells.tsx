@@ -119,7 +119,7 @@ function Cells({
   locale,
   color,
   view,
-  chosen,
+  chosen: asked,
   onChoose,
 }: {
   locale: Locale;
@@ -130,6 +130,11 @@ function Cells({
 }) {
   const t = translator(locale);
   const directions = cellDirections(locale, view.groups);
+  // The map's tiles and this list are read apart: a direction chosen there
+  // that this station's cells no longer have chooses nothing here.
+  const chosen = directions.some((one) => one.key === asked)
+    ? asked
+    : undefined;
   const groups = cellsByTechnology(view.groups, chosen);
   const chip =
     "flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[0.8125rem] font-bold";

@@ -144,6 +144,14 @@ describe("StationCells", () => {
     expect(html).toMatch(/aria-pressed="false"[^>]*>All/);
   });
 
+  test("lists every cell when the direction chosen on the map is not here", () => {
+    // The tiles and the list are read apart: 120° is in neither.
+    const html = render("swisscom", list(cells), "120");
+    expect(text(html)).toContain("806 MHz");
+    expect(text(html)).toContain("780.5 MHz");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>All/);
+  });
+
   test("names the rose's points in the visitor's language", () => {
     const page = text(render("swisscom", list(cells), undefined, "fr"));
     expect(page).toContain(" N E S O ");

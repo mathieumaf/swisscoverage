@@ -108,6 +108,16 @@ describe("groupDirections", () => {
     ]);
   });
 
+  test("counts once a cell without a station that two zooms place apart", () => {
+    // A parent tile kept beside its child gives the same row, a metre off.
+    const loose = { azimuth: 90, stationId: undefined, noStation: "noSite" };
+    const { features } = groupDirections([
+      cell(1, loose, [6.98001, 47.07217]),
+      cell(1, loose, [6.98002, 47.07217]),
+    ]);
+    expect(features).toHaveLength(1);
+  });
+
   test("keeps why cells have no station, apart from those that have one", () => {
     const { features } = groupDirections([
       cell(1, { azimuth: 90, stationId: undefined, noStation: "noCode" }),
@@ -197,6 +207,15 @@ describe("inSector", () => {
     expect(inSector(30 * Math.sin(angle), -30 * Math.cos(angle), 350, 40)).toBe(
       true,
     );
+  });
+
+  test("holds on a turned map", () => {
+    // 355° on a map turned to -165° points to 160° on the screen, past what
+    // a bearing from atan2 can reach: a click at -179° is 21° from it.
+    const angle = (-179 * Math.PI) / 180;
+    expect(
+      inSector(30 * Math.sin(angle), -30 * Math.cos(angle), 355 - -165, 40),
+    ).toBe(true);
   });
 
   test("grows with the zoom as the layer draws it", () => {

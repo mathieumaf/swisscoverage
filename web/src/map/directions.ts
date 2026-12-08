@@ -51,9 +51,10 @@ export function groupDirections(
   features: DirectionFeature[];
 } {
   const found = new Map<string, DirectionFeature>();
+  const seen = new Set<string>();
   for (const cell of cells) {
     const properties = cell.properties ?? {};
-    const { operator, azimuth, stationId, noStation } = properties;
+    const { operator, azimuth, stationId, noStation, file, row } = properties;
     if (typeof operator !== "string" || typeof azimuth !== "number") {
       continue;
     }
@@ -84,6 +85,13 @@ export function groupDirections(
       ];
     }
     if (key === undefined) {
+      // While MapLibre keeps a parent tile beside its children, the same cell
+      // comes at two resolutions, a metre or so apart: its file and row name it.
+      const name = `${String(file)}\n${String(row)}`;
+      if (seen.has(name)) {
+        continue;
+      }
+      seen.add(name);
       key = `${operator}\n\n${position[0]}\n${position[1]}\n${azimuth}`;
       if (found.has(key)) {
         continue;
@@ -243,6 +251,8 @@ export function inSector(
     return false;
   }
   const bearing = (Math.atan2(dx, -dy) * 180) / Math.PI;
-  const difference = Math.abs(((bearing - azimuth + 540) % 360) - 180);
+  const difference = Math.abs(
+    ((((bearing - azimuth) % 360) + 540) % 360) - 180,
+  );
   return difference <= sectorHalfAngle;
 }
