@@ -259,6 +259,8 @@ export const de: Messages = {
   "mapCells.noAzimuth": "Punkt: Richtung nicht angegeben.",
   "mapCells.approximate":
     "In diesem Massstab können Band und Technologie eines Ortes zu zwei verschiedenen Zellen gehören: vergrössern Sie die Karte, um nur die Zellen zu sehen, die beides haben.",
+  "mapCells.stationFilters":
+    "In diesem Massstab folgen die Orte der Zellen den Filtern nach Typ und Leistungsklasse nicht: vergrössern Sie die Karte, um nur die Zellen der angezeigten Anlagen zu sehen.",
   "mapCells.missing":
     "Noch keine Antennendatei von {operators}: diese Zellen fehlen auf der Karte.",
   "mapCells.error": "Die Zellen können zurzeit nicht geladen werden.",

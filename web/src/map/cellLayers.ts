@@ -1,6 +1,13 @@
 import type { ExpressionSpecification } from "maplibre-gl";
 import type { paths } from "../api/schema";
-import { bands, type Filters, operators, technologies } from "./filters";
+import {
+  bands,
+  type Filters,
+  kinds,
+  operators,
+  powerClasses,
+  technologies,
+} from "./filters";
 import { operatorColors } from "./stations";
 
 // What the map of every station draws of the cells, from their vector tiles
@@ -57,11 +64,41 @@ function sorted<T extends string>(kept: Set<T>, vocabulary: readonly T[]): T[] {
   return vocabulary.filter((value) => kept.has(value));
 }
 
+// Whether the filters keep only some types or power classes: those of the
+// stations, which their cells follow.
+function filtersStations(filters: Filters): boolean {
+  return (
+    !full(filters.kinds, kinds) || !full(filters.powerClasses, powerClasses)
+  );
+}
+
 // The filter of the layer `cells`: a cell shows when its operator, its band
-// and its technology are kept. A cell without a band or a technology shows
-// only while that vocabulary is not filtered.
-export function cellFilter(filters: Filters): ExpressionSpecification {
+// and its technology are kept, and its station shows. A cell without a band
+// or a technology shows only while that vocabulary is not filtered. `hidden`
+// holds the identifiers of the stations the filters hide, whose cells hide
+// with them; a cell whose station the browser does not know stays. A cell
+// without a station has neither type nor power class: it shows only while
+// neither is filtered.
+export function cellFilter(
+  filters: Filters,
+  hidden: Iterable<string> = [],
+): ExpressionSpecification {
   const conditions: ExpressionSpecification[] = [];
+  if (filtersStations(filters)) {
+    conditions.push(["has", "stationId"]);
+  }
+  // A `match` finds its label in a table, where `in` would read a list:
+  // the filters may hide thousands of stations.
+  const labels = [...new Set(hidden)];
+  if (labels.length > 0) {
+    conditions.push([
+      "match",
+      ["coalesce", ["get", "stationId"], ""],
+      labels,
+      false,
+      true,
+    ] as unknown as ExpressionSpecification);
+  }
   if (!full(filters.operators, operators)) {
     conditions.push([
       "in",
@@ -89,9 +126,14 @@ export function cellFilter(filters: Filters): ExpressionSpecification {
 // The filter of the layer `positions`: a position shows when its operator is
 // kept, at least one of its bands is, and at least one of its technologies
 // is. They may be those of two different cells: such a filter is exact from
-// zoom 12 only (decision 49).
+// zoom 12 only (decision 49). A position does not name its station: one
+// without a station hides while a type or a power class is filtered, as its
+// cells do; the others stay.
 export function positionFilter(filters: Filters): ExpressionSpecification {
   const conditions: ExpressionSpecification[] = [];
+  if (filtersStations(filters)) {
+    conditions.push(["!", ["has", "noStation"]]);
+  }
   if (!full(filters.operators, operators)) {
     conditions.push([
       "in",
@@ -130,4 +172,11 @@ export function isApproximate(filters: Filters, zoom: number): boolean {
     !full(filters.bands, bands) &&
     !full(filters.technologies, technologies)
   );
+}
+
+// Whether the map must say that what it shows of the cells does not follow
+// the stations' types and power classes: one of them is filtered, and the
+// map shows positions, which do not name their station.
+export function ignoresStationFilters(filters: Filters, zoom: number): boolean {
+  return zoom >= tileMinZoom && zoom < cellZoom && filtersStations(filters);
 }

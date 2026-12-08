@@ -169,7 +169,10 @@ with its date, and the map's credits gain the antenna database's while
 cells show. On a phone they unfold when the map opens and fold behind an
 "i" button at the first pan, zoom or click, or after five seconds.
 `/fr/?operator=swisscom&band=3600&technology=5G` keeps Swisscom's 5G cells in
-3600 MHz; from zoom 9 to 11 the legend says that filter is not exact. With the
+3600 MHz; from zoom 9 to 11 the legend says that filter is not exact.
+`/en/?kind=outdoor,outdoor_low_power#map=15.83/46.995793/6.944254` draws no
+sector without its station's point, nor hollow ones; from zoom 9 to 11 the
+legend says the places do not follow the type and power class filters. With the
 API stopped once the map is up, moving it at zoom 9 or more says the cells
 cannot be loaded, and the stations stay.
 The last request above prints the API page's first example: run it, and the

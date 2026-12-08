@@ -1,7 +1,12 @@
 import { formatList, formatShortDate, type Locale } from "../i18n/locales";
 import { en, type MessageKey } from "../i18n/messages/en";
 import { translator } from "../i18n/translate";
-import { cellZoom, isApproximate, tileMinZoom } from "./cellLayers";
+import {
+  cellZoom,
+  ignoresStationFilters,
+  isApproximate,
+  tileMinZoom,
+} from "./cellLayers";
 import { filesText, type OperatorFile } from "./cells";
 import type { Filters } from "./filters";
 
@@ -96,8 +101,15 @@ export function legendView(
   } else if (scale === "positions") {
     view.hint = t("mapCells.zoomForDirections");
   }
+  const approximate: string[] = [];
   if (isApproximate(filters, zoom)) {
-    view.approximate = t("mapCells.approximate");
+    approximate.push(t("mapCells.approximate"));
+  }
+  if (ignoresStationFilters(filters, zoom)) {
+    approximate.push(t("mapCells.stationFilters"));
+  }
+  if (approximate.length > 0) {
+    view.approximate = approximate.join(" ");
   }
   return view;
 }
