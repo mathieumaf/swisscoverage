@@ -64,8 +64,7 @@ and in [CHANGELOG.md](../CHANGELOG.md).
 
 The API and the website say, wherever they show cells, which operators have
 none, Salt included until its file is in. A map of two operators out of
-three, shown without saying so, would mislead. Every step that shows cells
-keeps this rule.
+three, shown without saying so, would mislead.
 
 ## Steps to come
 
