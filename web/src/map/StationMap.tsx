@@ -118,22 +118,34 @@ const operatorColor: ExpressionSpecification = [
 
 // What the map draws in colours of its own rather than an operator's, in
 // each theme: the groups of stations stand out dark on the light base map and
-// light on the dark one, as does the outline of the open stations.
+// light on the dark one, as do the outline of the open stations and the
+// address found by the search.
 const overlayColors: Record<
   Theme,
-  { cluster: string; outline: string; count: string; selected: string }
+  {
+    cluster: string;
+    outline: string;
+    count: string;
+    selected: string;
+    place: string;
+    placeHalo: string;
+  }
 > = {
   light: {
     cluster: "#16181c",
     outline: "#ffffff",
     count: "#ffffff",
     selected: "#16181c",
+    place: "#0f172a",
+    placeHalo: "rgba(15, 23, 42, 0.18)",
   },
   dark: {
     cluster: "#eceef1",
     outline: "#0f1115",
     count: "#16181c",
     selected: "#ffffff",
+    place: "#eceef1",
+    placeHalo: "rgba(236, 238, 241, 0.18)",
   },
 };
 
@@ -157,6 +169,14 @@ function overlayPaint(theme: Theme) {
     selected: { "circle-stroke-color": colors.selected },
     "cell-positions": { "circle-color": cellColor },
     "cell-dots": { "circle-color": cellColor },
+    "place-halo": {
+      "circle-color": colors.placeHalo,
+      "circle-stroke-color": colors.place,
+    },
+    place: {
+      "circle-color": colors.place,
+      "circle-stroke-color": colors.outline,
+    },
   };
 }
 
@@ -284,20 +304,31 @@ export default function StationMap({ locale, apiUrl }: Props) {
 
     // The base map follows the site's theme, even when it changes while the
     // page is open: the stations, the cells and the view stay. A change
-    // before the map has loaded is made once it has.
+    // before the map has loaded is made once it has. `theme` is the one
+    // asked for, `drawnTheme` the one drawn: the sectors change with the base
+    // map, once its style has loaded, and not when it fails.
     let theme = currentTheme();
     let drawnTheme = theme;
     let loaded = false;
     const changeTheme = () => {
-      if (instance && loaded && theme !== drawnTheme) {
-        drawnTheme = theme;
-        switchBaseMap(instance, theme, locale, restyleOverlay(theme));
-        for (const { name, image } of sectorImages(theme)) {
-          if (instance.hasImage(name)) {
-            instance.updateImage(name, image);
-          }
-        }
+      const current = instance;
+      if (!current || !loaded) {
+        return;
       }
+      const next = theme;
+      switchBaseMap(current, next, locale, restyleOverlay(next)).then(
+        (switched) => {
+          if (!switched || cancelled) {
+            return;
+          }
+          drawnTheme = next;
+          for (const { name, image } of sectorImages(next)) {
+            if (current.hasImage(name)) {
+              current.updateImage(name, image);
+            }
+          }
+        },
+      );
     };
     const stopWatching = onThemeChange((next) => {
       theme = next;
@@ -535,7 +566,9 @@ export default function StationMap({ locale, apiUrl }: Props) {
             "circle-stroke-width": 3.5,
           },
         });
-        changeTheme();
+        if (theme !== drawnTheme) {
+          changeTheme();
+        }
 
         try {
           const data = await stations;
@@ -1038,15 +1071,16 @@ export default function StationMap({ locale, apiUrl }: Props) {
       source.setData(data);
     } else {
       instance.addSource("place", { type: "geojson", data });
-      // A halo around a dot, unlike the stations' coloured points.
+      // A halo around a dot, unlike the stations' coloured points, in the
+      // colours of the theme the page is drawn in.
+      const paint = overlayPaint(currentTheme());
       instance.addLayer({
         id: "place-halo",
         type: "circle",
         source: "place",
         paint: {
-          "circle-color": "rgba(15, 23, 42, 0.18)",
+          ...paint["place-halo"],
           "circle-radius": 18,
-          "circle-stroke-color": "#0f172a",
           "circle-stroke-width": 1,
         },
       });
@@ -1055,9 +1089,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
         type: "circle",
         source: "place",
         paint: {
-          "circle-color": "#0f172a",
+          ...paint.place,
           "circle-radius": 5,
-          "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 2,
         },
       });

@@ -126,11 +126,13 @@ export const fr: Messages = {
     "Sites de téléphonie mobile : Office fédéral de la communication OFCOM, données publiques ouvertes.",
   "about.sourceMap":
     "Fond de carte : OpenFreeMap, © OpenMapTiles, données des contributeurs d’OpenStreetMap.",
+  "about.sourceMapDark":
+    "Dans le thème sombre, le style du fond de carte vient de Dark Matter d’OpenMapTiles (© MapTiler, © CartoDB), sous licence CC BY 4.0 ; ce site en modifie les couleurs.",
   "about.sourceSearch":
     "Recherche d’adresses, de NPA et de communes : Office fédéral de topographie swisstopo.",
   "about.privacyTitle": "Ce qu’envoie votre navigateur",
   "about.privacy1":
-    "Ce site ne dépose aucun cookie et ne compte pas ses visiteurs. Le thème que vous choisissez reste dans votre navigateur, qui ne l’envoie à personne.",
+    "Ce site ne dépose aucun cookie et ne compte pas ses visiteurs. Le thème que vous choisissez est gardé dans votre navigateur ; les cartes demandent alors à OpenFreeMap son style clair ou sombre.",
   "about.privacy2":
     "Pour dessiner les cartes, sur l’accueil et sur la page de chaque station, votre navigateur demande à OpenFreeMap le fond de la zone affichée.",
   "about.privacy3":

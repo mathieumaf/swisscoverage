@@ -256,9 +256,10 @@ written: OpenStreetMap's credit, linked to its copyright page, is what
 
 - **The dark theme changes Dark's colours** in the browser
   (`web/src/map/baseMapStyle.ts`), as its design licence (CC BY 4.0)
-  allows; its credit is the same as Liberty's. Its licence asks for the
-  design's credit to be reachable from the map: the map's credit links to
-  OpenMapTiles.
+  allows; the map's credit is the same as Liberty's. Its licence asks for
+  the design's credit to be reachable from the map: the About page, linked
+  from the map, names Dark Matter, its authors and its licence, and says
+  the site changes its colours.
 - **No guarantee.** Free, funded by donations, may stop. Self-hosting is the
   way out.
 - **Visitors' requests reach a third party**, through Cloudflare. Access logs

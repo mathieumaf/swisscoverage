@@ -121,11 +121,13 @@ export const de: Messages = {
     "Mobilfunkstandorte: Bundesamt für Kommunikation BAKOM, offene Behördendaten.",
   "about.sourceMap":
     "Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten der OpenStreetMap-Mitwirkenden.",
+  "about.sourceMapDark":
+    "Im dunklen Design stammt der Stil der Hintergrundkarte aus Dark Matter von OpenMapTiles (© MapTiler, © CartoDB), unter der Lizenz CC BY 4.0; diese Website ändert seine Farben.",
   "about.sourceSearch":
     "Suche nach Adressen, Postleitzahlen und Gemeinden: Bundesamt für Landestopografie swisstopo.",
   "about.privacyTitle": "Was Ihr Browser sendet",
   "about.privacy1":
-    "Diese Website setzt keine Cookies und zählt ihre Besucherinnen und Besucher nicht. Ein gewähltes Design bleibt in Ihrem Browser, der es niemandem sendet.",
+    "Diese Website setzt keine Cookies und zählt ihre Besucherinnen und Besucher nicht. Ein gewähltes Design wird in Ihrem Browser gespeichert; die Karten fragen OpenFreeMap dann nach dem hellen oder dunklen Stil.",
   "about.privacy2":
     "Um die Karten zu zeichnen, auf der Startseite und auf der Seite jeder Anlage, fragt Ihr Browser OpenFreeMap nach dem Hintergrund des angezeigten Gebiets.",
   "about.privacy3":

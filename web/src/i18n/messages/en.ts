@@ -120,11 +120,13 @@ export const en = {
     "Mobile network sites: Federal Office of Communications OFCOM, open government data.",
   "about.sourceMap":
     "Background map: OpenFreeMap, © OpenMapTiles, data from OpenStreetMap contributors.",
+  "about.sourceMapDark":
+    "In the dark theme, the background map's style comes from Dark Matter by OpenMapTiles (© MapTiler, © CartoDB), under the CC BY 4.0 licence; this site changes its colours.",
   "about.sourceSearch":
     "Search for addresses, postcodes and municipalities: Federal Office of Topography swisstopo.",
   "about.privacyTitle": "What your browser sends",
   "about.privacy1":
-    "This site sets no cookies and does not count its visitors. A theme you choose stays in your browser, which sends it to no one.",
+    "This site sets no cookies and does not count its visitors. A theme you choose is kept in your browser; the maps then ask OpenFreeMap for its light or dark style.",
   "about.privacy2":
     "To draw the maps, on the home page and on the page of each station, your browser asks OpenFreeMap for the background of the area shown.",
   "about.privacy3":

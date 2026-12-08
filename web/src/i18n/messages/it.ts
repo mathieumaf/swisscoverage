@@ -121,11 +121,13 @@ export const it: Messages = {
     "Impianti di telefonia mobile: Ufficio federale delle comunicazioni UFCOM, dati pubblici aperti.",
   "about.sourceMap":
     "Mappa di sfondo: OpenFreeMap, © OpenMapTiles, dati dei contributori di OpenStreetMap.",
+  "about.sourceMapDark":
+    "Nel tema scuro, lo stile della mappa di sfondo deriva da Dark Matter di OpenMapTiles (© MapTiler, © CartoDB), con licenza CC BY 4.0; questo sito ne modifica i colori.",
   "about.sourceSearch":
     "Ricerca di indirizzi, NPA e comuni: Ufficio federale di topografia swisstopo.",
   "about.privacyTitle": "Cosa invia il vostro browser",
   "about.privacy1":
-    "Questo sito non imposta cookie e non conta i suoi visitatori. Il tema che scegliete resta nel vostro browser, che non lo invia a nessuno.",
+    "Questo sito non imposta cookie e non conta i suoi visitatori. Il tema che scegliete è conservato nel vostro browser; le mappe chiedono poi a OpenFreeMap lo stile chiaro o scuro.",
   "about.privacy2":
     "Per disegnare le mappe, nella pagina iniziale e nella pagina di ogni impianto, il vostro browser chiede a OpenFreeMap lo sfondo della zona mostrata.",
   "about.privacy3":

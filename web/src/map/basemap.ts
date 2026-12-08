@@ -64,23 +64,24 @@ const requested = new WeakMap<MapLibreMap, Theme>();
 // site's sources and layers stay, as do its images, and only the base map's
 // layers change (MapLibre compares the two styles). `restyle` gives the
 // site's layers their colours in that theme. When the style cannot be
-// loaded, the map stays as it is.
+// loaded, the map stays as it is. Says whether it changed the style.
 export async function switchBaseMap(
   map: MapLibreMap,
   theme: Theme,
   locale: Locale,
   restyle: (layer: LayerSpecification) => LayerSpecification = (layer) => layer,
-): Promise<void> {
+): Promise<boolean> {
   if (!requested.has(map)) {
     map.once("remove", () => requested.delete(map));
   }
   requested.set(map, theme);
   const { style, failed } = await loadBaseMap(theme, locale);
   if (failed || requested.get(map) !== theme) {
-    return;
+    return false;
   }
   map.setStyle(style, {
     transformStyle: (previous, next) =>
       previous ? carryOver(previous, next, restyle) : next,
   });
+  return true;
 }
