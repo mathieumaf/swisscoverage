@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/mathieumaf/swisscoverage/compare/v0.3.0...v0.4.0) (2026-12-08)
+
+
+### Features
+
+* **api:** serve the cells as vector tiles (step 15) ([#64](https://github.com/mathieumaf/swisscoverage/issues/64)) ([5665774](https://github.com/mathieumaf/swisscoverage/commit/56657742bdfb687867da08a24d5e471ca095a472))
+* **web:** a sector per direction, and a station's cells on its sheet (step 15) ([#68](https://github.com/mathieumaf/swisscoverage/issues/68)) ([a8231e3](https://github.com/mathieumaf/swisscoverage/commit/a8231e3bf0ce95df8a2d9ac15067b4ae2d608b4a))
+* **web:** draw the cells on the map, with band filters (step 15) ([#67](https://github.com/mathieumaf/swisscoverage/issues/67)) ([adeb4ba](https://github.com/mathieumaf/swisscoverage/commit/adeb4ba11b26a582d5516f367043e18a9a725c1b))
+* **web:** show a station's cells on its page (step 15) ([#63](https://github.com/mathieumaf/swisscoverage/issues/63)) ([983db1a](https://github.com/mathieumaf/swisscoverage/commit/983db1a33194044e0c4718872cc9c0c6f35278b7))
+
+
+### Bug Fixes
+
+* **deploy:** watch the cells and run the import check every hour ([#66](https://github.com/mathieumaf/swisscoverage/issues/66)) ([4b09b09](https://github.com/mathieumaf/swisscoverage/commit/4b09b091404a1fe3597016abc6ce5c0115ec0097))
+
 ## [0.3.0](https://github.com/mathieumaf/swisscoverage/compare/v0.2.0...v0.3.0) (2026-12-07)
 
 
