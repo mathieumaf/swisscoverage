@@ -730,7 +730,7 @@ change.
   every list is empty and every operator has none.
 - **Why:** a station's page needs its cells in one request; others need cells
   by area and band without the map; and the rule for the cells
-  ([roadmap](roadmap.md#step-15-cells-on-the-map)) asks every answer that
+  ([roadmap](roadmap.md#rule-for-the-cells)) asks every answer that
   shows cells to say whose are missing. A cell has no id of its own
   ([decision 40](#40-a-cell-is-its-code-and-frequency-every-row-kept)): its
   file and row name it.
