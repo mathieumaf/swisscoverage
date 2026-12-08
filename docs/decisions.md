@@ -913,8 +913,9 @@ one, there or on the map, lists only its cells.
   cell; sectors sized or coloured by band.
 - **The stations' filters:** a station's cells follow its point. Those of a
   station the filters hide, by type, power class or any other, hide with it:
-  the map keeps the identifiers of the stations it hides and drops their
-  cells, by `stationId`, when it groups them and in the layer of dots. A
+  while a filter hides stations, a cell shows only when its `stationId` is
+  among those shown, when the map groups the cells and in the layer of dots;
+  until the stations are loaded, none is. A
   type or a power class is a station's, so cells without a station hide while
   either is filtered. Below zoom 12 a place does not name its station: only
   places without one hide, and the legend says the others do not follow

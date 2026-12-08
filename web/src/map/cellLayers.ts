@@ -3,6 +3,7 @@ import type { paths } from "../api/schema";
 import {
   bands,
   type Filters,
+  isEveryStationShown,
   kinds,
   operators,
   powerClasses,
@@ -74,30 +75,37 @@ function filtersStations(filters: Filters): boolean {
 
 // The filter of the layer `cells`: a cell shows when its operator, its band
 // and its technology are kept, and its station shows. A cell without a band
-// or a technology shows only while that vocabulary is not filtered. `hidden`
-// holds the identifiers of the stations the filters hide, whose cells hide
-// with them; a cell whose station the browser does not know stays. A cell
+// or a technology shows only while that vocabulary is not filtered. A cell
 // without a station has neither type nor power class: it shows only while
-// neither is filtered.
+// neither is filtered. With `shown`, the identifiers of the stations the
+// filters keep, a cell of a station shows only when that station is among
+// them, while the filters hide any (`keepsStation` says the same).
 export function cellFilter(
   filters: Filters,
-  hidden: Iterable<string> = [],
+  shown?: readonly string[],
 ): ExpressionSpecification {
   const conditions: ExpressionSpecification[] = [];
   if (filtersStations(filters)) {
     conditions.push(["has", "stationId"]);
   }
-  // A `match` finds its label in a table, where `in` would read a list:
-  // the filters may hide thousands of stations.
-  const labels = [...new Set(hidden)];
-  if (labels.length > 0) {
+  if (shown !== undefined && !isEveryStationShown(filters)) {
+    // A `match` finds its label in a table, where `in` would read a list
+    // of thousands; it needs one label at least.
     conditions.push([
-      "match",
-      ["coalesce", ["get", "stationId"], ""],
-      labels,
-      false,
-      true,
-    ] as unknown as ExpressionSpecification);
+      "any",
+      ["!", ["has", "stationId"]],
+      ...(shown.length === 0
+        ? []
+        : [
+            [
+              "match",
+              ["get", "stationId"],
+              shown,
+              true,
+              false,
+            ] as unknown as ExpressionSpecification,
+          ]),
+    ]);
   }
   if (!full(filters.operators, operators)) {
     conditions.push([
@@ -121,6 +129,18 @@ export function cellFilter(
     ]);
   }
   return ["all", ...conditions];
+}
+
+// Whether a cell shows for its station, as `cellFilter` says with `shown`:
+// for the cells the browser groups into directions, which MapLibre would
+// otherwise read through a filter it compiles again for each tile. `shown`
+// is undefined while the filters hide no station.
+export function keepsStation(
+  properties: Record<string, unknown> | null,
+  shown: ReadonlySet<string> | undefined,
+): boolean {
+  const id = properties?.stationId;
+  return shown === undefined || typeof id !== "string" || shown.has(id);
 }
 
 // The filter of the layer `positions`: a position shows when its operator is

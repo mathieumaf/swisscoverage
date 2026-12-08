@@ -19,6 +19,7 @@ import {
   cellFilter,
   cellZoom,
   clusterMaxZoom,
+  keepsStation,
   positionColor,
   positionFilter,
   tileBounds,
@@ -164,21 +165,22 @@ export default function StationMap({ locale, apiUrl }: Props) {
   // Each station's point, from which its directions are drawn.
   const stationPoints = useRef(new Map<string, [number, number]>());
   // The stations the filters keep, and the cells they keep: those of the
-  // stations shown, so that a station's sectors hide with its point.
-  const { shown, cells } = useMemo(() => {
-    const shown: Station[] = [];
-    const hidden: string[] = [];
-    for (const station of stations) {
-      if (matches(station, filters)) {
-        shown.push(station);
-      } else {
-        hidden.push(station.id);
-      }
-    }
-    return { shown, cells: cellFilter(filters, hidden) };
+  // stations shown, so that a station's sectors hide with its point. Until
+  // the stations are known, a filter hides every cell of a station.
+  const { shown, cells, directions } = useMemo(() => {
+    const shown = stations.filter((station) => matches(station, filters));
+    const ids = shown.map((station) => station.id);
+    return {
+      shown,
+      cells: cellFilter(filters, ids),
+      directions: {
+        filter: cellFilter(filters),
+        shown: isEveryStationShown(filters) ? undefined : new Set(ids),
+      },
+    };
   }, [stations, filters]);
-  const cellsRef = useRef(cells);
-  cellsRef.current = cells;
+  const directionsRef = useRef(directions);
+  directionsRef.current = directions;
   const t = translator(locale);
 
   useEffect(() => {
@@ -742,10 +744,13 @@ export default function StationMap({ locale, apiUrl }: Props) {
           }
           return;
         }
-        const cells = instance.querySourceFeatures("cells", {
-          sourceLayer: "cells",
-          filter: ["all", ["has", "azimuth"], cellsRef.current],
-        });
+        const { filter, shown: stationsShown } = directionsRef.current;
+        const cells = instance
+          .querySourceFeatures("cells", {
+            sourceLayer: "cells",
+            filter: ["all", ["has", "azimuth"], filter],
+          })
+          .filter((cell) => keepsStation(cell.properties, stationsShown));
         source.setData(
           groupDirections(cells, (id) => stationPoints.current.get(id)),
         );

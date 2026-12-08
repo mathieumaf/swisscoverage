@@ -3,6 +3,7 @@ import {
   cellFilter,
   ignoresStationFilters,
   isApproximate,
+  keepsStation,
   positionFilter,
   tileUrl,
 } from "./cellLayers";
@@ -133,23 +134,22 @@ describe("cellFilter", () => {
     expect(evaluate(filter, swisscom3600)).toBe(false);
   });
 
-  test("hides the cells of the stations the filters hide", () => {
+  test("keeps only the cells of the stations shown", () => {
     const filters = readFilters(new URLSearchParams("kind=indoor"));
     const other = { ...swisscom3600, stationId: "2683328_1247916_Other" };
-    const filter = cellFilter(filters, [
-      swisscom3600.stationId,
-      swisscom3600.stationId,
-    ]);
-    expect(evaluate(filter, swisscom3600)).toBe(false);
-    // A station the filters keep, or one the browser does not know.
+    const filter = cellFilter(filters, [other.stationId]);
     expect(evaluate(filter, other)).toBe(true);
+    // A station the filters hide, or one the browser does not know.
+    expect(evaluate(filter, swisscom3600)).toBe(false);
     // No station: no type to keep.
     expect(evaluate(filter, sunrise800)).toBe(false);
     expect(evaluate(filter, blank)).toBe(false);
-    // Each station once: a `match` refuses a label twice.
-    expect(JSON.stringify(filter).split(swisscom3600.stationId).length).toBe(2);
+    // Before the stations are known, no cell of a station shows.
+    expect(evaluate(cellFilter(filters, []), other)).toBe(false);
 
-    const power = cellFilter(readFilters(new URLSearchParams("power=high")));
+    const power = cellFilter(readFilters(new URLSearchParams("power=high")), [
+      other.stationId,
+    ]);
     expect(evaluate(power, sunrise800)).toBe(false);
     expect(evaluate(power, other)).toBe(true);
   });
@@ -157,10 +157,26 @@ describe("cellFilter", () => {
   test("keeps the cells without a station while no type or power class is filtered", () => {
     const filter = cellFilter(
       readFilters(new URLSearchParams("operator=sunrise")),
-      [swisscom3600.stationId],
+      [],
     );
     expect(evaluate(filter, sunrise800)).toBe(true);
     expect(evaluate(filter, swisscom3600)).toBe(false);
+  });
+
+  test("asks nothing of the stations while every one shows", () => {
+    expect(cellFilter(allFilters(), [])).toEqual(["all"]);
+  });
+});
+
+describe("keepsStation", () => {
+  test("says what the filter says of a cell's station", () => {
+    const shown = new Set(["2683328_1247916_Other"]);
+    const other = { ...swisscom3600, stationId: "2683328_1247916_Other" };
+    expect(keepsStation(other, shown)).toBe(true);
+    expect(keepsStation(swisscom3600, shown)).toBe(false);
+    expect(keepsStation(sunrise800, shown)).toBe(true);
+    expect(keepsStation(swisscom3600, undefined)).toBe(true);
+    expect(keepsStation(swisscom3600, new Set())).toBe(false);
   });
 });
 
