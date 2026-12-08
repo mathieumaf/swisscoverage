@@ -17,8 +17,6 @@ export interface DirectionProperties {
   stationId?: string;
   noStation?: string;
   azimuth: number;
-  // How many cells point this way.
-  cells: number;
 }
 
 export interface DirectionFeature {
@@ -39,12 +37,12 @@ const positionDigits = 5;
 
 // The directions of the cells: one per operator, station and azimuth, drawn
 // from the station's point, where the map and the sheet show the station;
-// for cells without a station, one per operator, reason, position and
-// azimuth, drawn from their own position. A cell is counted once, even when
-// two tiles hold it near their common edge: its file and row name it.
-// `stationAt` gives a station's point, or nothing for a station the browser
-// does not know (the stations and the tiles are read minutes apart): its
-// cells are then drawn from the first one's position.
+// for cells without a station, one per operator, position and azimuth, drawn
+// from their own position. A cell two tiles hold near their common edge
+// falls into the same direction. `stationAt` gives a station's point, or
+// nothing for a station the browser does not know (the stations and the
+// tiles are read minutes apart): its cells are then drawn from the first
+// one's position.
 export function groupDirections(
   cells: CellFeature[],
   stationAt: (id: string) => [number, number] | undefined = () => undefined,
@@ -52,27 +50,19 @@ export function groupDirections(
   type: "FeatureCollection";
   features: DirectionFeature[];
 } {
-  const seen = new Set<string>();
   const found = new Map<string, DirectionFeature>();
   for (const cell of cells) {
     const properties = cell.properties ?? {};
-    const { operator, azimuth, file, row, stationId, noStation } = properties;
+    const { operator, azimuth, stationId, noStation } = properties;
     if (typeof operator !== "string" || typeof azimuth !== "number") {
       continue;
     }
-    const name = `${String(file)}\n${String(row)}`;
-    if (seen.has(name)) {
-      continue;
-    }
-    seen.add(name);
     // A station's direction needs no cell's geometry, which MapLibre decodes
     // only when it is read: in a city at zoom 12, that is most of the work.
     let key: string | undefined;
     if (typeof stationId === "string") {
       key = `${operator}\n${stationId}\n${azimuth}`;
-      const direction = found.get(key);
-      if (direction) {
-        direction.properties.cells += 1;
+      if (found.has(key)) {
         continue;
       }
     }
@@ -94,10 +84,8 @@ export function groupDirections(
       ];
     }
     if (key === undefined) {
-      key = `${operator}\n\n${String(noStation)}\n${position[0]}\n${position[1]}\n${azimuth}`;
-      const direction = found.get(key);
-      if (direction) {
-        direction.properties.cells += 1;
+      key = `${operator}\n\n${position[0]}\n${position[1]}\n${azimuth}`;
+      if (found.has(key)) {
         continue;
       }
     }
@@ -110,7 +98,6 @@ export function groupDirections(
           ? { stationId }
           : { noStation: String(noStation) }),
         azimuth,
-        cells: 1,
       },
     });
   }
@@ -245,7 +232,7 @@ export function sectorRadiusAt(zoom: number): number {
 
 // Whether a point, this far right (dx) and down (dy) from a sector's apex in
 // pixels, falls inside the sector drawn along this azimuth with this radius.
-// The map is never turned, so north is up.
+// The azimuth is as drawn on the screen, north up.
 export function inSector(
   dx: number,
   dy: number,

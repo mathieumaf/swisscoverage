@@ -30,7 +30,7 @@ function cell(
 }
 
 describe("groupDirections", () => {
-  test("makes one direction per station and azimuth, counting its cells", () => {
+  test("makes one direction per station and azimuth", () => {
     const { features } = groupDirections([
       cell(1, { azimuth: 10, band: "700" }),
       cell(2, { azimuth: 10, band: "3600" }),
@@ -48,30 +48,26 @@ describe("groupDirections", () => {
         operator: "swisscom",
         stationId: "2565166_1213564_Swisscom VILR",
         azimuth: 10,
-        cells: 2,
       },
       {
         operator: "swisscom",
         stationId: "2565166_1213564_Swisscom VILR",
         azimuth: 195,
-        cells: 1,
       },
       {
         operator: "sunrise",
         stationId: "2565166_1213563_Sunrise NE074-1",
         azimuth: 10,
-        cells: 1,
       },
     ]);
   });
 
-  test("counts a cell once when two tiles hold it", () => {
+  test("makes one direction of a cell two tiles hold", () => {
     const { features } = groupDirections([
       cell(7, { azimuth: 90 }),
       cell(7, { azimuth: 90 }),
     ]);
     expect(features).toHaveLength(1);
-    expect(features[0]?.properties.cells).toBe(1);
   });
 
   test("draws a station's directions from its point", () => {
@@ -85,7 +81,6 @@ describe("groupDirections", () => {
     );
     expect(features).toHaveLength(1);
     expect(features[0]?.geometry.coordinates).toEqual(station);
-    expect(features[0]?.properties.cells).toBe(2);
   });
 
   test("draws from the first cell a station the browser does not know", () => {
@@ -104,8 +99,13 @@ describe("groupDirections", () => {
       cell(1, { azimuth: 90, ...loose }, [6.98001, 47.07217]),
       cell(2, { azimuth: 90, ...loose }, [6.980012, 47.072171]),
       cell(3, { azimuth: 90, ...loose }, [6.98011, 47.07217]),
+      // Another reason, at the same place and the same way: one sector.
+      cell(4, { azimuth: 90, stationId: undefined, noStation: "noCode" }),
     ]);
-    expect(features.map((feature) => feature.properties.cells)).toEqual([2, 1]);
+    expect(features.map((feature) => feature.geometry.coordinates)).toEqual([
+      [6.98001, 47.07217],
+      [6.98011, 47.07217],
+    ]);
   });
 
   test("keeps why cells have no station, apart from those that have one", () => {
@@ -115,12 +115,11 @@ describe("groupDirections", () => {
       cell(3, { azimuth: 90 }),
     ]);
     expect(features.map((feature) => feature.properties)).toEqual([
-      { operator: "swisscom", noStation: "noCode", azimuth: 90, cells: 2 },
+      { operator: "swisscom", noStation: "noCode", azimuth: 90 },
       {
         operator: "swisscom",
         stationId: "2565166_1213564_Swisscom VILR",
         azimuth: 90,
-        cells: 1,
       },
     ]);
   });

@@ -133,7 +133,9 @@ export function CellsLegend({ locale, view }: Props) {
           type="button"
           aria-expanded={false}
           aria-controls={bodyId}
-          title={`${t("mapCells.title")}: ${folded}`}
+          title={
+            folded ? `${t("mapCells.title")}: ${folded}` : t("mapCells.title")
+          }
           className="flex h-12 min-w-12 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface px-3 shadow-[0_2px_10px_rgb(22_24_28/0.14)]"
           onClick={() => setOpen(true)}
         >
@@ -155,9 +157,15 @@ export function CellsLegend({ locale, view }: Props) {
             </span>
           )}
           <span className="sr-only">
-            {t("mapCells.title")}: {folded}
+            {folded ? `${t("mapCells.title")}: ${folded}` : t("mapCells.title")}
           </span>
         </button>
+      )}
+      {/* Folded, the body is hidden: what it would announce is said here. */}
+      {!open && (
+        <p role="status" className="sr-only">
+          {view.status?.text}
+        </p>
       )}
       <div
         id={bodyId}

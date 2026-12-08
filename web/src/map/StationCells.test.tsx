@@ -90,12 +90,13 @@ function render(
   operator: "swisscom" | "salt",
   found: StationCellList | undefined,
   direction?: string,
+  locale: "en" | "fr" = "en",
 ): string {
   return renderToStaticMarkup(
     <StationCells
-      locale="en"
+      locale={locale}
       operator={operator}
-      view={cellsView("en", { operator, published: true }, found)}
+      view={cellsView(locale, { operator, published: true }, found)}
       pagePath="/en/stations/2565166_1213564_Swisscom%20VILR"
       direction={direction}
       onDirection={() => {}}
@@ -141,6 +142,21 @@ describe("StationCells", () => {
     expect(page).toMatch(/5G 1 /);
     expect(html).toMatch(/aria-pressed="true"[^>]*>195° S/);
     expect(html).toMatch(/aria-pressed="false"[^>]*>All/);
+  });
+
+  test("names the rose's points in the visitor's language", () => {
+    const page = text(render("swisscom", list(cells), undefined, "fr"));
+    expect(page).toContain(" N E S O ");
+  });
+
+  test("draws no rose for cells that state no azimuth", () => {
+    const html = render(
+      "swisscom",
+      list(cells.map((one) => ({ ...one, azimuth: null }))),
+    );
+    expect(html).not.toContain('<path d="M0 0 ');
+    expect(text(html)).not.toContain("Choose a direction");
+    expect(text(html)).toContain("806 MHz");
   });
 
   test("says plainly that Salt has no file yet, without a rose", () => {

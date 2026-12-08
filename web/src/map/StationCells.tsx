@@ -134,18 +134,28 @@ function Cells({
   const chip =
     "flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[0.8125rem] font-bold";
 
+  // A station whose cells state no azimuth, such as one indoors, has
+  // nothing to draw or choose.
+  const pointing = directions.some((one) => one.azimuth !== undefined);
+
   return (
     <>
-      <Rose
-        color={color}
-        directions={directions}
-        chosen={chosen}
-        onChoose={onChoose}
-      />
-      <p className={`mt-1 text-center ${mutedText}`}>
-        {t("sheet.directionsHint")}
-      </p>
+      {pointing && (
+        <>
+          <Rose
+            locale={locale}
+            color={color}
+            directions={directions}
+            chosen={chosen}
+            onChoose={onChoose}
+          />
+          <p className={`mt-1 text-center ${mutedText}`}>
+            {t("sheet.directionsHint")}
+          </p>
+        </>
+      )}
       <ul
+        hidden={!pointing}
         className="mt-3 flex flex-wrap justify-center gap-1.5"
         aria-label={t("sheet.directions")}
       >
@@ -331,11 +341,13 @@ function Cell({
 // draws, in the operator's colour; the one chosen stands out. Its sectors are
 // a shortcut for the mouse: the buttons below say the same to everyone.
 function Rose({
+  locale,
   color,
   directions,
   chosen,
   onChoose,
 }: {
+  locale: Locale;
   color: string;
   directions: DirectionChoice[];
   chosen: string | undefined;
@@ -371,10 +383,10 @@ function Rose({
       ))}
       {(
         [
-          ["N", 0],
-          ["E", 90],
-          ["S", 180],
-          ["W", 270],
+          ["direction.n", 0],
+          ["direction.e", 90],
+          ["direction.s", 180],
+          ["direction.w", 270],
         ] as const
       ).map(([letter, degrees]) => {
         const [x, y] = point(degrees, ring + 13).split(" ");
@@ -387,7 +399,7 @@ function Rose({
             dominantBaseline="central"
             className="fill-muted text-[0.75rem] font-bold"
           >
-            {letter}
+            {translator(locale)(letter)}
           </text>
         );
       })}

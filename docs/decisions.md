@@ -864,7 +864,7 @@ one, there or on the map, lists only its cells.
 
 - **Why:** a wedge per cell, coloured and sized by band, stacked the cells of
   one direction into a rainbow where neither the operator nor the direction
-  could be read. A direction is a value of the file (column N) shared by
+  could be read. A direction is a value of the file (column L) shared by
   cells, not an antenna: the file says neither which cells share one nor how
   wide a beam is ([decision 40](#40-a-cell-is-its-code-and-frequency-every-row-kept)),
   so the sector's width means nothing, and bands and technologies move to
@@ -874,8 +874,8 @@ one, there or on the map, lists only its cells.
   tiles could not promise (as positions cannot below zoom 12), and the API's
   contract does not change. Measured in Chrome on a laptop, over Zürich, at
   the densest view: zoom 12, 19,928 cells read from the tiles (those near two
-  tiles' edges twice) into 4,197 directions in 59 ms, 32 of them MapLibre
-  reading the tiles; zoom 14, 5,779 cells into 1,486 directions in 25 ms. A
+  tiles' edges twice) into 4,197 directions in 48 ms, 36 of them MapLibre
+  reading the tiles; zoom 14, 5,779 cells into 1,486 directions in 15 ms. A
   station's directions start at its point, so that grouping reads no cell's
   position, which halves the time; its cells are within 100 m of it
   ([decision 43](#43-a-cell-finds-its-site-by-code-then-by-position)),

@@ -242,6 +242,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
           attributionControl: false,
           dragRotate: false,
           pitchWithRotate: false,
+          // A flat map: a click is measured against a sector as drawn flat.
+          maxPitch: 0,
         });
       } catch (cause) {
         // Most often a browser without WebGL.
@@ -536,7 +538,9 @@ export default function StationMap({ locale, apiUrl }: Props) {
           const apex = instance.project(
             feature.geometry.coordinates as [number, number],
           );
-          if (inSector(point.x - apex.x, point.y - apex.y, azimuth, radius)) {
+          // On the screen, the azimuth turns with the map.
+          const turned = azimuth - instance.getBearing();
+          if (inSector(point.x - apex.x, point.y - apex.y, turned, radius)) {
             return {
               station: {
                 id: stationId,
@@ -560,7 +564,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
         }
       });
       instance.on("mousemove", (event) => {
-        if (instance.getZoom() < cellZoom) {
+        // Before the map has loaded, its layers do not exist yet.
+        if (!instance.getLayer("cell-sectors")) {
           return;
         }
         const canvas = instance.getCanvas();
@@ -747,9 +752,14 @@ export default function StationMap({ locale, apiUrl }: Props) {
   const [only] = selected;
   const openId = selected.length === 1 ? only?.id : undefined;
   // The direction chosen on the open station's sheet or on the map; it ends
-  // with that sheet.
+  // with that sheet, so that the station opens on all its cells next time.
   const chosenDirection =
     direction?.station === openId ? direction?.key : undefined;
+  useEffect(() => {
+    setDirection((current) =>
+      current?.station === openId ? current : undefined,
+    );
+  }, [openId]);
   const chooseDirection = useCallback(
     (key: string | undefined) =>
       setDirection(
