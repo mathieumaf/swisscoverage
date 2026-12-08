@@ -253,20 +253,31 @@ export const de: Messages = {
     "Vergrössern Sie die Karte, um die Zellen der Antennendateien zu sehen.",
   "mapCells.positions":
     "Zellen an einem Ort: je mehr Zellen, desto grösser der Kreis.",
-  "mapCells.zoomForBeams":
-    "Vergrössern Sie die Karte, um zu sehen, wohin jede Antenne zeigt.",
-  "mapCells.beams":
-    "Ein Strahl pro Zelle, in Richtung ihrer Antenne, nach Band: je tiefer das Band, desto länger der Strahl.",
-  "mapCells.noStation":
-    "Hohl: Zellen, die zu keinem Standort der öffentlichen Datei gehören.",
   "mapCells.noAzimuth": "Punkt: Richtung nicht angegeben.",
-  "mapCells.noBand": "In keinem Band",
   "mapCells.approximate":
     "In diesem Massstab können Band und Technologie eines Ortes zu zwei verschiedenen Zellen gehören: vergrössern Sie die Karte, um nur die Zellen zu sehen, die beides haben.",
   "mapCells.missing":
     "Noch keine Antennendatei von {operators}: diese Zellen fehlen auf der Karte.",
-  "mapCells.missingShort": "Keine Datei von {operators}",
   "mapCells.error": "Die Zellen können zurzeit nicht geladen werden.",
   "mapCells.attribution":
     "Zellen: Bundesamt für Kommunikation BAKOM, Antennendatenbank, erhalten gestützt auf das Öffentlichkeitsgesetz",
+  "mapCells.zoomForDirections":
+    "Vergrössern Sie die Karte, um zu sehen, wohin die Zellen zeigen.",
+  "mapCells.sectors":
+    "Ein Sektor pro Richtung der Zellen einer Station, in der Farbe ihrer Betreiberin: wohin sie zeigen, nicht wie weit sie reichen.",
+  "mapCells.noStation":
+    "Innen weiss: Zellen, die zu keinem Standort der öffentlichen Datei gehören.",
+  "mapCells.summaryFile": "{operator} {date}",
+  "sheet.cellsLoading": "Die Zellen werden geladen…",
+  "sheet.directions": "Richtungen",
+  "sheet.directionsHint":
+    "Wohin die Zellen zeigen, nicht wie weit sie reichen: Die Datei nennt keine Strahlbreite. Wählen Sie eine Richtung, um nur ihre Zellen aufzulisten.",
+  "sheet.allDirections": "Alle",
+  "sheet.noDirection": "Nicht angegeben",
+  "sheet.cellsPage": "Alle Werte jeder Zelle, auf der Seite der Station",
+  "cells.bandChip": "Band {band}",
+  "cells.code": "Code in der Datei",
+  "cells.sinceShort": "seit {date}",
+  "cells.heightShort": "{height} hoch",
+  "mapCells.summaryMissing": "ohne {operators}",
 };

@@ -2,18 +2,17 @@ import { useId, useState } from "react";
 import type { Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
 import type { LegendView } from "./legendView";
-import { mutedText } from "./stations";
+import { mutedText, operatorColors } from "./stations";
 
 interface Props {
   locale: Locale;
   view: LegendView;
-  // Unfolded at first: on a large screen, not on a phone, where it would
-  // cover the map.
-  open: boolean;
 }
 
-// A beam, as the map draws it, for the legend.
-function Beam({ color, hollow }: { color: string; hollow?: boolean }) {
+// A direction, as the map draws it from zoom 12: a sector, in an operator's
+// colour, translucent, or white inside.
+function Sector({ hollow }: { hollow?: boolean }) {
+  const color = operatorColors.swisscom;
   return (
     <svg
       viewBox="0 0 20 20"
@@ -23,10 +22,11 @@ function Beam({ color, hollow }: { color: string; hollow?: boolean }) {
       className="flex-none"
     >
       <path
-        d="M10 18 L5 3 A15.5 15.5 0 0 1 15 3 Z"
+        d="M10 18 L3.2 3.4 A16 16 0 0 1 16.8 3.4 Z"
         fill={hollow ? "#ffffff" : color}
-        stroke={hollow ? color : "#ffffff"}
-        strokeWidth={hollow ? 1.75 : 1}
+        fillOpacity={hollow ? 0.7 : 0.3}
+        stroke={color}
+        strokeWidth="1.5"
         strokeLinejoin="round"
       />
     </svg>
@@ -79,52 +79,94 @@ function Dot({ color }: { color: string }) {
 
 // The legend of the cells, over the map at its right, under the controls:
 // what the marks mean at this zoom, the files the cells come from, and the
-// operators without one. Folded, it still says whose file is missing. On a
-// large screen it stops above the count of the stations and the credits, and
-// scrolls when longer; on a phone it stands under that count.
-export function CellsLegend({ locale, view, open: initiallyOpen }: Props) {
+// operators without one. It starts folded, read once: a button the size of
+// the map's controls, which still names whose file is missing. Unfolded, on
+// a large screen it stops above the count of the stations and the credits,
+// and scrolls when longer; on a phone it stands under that count.
+export function CellsLegend({ locale, view }: Props) {
   const t = translator(locale);
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useState(false);
   const bodyId = useId();
   const line = "flex items-center gap-2";
 
+  // Folded, a button the size of the map's controls: a sector, and the
+  // operators without a file, named, so that the rule for the cells holds
+  // even folded. Unfolded, a panel.
+  const folded = [view.summary.error, view.summary.files, view.summary.missing]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <section
       aria-label={t("mapCells.title")}
-      className="absolute top-[15rem] right-2.5 z-[4] flex max-h-[calc(100%-20rem-var(--attribution-height,0px))] min-h-11 w-72 max-w-[calc(100%-27rem)] flex-col overflow-hidden rounded-3xl bg-surface text-[0.8125rem] shadow-card phone:static phone:max-h-[calc(100dvh-16rem)] phone:w-auto phone:max-w-full"
+      className={`absolute top-[15rem] right-3.5 z-[4] flex flex-col text-[0.8125rem] phone:static phone:self-end ${
+        open
+          ? "max-h-[calc(100%-20rem-var(--attribution-height,0px))] w-72 max-w-[calc(100%-27rem)] overflow-hidden rounded-3xl bg-surface shadow-card phone:max-h-[calc(100dvh-16rem)] phone:w-auto phone:max-w-full phone:self-stretch"
+          : ""
+      }`}
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        className="flex min-h-11 w-full flex-none cursor-pointer items-center gap-2 px-4 text-left"
-        onClick={() => setOpen(!open)}
-      >
-        <span className="flex min-w-0 flex-1 flex-col py-1.5">
-          <span className="font-bold">{t("mapCells.title")}</span>
-          {!open && view.summary !== undefined && (
+      {open ? (
+        <button
+          type="button"
+          aria-expanded={true}
+          aria-controls={bodyId}
+          className="flex min-h-11 w-full flex-none cursor-pointer items-center gap-2 px-4 text-left"
+          onClick={() => setOpen(false)}
+        >
+          <span className="flex-1 font-bold">{t("mapCells.title")}</span>
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            aria-hidden="true"
+            className="flex-none rotate-180"
+          >
+            <path
+              d="M6 9l6 6 6-6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+            />
+          </svg>
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-expanded={false}
+          aria-controls={bodyId}
+          title={
+            folded ? `${t("mapCells.title")}: ${folded}` : t("mapCells.title")
+          }
+          className="flex h-12 min-w-12 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface px-3 shadow-[0_2px_10px_rgb(22_24_28/0.14)]"
+          onClick={() => setOpen(true)}
+        >
+          <Sector />
+          {view.summary.error && (
             <span
-              className={`font-semibold ${view.status?.error ? "text-danger" : "text-notice-foreground"}`}
+              aria-hidden="true"
+              className="grid size-4 place-items-center rounded-full bg-danger text-[0.6875rem] font-extrabold text-white"
             >
-              {view.summary}
+              !
             </span>
           )}
-        </span>
-        <svg
-          viewBox="0 0 24 24"
-          width="14"
-          height="14"
-          aria-hidden="true"
-          className={`flex-none transition-transform ${open ? "rotate-180" : ""}`}
-        >
-          <path
-            d="M6 9l6 6 6-6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-          />
-        </svg>
-      </button>
+          {view.summary.missing && (
+            <span
+              aria-hidden="true"
+              className="text-[0.75rem] font-bold whitespace-nowrap text-notice-foreground"
+            >
+              {view.summary.missing}
+            </span>
+          )}
+          <span className="sr-only">
+            {folded ? `${t("mapCells.title")}: ${folded}` : t("mapCells.title")}
+          </span>
+        </button>
+      )}
+      {/* Folded, the body is hidden: what it would announce is said here. */}
+      {!open && (
+        <p role="status" className="sr-only">
+          {view.status?.text}
+        </p>
+      )}
       <div
         id={bodyId}
         hidden={!open}
@@ -163,28 +205,21 @@ export function CellsLegend({ locale, view, open: initiallyOpen }: Props) {
             </li>
           </ul>
         )}
-        {view.drawn && view.scale === "beams" && (
-          <>
-            <p>{t("mapCells.beams")}</p>
-            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-semibold">
-              {view.bands.map((band) => (
-                <li key={band.label} className={line}>
-                  <Beam color={band.color} />
-                  {band.label}
-                </li>
-              ))}
-            </ul>
-            <ul className="mt-2 space-y-1.5">
-              <li className={line}>
-                <Beam color="#64748b" hollow />
-                {t("mapCells.noStation")}
-              </li>
-              <li className={line}>
-                <Dot color="#64748b" />
-                {t("mapCells.noAzimuth")}
-              </li>
-            </ul>
-          </>
+        {view.drawn && view.scale === "directions" && (
+          <ul className="space-y-1.5">
+            <li className={line}>
+              <Sector />
+              {t("mapCells.sectors")}
+            </li>
+            <li className={line}>
+              <Sector hollow />
+              {t("mapCells.noStation")}
+            </li>
+            <li className={line}>
+              <Dot color={operatorColors.swisscom} />
+              {t("mapCells.noAzimuth")}
+            </li>
+          </ul>
         )}
         {view.drawn && view.hint && (
           <p className={`mt-2 ${mutedText}`}>{view.hint}</p>

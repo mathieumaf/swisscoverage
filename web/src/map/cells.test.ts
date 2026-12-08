@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   cellCount,
+  cellDirections,
+  cellsByTechnology,
   cellsView,
   describeCells,
   directionText,
@@ -134,7 +136,14 @@ describe("describeCells", () => {
       height: "28.8 m",
       frequency: "780.5 MHz",
       commissioned: "21 April 2022",
+      since: "21 Apr 2022",
+      technology: "5G",
+      band: "Band 700",
       distance: undefined,
+    });
+    expect(groups[2]?.cells[0]).toMatchObject({
+      technology: "Technology not stated",
+      band: "in no band",
     });
   });
 
@@ -210,6 +219,39 @@ describe("describeCells", () => {
       label: "cells.dataSheet",
       value: "Pas exigée, en tunnel",
     });
+  });
+});
+
+describe("cellDirections", () => {
+  const { groups } = describeCells("en", [
+    cell,
+    { ...cell, row: 2, azimuth: 270 },
+    { ...cell, row: 3, technology: "4G", band: "800", frequencyKHz: 806000 },
+    { ...cell, row: 4, azimuth: null },
+  ]);
+
+  test("lists each azimuth once, with its cells, those without one last", () => {
+    expect(cellDirections("en", groups)).toEqual([
+      { key: "25", azimuth: 25, label: "25° NE", count: 2 },
+      { key: "270", azimuth: 270, label: "270° W", count: 1 },
+      { key: "none", azimuth: undefined, label: "None stated", count: 1 },
+    ]);
+    expect(cellDirections("fr", groups).at(-1)?.label).toBe("Non indiquée");
+  });
+
+  test("lists the cells by technology, all of them or one direction's", () => {
+    const all = cellsByTechnology(groups, undefined);
+    expect(all.map((group) => [group.technology, group.cells.length])).toEqual([
+      ["5G", 3],
+      ["4G", 1],
+    ]);
+    const west = cellsByTechnology(groups, "270");
+    expect(west).toHaveLength(1);
+    expect(west[0]?.cells.map((one) => one.direction)).toEqual(["270° W"]);
+    expect(
+      cellsByTechnology(groups, "none")[0]?.cells.map((one) => one.direction),
+    ).toEqual(["Not stated"]);
+    expect(cellsByTechnology(groups, "90")).toEqual([]);
   });
 });
 

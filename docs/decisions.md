@@ -65,6 +65,7 @@ copy.
 | 47  | [Cells in the API: per station, by area, per file](#47-cells-in-the-api-per-station-by-area-per-file)    | API      |
 | 48  | [Vector tiles move to the map's step](#48-vector-tiles-move-to-the-maps-step)                            | API      |
 | 49  | [Cells' tiles: a point per cell, then per position](#49-cells-tiles-a-point-per-cell-then-per-position)  | API      |
+| 50  | [The map draws a sector per direction](#50-the-map-draws-a-sector-per-direction)                         | Website  |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -845,3 +846,42 @@ the map shows its stations, clustered up to zoom 8.
 - **Revisit when:** Salt's file arrives (its cells add to every tile: measure
   again), a tile passes 500 KB gzipped, or the database time of tiles shows
   in the API's load.
+
+### 50. The map draws a sector per direction
+
+_8 Dec 2026._ From zoom 12, the map draws a sector per station and azimuth:
+a direction, where some of the station's cells point. It is in the
+operator's colour, translucent with an outline, from the station's point.
+Every sector has the same width and length; the legend says they show where
+the cells point, not how far they reach. Cells without a station get a
+sector per position and azimuth, white inside; cells without an azimuth, a
+dot. The browser groups the cells of the tiles it has loaded, those the
+filters keep, each time a tile arrives, the map moves or a filter changes.
+The tiles stay as
+[decision 49](#49-cells-tiles-a-point-per-cell-then-per-position) says. A
+station's sheet draws the same sectors on a rose of its directions; choosing
+one, there or on the map, lists only its cells.
+
+- **Why:** a wedge per cell, coloured and sized by band, stacked the cells of
+  one direction into a rainbow where neither the operator nor the direction
+  could be read. A direction is a value of the file (column L) shared by
+  cells, not an antenna: the file says neither which cells share one nor how
+  wide a beam is ([decision 40](#40-a-cell-is-its-code-and-frequency-every-row-kept)),
+  so the sector's width means nothing, and bands and technologies move to
+  the filters and the sheet.
+- **Why in the browser:** grouping only the cells the filters keep, a filter
+  by band or technology stays exact, which a layer of directions in the
+  tiles could not promise (as positions cannot below zoom 12), and the API's
+  contract does not change. Measured in Chrome on a laptop, over Zürich, at
+  the densest view: zoom 12, 19,928 cells read from the tiles (those near two
+  tiles' edges twice) into 4,197 directions in 48 ms, 36 of them MapLibre
+  reading the tiles; zoom 14, 5,779 cells into 1,486 directions in 15 ms. A
+  station's directions start at its point, so that grouping reads no cell's
+  position, which halves the time; its cells are within 100 m of it
+  ([decision 43](#43-a-cell-finds-its-site-by-code-then-by-position)),
+  most at the same place, and its page gives each one's distance.
+- **Instead of:** a feature per direction in the tiles (an addition to the
+  contract, and filters by band or technology no longer exact); a sector per
+  cell; sectors sized or coloured by band.
+- **Revisit when:** grouping takes more than 100 ms on a phone, or Salt's
+  file arrives (measure again), or a delivery gives beam widths.

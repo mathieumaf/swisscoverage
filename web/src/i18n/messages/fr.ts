@@ -258,19 +258,31 @@ export const fr: Messages = {
   "mapCells.zoomIn": "Zoomez pour voir les cellules des fichiers d’antennes.",
   "mapCells.positions":
     "Cellules d’un même lieu : plus il y en a, plus le cercle est grand.",
-  "mapCells.zoomForBeams": "Zoomez pour voir où pointe chaque antenne.",
-  "mapCells.beams":
-    "Un faisceau par cellule, dans la direction de son antenne, par bande : plus la bande est basse, plus le faisceau est long.",
-  "mapCells.noStation":
-    "Évidé : cellules qu’aucun site du fichier public ne porte.",
   "mapCells.noAzimuth": "Point : direction non indiquée.",
-  "mapCells.noBand": "Hors bande",
   "mapCells.approximate":
     "À ce zoom, la bande et la technologie d’un lieu peuvent être celles de deux cellules différentes : zoomez pour ne voir que les cellules qui ont les deux.",
   "mapCells.missing":
     "Pas encore de fichier d’antennes de {operators} : ces cellules manquent sur la carte.",
-  "mapCells.missingShort": "Pas de fichier de {operators}",
   "mapCells.error": "Les cellules ne peuvent pas être chargées pour l’instant.",
   "mapCells.attribution":
     "Cellules : Office fédéral de la communication OFCOM, banque de données des antennes, obtenue en vertu de la loi sur la transparence",
+  "mapCells.zoomForDirections": "Zoomez pour voir où pointent les cellules.",
+  "mapCells.sectors":
+    "Un secteur par direction des cellules d’une station, à la couleur de son opérateur : où elles pointent, pas jusqu’où elles portent.",
+  "mapCells.noStation":
+    "Blanc à l’intérieur : cellules qu’aucun site du fichier public ne porte.",
+  "mapCells.summaryFile": "{operator} {date}",
+  "sheet.cellsLoading": "Chargement des cellules…",
+  "sheet.directions": "Directions",
+  "sheet.directionsHint":
+    "Où pointent les cellules, pas jusqu’où elles portent : le fichier ne donne pas la largeur des faisceaux. Choisissez une direction pour n’en lister que les cellules.",
+  "sheet.allDirections": "Toutes",
+  "sheet.noDirection": "Non indiquée",
+  "sheet.cellsPage":
+    "Toutes les valeurs de chaque cellule, sur la page de la station",
+  "cells.bandChip": "Bande {band}",
+  "cells.code": "Code dans le fichier",
+  "cells.sinceShort": "depuis le {date}",
+  "cells.heightShort": "{height} de haut",
+  "mapCells.summaryMissing": "sans {operators}",
 };

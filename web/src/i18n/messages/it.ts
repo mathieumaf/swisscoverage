@@ -252,20 +252,32 @@ export const it: Messages = {
     "Ingrandisci la mappa per vedere le celle dei file delle antenne.",
   "mapCells.positions":
     "Celle di uno stesso luogo: più sono, più grande è il cerchio.",
-  "mapCells.zoomForBeams":
-    "Ingrandisci la mappa per vedere dove punta ogni antenna.",
-  "mapCells.beams":
-    "Un fascio per cella, nella direzione della sua antenna, per banda: più bassa è la banda, più lungo è il fascio.",
-  "mapCells.noStation":
-    "Vuoto: celle che nessun impianto del file pubblico ha.",
   "mapCells.noAzimuth": "Punto: direzione non indicata.",
-  "mapCells.noBand": "Fuori banda",
   "mapCells.approximate":
     "A questo livello di zoom, la banda e la tecnologia di un luogo possono essere quelle di due celle diverse: ingrandisci per vedere solo le celle che hanno entrambe.",
   "mapCells.missing":
     "Nessun file delle antenne finora da {operators}: queste celle mancano sulla mappa.",
-  "mapCells.missingShort": "Nessun file da {operators}",
   "mapCells.error": "Al momento le celle non possono essere caricate.",
   "mapCells.attribution":
     "Celle: Ufficio federale delle comunicazioni UFCOM, banca dati delle antenne, ottenuta in virtù della legge sulla trasparenza",
+  "mapCells.zoomForDirections":
+    "Ingrandisci la mappa per vedere dove puntano le celle.",
+  "mapCells.sectors":
+    "Un settore per direzione delle celle di una stazione, nel colore del suo operatore: dove puntano, non fin dove arrivano.",
+  "mapCells.noStation":
+    "Bianco all’interno: celle che nessun impianto del file pubblico ha.",
+  "mapCells.summaryFile": "{operator} {date}",
+  "sheet.cellsLoading": "Caricamento delle celle…",
+  "sheet.directions": "Direzioni",
+  "sheet.directionsHint":
+    "Dove puntano le celle, non fin dove arrivano: il file non indica la larghezza dei fasci. Scegli una direzione per elencarne solo le celle.",
+  "sheet.allDirections": "Tutte",
+  "sheet.noDirection": "Non indicata",
+  "sheet.cellsPage":
+    "Tutti i valori di ogni cella, sulla pagina della stazione",
+  "cells.bandChip": "Banda {band}",
+  "cells.code": "Codice nel file",
+  "cells.sinceShort": "dal {date}",
+  "cells.heightShort": "{height} di altezza",
+  "mapCells.summaryMissing": "senza {operators}",
 };

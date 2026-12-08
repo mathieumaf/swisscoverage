@@ -27,7 +27,7 @@ release from the commits
   and as vector tiles since the start of step 15
   ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position));
   each station's page shows its cells, and the map draws them, filtered by
-  band. A sheet per antenna remains.
+  band, with a sheet per station that shows its directions and cells.
 - **Waiting on OFCOM:** Salt's file, Sunrise's six empty columns, and columns
   AB to AG, asked again on 5 Dec 2026. Power (K) and correction factor (W)
   wait for a judgment of the Federal Administrative Court. Details in
@@ -76,17 +76,21 @@ page.
   ([decision 48](decisions.md#48-vector-tiles-move-to-the-maps-step)), done:
   `GET /v1/cells/tiles/{z}/{x}/{y}`
   ([decision 49](decisions.md#49-cells-tiles-a-point-per-cell-then-per-position));
-  then antenna beams, a sheet per antenna, filters by band, and the cells the
-  public file leaves out, marked as such. Before the map calls the tiles,
+  then where the cells point, a sheet per station with its cells, filters by
+  band, and the cells the public file leaves out, marked as such. Before the map calls the tiles,
   Cloudflare's rate limit leaves them out and its cache keeps them, as
   decision 49 says.
 - **Progress:** the tiles; a station's page with its cells, their file and
   where each points; the map's cells: below zoom 12 a circle per place, the
-  larger the more cells, from zoom 12 a beam per cell along its azimuth,
-  coloured by band, those no public site has drawn hollow, filters by band and
-  technology kept in the address, and a legend that gives each file's date and
-  says Salt has none. Cloudflare is set as decision 49 asks. Left: a sheet per
-  antenna, which finishes the step.
+  larger the more cells, from zoom 12 a sector per direction of a station, in
+  its operator's colour
+  ([decision 50](decisions.md#50-the-map-draws-a-sector-per-direction)),
+  those no public site has white inside, filters by band and technology kept
+  in the address, and a legend, folded to a button, that names whose file is
+  missing and unfolds to each file's date; a sheet per station with a rose of
+  its directions, which filters the list of its cells, and the same direction
+  stands out on the map. Cloudflare is set as decision 49 asks. The step is
+  done once this is on the public site.
 - **Done when:** a station on the public site shows its cells and where each
   points, with the date of their file, and the map says when an operator's
   data is missing.
