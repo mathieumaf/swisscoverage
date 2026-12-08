@@ -116,6 +116,12 @@ describe("groupDirections", () => {
       cell(1, loose, [6.98002, 47.07217]),
     ]);
     expect(features).toHaveLength(1);
+    // The same row of the file received again, corrected: both kept.
+    const again = groupDirections([
+      cell(1, loose, [6.98001, 47.07217]),
+      cell(1, { ...loose, azimuth: 100, received: "2026-12-05" }),
+    ]);
+    expect(again.features).toHaveLength(2);
   });
 
   test("keeps why cells have no station, apart from those that have one", () => {

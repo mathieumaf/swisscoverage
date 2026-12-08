@@ -169,7 +169,9 @@ function Cells({
             type="button"
             aria-pressed={chosen === undefined}
             className={`${chip} ${chosen === undefined ? "border-foreground bg-foreground text-surface" : "border-border bg-surface"}`}
-            onClick={() => chosen !== undefined && onChoose(chosen)}
+            // Choosing the direction asked again lets it go, on the map too,
+            // even one these cells do not have.
+            onClick={() => asked !== undefined && onChoose(asked)}
           >
             {t("sheet.allDirections")}
           </button>

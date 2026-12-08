@@ -54,7 +54,8 @@ export function groupDirections(
   const seen = new Set<string>();
   for (const cell of cells) {
     const properties = cell.properties ?? {};
-    const { operator, azimuth, stationId, noStation, file, row } = properties;
+    const { operator, azimuth, stationId, noStation, file, received, row } =
+      properties;
     if (typeof operator !== "string" || typeof azimuth !== "number") {
       continue;
     }
@@ -86,8 +87,9 @@ export function groupDirections(
     }
     if (key === undefined) {
       // While MapLibre keeps a parent tile beside its children, the same cell
-      // comes at two resolutions, a metre or so apart: its file and row name it.
-      const name = `${String(file)}\n${String(row)}`;
+      // comes at two resolutions, a metre or so apart: its file, the day it
+      // was received and its row name it.
+      const name = `${String(file)}\n${String(received)}\n${String(row)}`;
       if (seen.has(name)) {
         continue;
       }
