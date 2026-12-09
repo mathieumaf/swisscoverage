@@ -1,3 +1,4 @@
+import type { ExpressionSpecification } from "maplibre-gl";
 import type { Theme } from "../theme";
 import { type Operator, operatorColors } from "./stations";
 
@@ -115,13 +116,29 @@ export function groupDirections(
   return { type: "FeatureCollection", features: [...found.values()] };
 }
 
+// How long a sector is drawn: the same length on the ground at every zoom,
+// as the map's features are, so that zooming out draws the sectors smaller
+// rather than over one another. It says nothing of how far the cells reach
+// (the file does not say): it is long enough to read a direction at zoom 14,
+// short enough that a city's sectors do not cover it. On the screen, a sector
+// is never shorter than the shortest whose direction can be read, nor longer
+// than its image.
+export const sectorMetres = 60;
+export const sectorMinRadius = 14;
+export const sectorMaxRadius = 96;
+// Metres per pixel of the screen at zoom 0, at Switzerland's middle latitude:
+// MapLibre's tiles are 512 pixels wide. From 45.8° to 47.8° N, a sector's
+// length on the ground differs from this by 4 % or less.
+const metresPerPixel =
+  (40_075_016.686 * Math.cos((46.8 * Math.PI) / 180)) / 512;
+
 // The image of a sector: its apex at the image's centre, pointing up, so
 // that MapLibre turns it about the cells' position by their azimuth. Drawn
 // once per operator, filled or hollow, at twice the size it shows at.
 export const sectorPixelRatio = 2;
 // The sector's radius, the outline's width and the room around it, in pixels
-// of the image.
-const sectorRadius = 112;
+// of the image: the image is the longest sector the map draws.
+const sectorRadius = sectorMaxRadius * sectorPixelRatio;
 const outlineWidth = 4;
 const padding = 4;
 // Half the sector's angle: the same for every direction, since the file gives
@@ -227,27 +244,34 @@ export function sectorDistance(
   return Math.max(fromCircle, fromSide * side);
 }
 
-// How large a sector is drawn, by zoom: the `icon-size` of the layer, and
-// the radius in pixels it gives, which a click is measured against.
-export const sectorSizes: [zoom: number, size: number][] = [
-  [12, 0.4],
-  [14, 0.6],
-  [17, 1],
-];
-
+// How long a sector is drawn, in pixels of the screen, at a zoom: its
+// length on the ground, within the shortest and the longest.
 export function sectorRadiusAt(zoom: number): number {
-  const first = sectorSizes[0] ?? [0, 1];
-  const last = sectorSizes.at(-1) ?? first;
-  let size = zoom <= first[0] ? first[1] : last[1];
-  for (let index = 1; index < sectorSizes.length; index++) {
-    const [z0, s0] = sectorSizes[index - 1] ?? first;
-    const [z1, s1] = sectorSizes[index] ?? last;
-    if (zoom >= z0 && zoom <= z1) {
-      size = s0 + ((s1 - s0) * (zoom - z0)) / (z1 - z0);
-      break;
-    }
-  }
-  return (sectorRadius / sectorPixelRatio) * size;
+  const radius = (sectorMetres * 2 ** zoom) / metresPerPixel;
+  return Math.min(sectorMaxRadius, Math.max(sectorMinRadius, radius));
+}
+
+// The zoom at which a sector this long on the screen is `sectorMetres` long
+// on the ground.
+function zoomFor(radius: number): number {
+  return Math.log2((radius * metresPerPixel) / sectorMetres);
+}
+
+// The `icon-size` of the layer, as `sectorRadiusAt` says: constant up to the
+// zoom where the shortest sector is `sectorMetres` long, then doubling with
+// each zoom up to the longest. MapLibre interpolates the size between two
+// zooms with the same base 2, so the length on the ground stays the same.
+export function sectorSize(): ExpressionSpecification {
+  const scale = sectorPixelRatio / sectorRadius;
+  return [
+    "interpolate",
+    ["exponential", 2],
+    ["zoom"],
+    zoomFor(sectorMinRadius),
+    sectorMinRadius * scale,
+    zoomFor(sectorMaxRadius),
+    sectorMaxRadius * scale,
+  ];
 }
 
 // Whether a point, this far right (dx) and down (dy) from a sector's apex in

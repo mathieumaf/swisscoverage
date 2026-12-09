@@ -37,7 +37,7 @@ import {
   sectorImages,
   sectorPixelRatio,
   sectorRadiusAt,
-  sectorSizes,
+  sectorSize,
 } from "./directions";
 import { FilterChips } from "./FilterChips";
 import {
@@ -524,16 +524,18 @@ export default function StationMap({ locale, apiUrl }: Props) {
           filter: ["!", ["has", "point_count"]],
           paint: {
             "circle-color": operatorColor,
+            // Small while the sectors are short, so that a station's point
+            // leaves its sectors to be seen (src/map/directions.ts).
             "circle-radius": [
               "interpolate",
               ["linear"],
               ["zoom"],
               8,
+              3.5,
+              14,
               4,
-              12,
-              6.5,
-              16,
-              10,
+              17,
+              8,
             ],
             "circle-stroke-color": "#ffffff",
             "circle-stroke-width": [
@@ -543,6 +545,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
               8,
               1,
               14,
+              1.25,
+              17,
               2.5,
             ],
           },
@@ -559,11 +563,11 @@ export default function StationMap({ locale, apiUrl }: Props) {
               ["linear"],
               ["zoom"],
               8,
+              8.5,
+              14,
               9,
-              12,
-              11,
-              16,
-              15,
+              17,
+              13,
             ],
             ...paint.selected,
             "circle-stroke-width": 3.5,
@@ -799,12 +803,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
           "icon-rotation-alignment": "map",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
-          "icon-size": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            ...sectorSizes.flat(),
-          ] as unknown as ExpressionSpecification,
+          "icon-size": sectorSize(),
         },
         paint: { "icon-opacity": 1 },
       });

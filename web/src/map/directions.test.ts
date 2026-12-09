@@ -7,7 +7,10 @@ import {
   sectorImage,
   sectorImageName,
   sectorImages,
+  sectorMaxRadius,
+  sectorMinRadius,
   sectorRadiusAt,
+  sectorSize,
 } from "./directions";
 
 // A cell as MapLibre gives it back from the tiles' layer `cells`.
@@ -159,12 +162,12 @@ describe("sectorImage", () => {
     ];
     const centre = width / 2;
     // Inside: the operator's colour, translucent.
-    const inside = pixel(centre, centre - 60);
+    const inside = pixel(centre, centre - 120);
     expect(inside.slice(0, 3)).toEqual([0x25, 0x63, 0xeb]);
     expect(inside[3]).toBeGreaterThan(40);
     expect(inside[3]).toBeLessThan(120);
     // On the arc: the outline, opaque.
-    expect(pixel(centre, centre - 110)[3]).toBe(255);
+    expect(pixel(centre, centre - 190)[3]).toBe(255);
     // Below the apex: nothing.
     expect(pixel(centre, centre + 20)[3]).toBe(0);
     // The same on either side of the axis.
@@ -176,17 +179,17 @@ describe("sectorImage", () => {
   test("is white inside, hollow, for cells no station has", () => {
     const { width, data } = sectorImage("#2563eb", true, "light");
     const centre = width / 2;
-    const offset = ((centre - 60) * width + centre) * 4;
+    const offset = ((centre - 120) * width + centre) * 4;
     expect([...data.slice(offset, offset + 3)]).toEqual([255, 255, 255]);
   });
 
   test("is near black inside, hollow, in the dark theme", () => {
     const { width, data } = sectorImage("#2563eb", true, "dark");
     const centre = width / 2;
-    const offset = ((centre - 60) * width + centre) * 4;
+    const offset = ((centre - 120) * width + centre) * 4;
     expect([...data.slice(offset, offset + 3)]).toEqual([0x0f, 0x11, 0x15]);
     // The outline keeps the operator's colour.
-    const arc = ((centre - 110) * width + centre) * 4;
+    const arc = ((centre - 190) * width + centre) * 4;
     expect([...data.slice(arc, arc + 3)]).toEqual([0x25, 0x63, 0xeb]);
   });
 
@@ -234,11 +237,34 @@ describe("inSector", () => {
     ).toBe(true);
   });
 
-  test("grows with the zoom as the layer draws it", () => {
-    expect(sectorRadiusAt(12)).toBeCloseTo(22.4, 5);
-    expect(sectorRadiusAt(13)).toBeCloseTo(28, 5);
-    expect(sectorRadiusAt(17)).toBeCloseTo(56, 5);
-    expect(sectorRadiusAt(20)).toBeCloseTo(56, 5);
-    expect(sectorRadiusAt(10)).toBeCloseTo(22.4, 5);
+  test("keeps its length on the ground, within bounds", () => {
+    // About 60 m at zoom 15, where a pixel is about 1.64 m.
+    expect(sectorRadiusAt(15)).toBeCloseTo(36.7, 1);
+    // Twice as long on the screen one zoom further.
+    expect(sectorRadiusAt(16)).toBeCloseTo(2 * sectorRadiusAt(15), 5);
+    expect(sectorRadiusAt(12)).toBe(sectorMinRadius);
+    expect(sectorRadiusAt(20)).toBe(sectorMaxRadius);
+  });
+
+  test("is drawn as long as a click measures it", () => {
+    const [, , , z0, s0, z1, s1] = sectorSize() as [
+      string,
+      unknown,
+      unknown,
+      number,
+      number,
+      number,
+      number,
+    ];
+    const radius = (zoom: number) =>
+      (sectorMaxRadius / s1) *
+      (zoom <= z0
+        ? s0
+        : zoom >= z1
+          ? s1
+          : s0 + ((s1 - s0) * (2 ** (zoom - z0) - 1)) / (2 ** (z1 - z0) - 1));
+    for (const zoom of [12, 13.5, 14, 14.7, 15, 16, 16.2, 17, 19]) {
+      expect(radius(zoom)).toBeCloseTo(sectorRadiusAt(zoom), 5);
+    }
   });
 });

@@ -894,6 +894,17 @@ The tiles stay as
 station's sheet draws the same sectors on a rose of its directions; choosing
 one, there or on the map, lists only its cells.
 
+A sector is 60 m long on the ground at every zoom, as the map's features
+are: zooming out draws it shorter rather than over its neighbours. On the
+screen it is never shorter than 14 pixels, where its direction can still be
+read (up to zoom 13.6), nor longer than 96 (from zoom 16.4). The stations'
+points are smaller where the sectors are short, so as not to hide them.
+
+- **Why a length on the ground:** drawn at nearly the same size on the
+  screen at every zoom, the sectors of a city such as Neuchâtel covered each
+  other at zoom 13. At the same length on the ground, from zoom 13.6 to
+  16.4, two sectors that do not touch at one zoom touch at no other. The
+  length says nothing of how far the cells reach.
 - **Why:** a wedge per cell, coloured and sized by band, stacked the cells of
   one direction into a rainbow where neither the operator nor the direction
   could be read. A direction is a value of the file (column L) shared by
