@@ -1,9 +1,12 @@
 ---
 import { type Locale, locales } from "../i18n/locales";
 import { languageNames, translator } from "../i18n/translate";
+import type { ThemeChoice } from "../theme";
+import ThemeIcon from "./ThemeIcon.astro";
 
-// The pages and the languages, in one pill. The languages open from a menu
-// that needs no script: a `<details>`.
+// The pages, the theme and the languages, in one pill. The languages open
+// from a menu that needs no script: a `<details>`. The theme's menu needs
+// one (Base.astro), and is hidden without scripts.
 interface Props {
   locale: Locale;
   // The path as the browser sent it, to mark the current page.
@@ -35,15 +38,18 @@ const pages = [
   { href: `/${locale}/api`, label: t("nav.api") },
   { href: `/${locale}/about`, label: t("nav.about") },
 ].filter((page) => !(hideCurrent && page.href === path));
+const themes: ThemeChoice[] = ["auto", "light", "dark"];
+// On a phone the pill tightens, to stay within the narrowest screens in
+// every language.
 const link =
-  "flex min-h-10 items-center rounded-full px-3.5 text-muted no-underline hover:text-foreground aria-[current=page]:bg-field aria-[current=page]:text-foreground";
+  "flex min-h-10 items-center rounded-full px-3.5 phone:px-2.5 text-muted no-underline hover:text-foreground aria-[current=page]:bg-field aria-[current=page]:text-foreground";
 ---
 
 <div
-  class="pointer-events-auto flex items-center gap-1 rounded-full bg-surface p-1 text-[0.875rem] font-bold shadow-float"
+  class="pointer-events-auto flex items-center gap-1 phone:gap-0 rounded-full bg-surface p-1 text-[0.875rem] font-bold shadow-float"
 >
   <nav aria-label={t("nav.pages")}>
-    <ul class="flex gap-1">
+    <ul class="flex gap-1 phone:gap-0">
       {pages.map((page) => (
         <li>
           <a
@@ -55,10 +61,39 @@ const link =
       ))}
     </ul>
   </nav>
+  <details class="theme-menu relative">
+    <summary
+      class="flex size-10 phone:w-9 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+      title={t("nav.theme")}
+    >
+      {themes.map((choice) => (
+        <ThemeIcon choice={choice} class={`theme-icon theme-icon-${choice}`} />
+      ))}
+      <span class="sr-only">{t("nav.theme")}</span>
+    </summary>
+    <ul
+      class="absolute top-full right-0 z-10 mt-2 min-w-44 rounded-2xl bg-surface p-1.5 shadow-card"
+      aria-label={t("nav.theme")}
+    >
+      {themes.map((choice) => (
+        <li>
+          <button
+            type="button"
+            class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-foreground hover:bg-field aria-pressed:bg-field"
+            data-theme-choice={choice}
+            aria-pressed="false"
+          >
+            <ThemeIcon choice={choice} />
+            {t(`theme.${choice}`)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  </details>
   <nav aria-label={t("nav.language")}>
     <details class="language-menu relative">
       <summary
-        class="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-full bg-field px-3.5 text-foreground [&::-webkit-details-marker]:hidden"
+        class="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-full bg-field px-3.5 phone:px-2.5 text-foreground [&::-webkit-details-marker]:hidden"
       >
         <span aria-hidden="true">{locale.toUpperCase()}</span>
         <span class="sr-only">{languageNames[locale]}</span>

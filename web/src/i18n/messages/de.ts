@@ -4,6 +4,10 @@ export const de: Messages = {
   "site.description":
     "Mobilfunkantennen in der Schweiz, auf einer offenen Karte, mit einer öffentlichen API.",
   "nav.language": "Sprache",
+  "nav.theme": "Design",
+  "theme.auto": "System",
+  "theme.light": "Hell",
+  "theme.dark": "Dunkel",
   "home.title": "Mobilfunkantennen in der Schweiz",
   "home.snapshot": "{count} Standorte in den Daten vom {date}.",
   "home.unavailable": "Die Daten können zurzeit nicht geladen werden.",
@@ -117,11 +121,14 @@ export const de: Messages = {
     "Mobilfunkstandorte: Bundesamt für Kommunikation BAKOM, offene Behördendaten.",
   "about.sourceMap":
     "Hintergrundkarte: OpenFreeMap, © OpenMapTiles, Daten der OpenStreetMap-Mitwirkenden.",
+  "about.sourceMapDark":
+    "Im dunklen Design stammt der Stil der Hintergrundkarte aus Dark Matter von OpenMapTiles (© MapTiler, © CartoDB), unter der Lizenz CC BY 4.0; diese Website ändert seine Farben.",
+  "about.sourceMapDarkNotice": "Lizenz und Urheber von Dark Matter",
   "about.sourceSearch":
     "Suche nach Adressen, Postleitzahlen und Gemeinden: Bundesamt für Landestopografie swisstopo.",
   "about.privacyTitle": "Was Ihr Browser sendet",
   "about.privacy1":
-    "Diese Website setzt keine Cookies und zählt ihre Besucherinnen und Besucher nicht.",
+    "Diese Website setzt keine Cookies und zählt ihre Besucherinnen und Besucher nicht. Ein gewähltes Design wird in Ihrem Browser gespeichert; die Karten fragen OpenFreeMap dann nach dem hellen oder dunklen Stil.",
   "about.privacy2":
     "Um die Karten zu zeichnen, auf der Startseite und auf der Seite jeder Anlage, fragt Ihr Browser OpenFreeMap nach dem Hintergrund des angezeigten Gebiets.",
   "about.privacy3":
@@ -271,7 +278,7 @@ export const de: Messages = {
   "mapCells.sectors":
     "Ein Sektor pro Richtung der Zellen einer Station, in der Farbe ihrer Betreiberin: wohin sie zeigen, nicht wie weit sie reichen.",
   "mapCells.noStation":
-    "Innen weiss: Zellen, die zu keinem Standort der öffentlichen Datei gehören.",
+    "Innen leer: Zellen, die zu keinem Standort der öffentlichen Datei gehören.",
   "mapCells.summaryFile": "{operator} {date}",
   "sheet.cellsLoading": "Die Zellen werden geladen…",
   "sheet.directions": "Richtungen",

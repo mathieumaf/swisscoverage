@@ -23,7 +23,12 @@ const sections: { id: string; title: MessageKey; items: MessageKey[] }[] = [
   {
     id: "sources",
     title: "about.sourcesTitle",
-    items: ["about.sourceOfcom", "about.sourceMap", "about.sourceSearch"],
+    items: [
+      "about.sourceOfcom",
+      "about.sourceMap",
+      "about.sourceMapDark",
+      "about.sourceSearch",
+    ],
   },
   {
     id: "privacy",
@@ -90,7 +95,16 @@ const sectionNumber = "text-[0.875rem] font-bold text-muted";
               {section.items.map((item) => (
                 <li class="flex max-w-[44rem] gap-3 border-t border-border py-4 text-[1.0625rem] leading-relaxed first:border-t-0">
                   <span class="mt-[0.7rem] size-1.5 flex-none rounded-full bg-accent"></span>
-                  {t(item)}
+                  {item === "about.sourceMapDark" ? (
+                    <span>
+                      {t(item)}{" "}
+                      <a href="https://github.com/openmaptiles/dark-matter-gl-style/blob/master/LICENSE.md">{t("about.sourceMapDarkNotice")}</a>
+                      {" · "}
+                      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+                    </span>
+                  ) : (
+                    t(item)
+                  )}
                 </li>
               ))}
             </ul>

@@ -238,15 +238,15 @@ in the map's credits while the map draws them. See
 The map's background. The site draws stations on top and reads nothing else
 from it.
 
-|           |                                                                                                                        |
-| --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Publisher | OpenFreeMap, run by Hyperknot Software Kft. (Hungary)                                                                  |
-| Data      | Vector tiles from OpenStreetMap, OpenMapTiles schema; Natural Earth relief at small scales                             |
-| Style     | Liberty, `https://tiles.openfreemap.org/styles/liberty`                                                                |
-| Access    | Public, no key, no registration, no cookies, no view limit                                                             |
-| Terms     | [Terms of service](https://openfreemap.org/tos/), [privacy policy](https://openfreemap.org/privacy/), read 26 Nov 2026 |
-| Licences  | Data © OpenStreetMap contributors; OpenMapTiles code BSD-3-Clause, design CC BY 4.0; Noto Sans SIL OFL 1.1; Maki CC0   |
-| Used by   | `web/src/map/`: the browser loads style, tiles, fonts and sprites from `tiles.openfreemap.org`                         |
+|           |                                                                                                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publisher | OpenFreeMap, run by Hyperknot Software Kft. (Hungary)                                                                                                                                                            |
+| Data      | Vector tiles from OpenStreetMap, OpenMapTiles schema; Natural Earth relief at small scales                                                                                                                       |
+| Style     | Liberty, `https://tiles.openfreemap.org/styles/liberty`; in the dark theme Dark, `https://tiles.openfreemap.org/styles/dark`, retouched                                                                          |
+| Access    | Public, no key, no registration, no cookies, no view limit                                                                                                                                                       |
+| Terms     | [Terms of service](https://openfreemap.org/tos/), [privacy policy](https://openfreemap.org/privacy/), read 26 Nov 2026                                                                                           |
+| Licences  | Data © OpenStreetMap contributors; OpenMapTiles code BSD-3-Clause, design CC BY 4.0 (Dark: from OpenMapTiles' Dark Matter, © MapTiler and OpenMapTiles contributors, © CartoDB); Noto Sans SIL OFL 1.1; Maki CC0 |
+| Used by   | `web/src/map/`: the browser loads style, tiles, fonts and sprites from `tiles.openfreemap.org`                                                                                                                   |
 
 Attribution to show: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
 with links. The tiles declare it, and MapLibre shows it next to OFCOM's, as
@@ -254,6 +254,12 @@ written: OpenStreetMap's credit, linked to its copyright page, is what
 [OSMF's attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
 (adopted 25 Jun 2021, read 8 Dec 2026) ask for.
 
+- **The dark theme changes Dark's colours** in the browser
+  (`web/src/map/baseMapStyle.ts`), as its design licence (CC BY 4.0)
+  allows; the map's credit is the same as Liberty's. Its licence asks for
+  the design's credit to be reachable from the map: the About page, linked
+  from the map, names Dark Matter, its authors and its licence, and says
+  the site changes its colours.
 - **No guarantee.** Free, funded by donations, may stop. Self-hosting is the
   way out.
 - **Visitors' requests reach a third party**, through Cloudflare. Access logs

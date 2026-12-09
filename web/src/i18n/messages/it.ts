@@ -4,6 +4,10 @@ export const it: Messages = {
   "site.description":
     "Le antenne di telefonia mobile in Svizzera, su una mappa aperta, con un’API pubblica.",
   "nav.language": "Lingua",
+  "nav.theme": "Tema",
+  "theme.auto": "Sistema",
+  "theme.light": "Chiaro",
+  "theme.dark": "Scuro",
   "home.title": "Le antenne di telefonia mobile in Svizzera",
   "home.snapshot": "{count} impianti nei dati pubblicati il {date}.",
   "home.unavailable": "Al momento i dati non possono essere caricati.",
@@ -117,11 +121,14 @@ export const it: Messages = {
     "Impianti di telefonia mobile: Ufficio federale delle comunicazioni UFCOM, dati pubblici aperti.",
   "about.sourceMap":
     "Mappa di sfondo: OpenFreeMap, © OpenMapTiles, dati dei contributori di OpenStreetMap.",
+  "about.sourceMapDark":
+    "Nel tema scuro, lo stile della mappa di sfondo deriva da Dark Matter di OpenMapTiles (© MapTiler, © CartoDB), con licenza CC BY 4.0; questo sito ne modifica i colori.",
+  "about.sourceMapDarkNotice": "Licenza e crediti di Dark Matter",
   "about.sourceSearch":
     "Ricerca di indirizzi, NPA e comuni: Ufficio federale di topografia swisstopo.",
   "about.privacyTitle": "Cosa invia il vostro browser",
   "about.privacy1":
-    "Questo sito non imposta cookie e non conta i suoi visitatori.",
+    "Questo sito non imposta cookie e non conta i suoi visitatori. Il tema che scegliete è conservato nel vostro browser; le mappe chiedono poi a OpenFreeMap lo stile chiaro o scuro.",
   "about.privacy2":
     "Per disegnare le mappe, nella pagina iniziale e nella pagina di ogni impianto, il vostro browser chiede a OpenFreeMap lo sfondo della zona mostrata.",
   "about.privacy3":
@@ -271,7 +278,7 @@ export const it: Messages = {
   "mapCells.sectors":
     "Un settore per direzione delle celle di una stazione, nel colore del suo operatore: dove puntano, non fin dove arrivano.",
   "mapCells.noStation":
-    "Bianco all’interno: celle che nessun impianto del file pubblico ha.",
+    "Vuoto all’interno: celle che nessun impianto del file pubblico ha.",
   "mapCells.summaryFile": "{operator} {date}",
   "sheet.cellsLoading": "Caricamento delle celle…",
   "sheet.directions": "Direzioni",

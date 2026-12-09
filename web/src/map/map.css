@@ -36,11 +36,27 @@
   border-top-color: var(--border);
 }
 
-/* MapLibre draws its icons dark: on a dark surface they are inverted. */
+/* MapLibre draws its icons dark: in the dark theme they are inverted, on
+   the controls and on the button of the credits. As in global.css, written
+   once for each way of asking for the dark theme. */
 @media (prefers-color-scheme: dark) {
-  .station-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  :root:not([data-theme="light"])
+    .station-map
+    .maplibregl-ctrl-group
+    button
+    .maplibregl-ctrl-icon,
+  :root:not([data-theme="light"]) .maplibregl-ctrl-attrib-button {
     filter: invert(1);
   }
+}
+
+:root[data-theme="dark"]
+  .station-map
+  .maplibregl-ctrl-group
+  button
+  .maplibregl-ctrl-icon,
+:root[data-theme="dark"] .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
 }
 
 /* The attribution stays above the panel, which covers the bottom of a
@@ -49,18 +65,17 @@
   z-index: 4;
 }
 
-/* The base map is light whatever the site's theme, so the credits are dark
-   text on a light band: inherited from a dark page, they would be light grey
-   on white. */
+/* The base map follows the site's theme, and so do its credits: the site's
+   text on a band of its surface. */
 .station-map .maplibregl-ctrl-attrib,
 .station-hero .maplibregl-ctrl-attrib {
-  background: rgb(255 255 255 / 0.85);
-  color: #1f2328;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--foreground);
 }
 
 .station-map .maplibregl-ctrl-attrib a,
 .station-hero .maplibregl-ctrl-attrib a {
-  color: #1f2328;
+  color: var(--foreground);
 }
 
 /* The map at the head of a station's page: its credits under the pill of the

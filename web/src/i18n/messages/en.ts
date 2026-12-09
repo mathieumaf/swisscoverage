@@ -4,6 +4,10 @@ export const en = {
   "site.description":
     "Mobile network antennas in Switzerland, on an open map, with a public API.",
   "nav.language": "Language",
+  "nav.theme": "Theme",
+  "theme.auto": "System",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
   "home.title": "Mobile network antennas in Switzerland",
   "home.snapshot": "{count} sites in the data published on {date}.",
   "home.unavailable": "The data cannot be loaded right now.",
@@ -116,11 +120,14 @@ export const en = {
     "Mobile network sites: Federal Office of Communications OFCOM, open government data.",
   "about.sourceMap":
     "Background map: OpenFreeMap, © OpenMapTiles, data from OpenStreetMap contributors.",
+  "about.sourceMapDark":
+    "In the dark theme, the background map's style comes from Dark Matter by OpenMapTiles (© MapTiler, © CartoDB), under the CC BY 4.0 licence; this site changes its colours.",
+  "about.sourceMapDarkNotice": "Dark Matter's licence and credits",
   "about.sourceSearch":
     "Search for addresses, postcodes and municipalities: Federal Office of Topography swisstopo.",
   "about.privacyTitle": "What your browser sends",
   "about.privacy1":
-    "This site sets no cookies and does not count its visitors.",
+    "This site sets no cookies and does not count its visitors. A theme you choose is kept in your browser; the maps then ask OpenFreeMap for its light or dark style.",
   "about.privacy2":
     "To draw the maps, on the home page and on the page of each station, your browser asks OpenFreeMap for the background of the area shown.",
   "about.privacy3":
@@ -265,8 +272,7 @@ export const en = {
   "mapCells.zoomForDirections": "Zoom in to see where the cells point.",
   "mapCells.sectors":
     "A sector per direction of a station's cells, in its operator's colour: where they point, not how far they reach.",
-  "mapCells.noStation":
-    "White inside: cells that no site of the public file has.",
+  "mapCells.noStation": "Hollow: cells that no site of the public file has.",
   "mapCells.summaryFile": "{operator} {date}",
   "sheet.cellsLoading": "Loading the cells…",
   "sheet.directions": "Directions",

@@ -52,10 +52,21 @@
   --notice: #fff1d6;
   --notice-foreground: #6b4200;
   --danger: #b91c1c;
+  /* The inside of what the map draws hollow: cells no public site has. */
+  --hollow: #ffffff;
+}
+
+/* The theme follows the system unless the visitor chose one, which the
+   script at the top of each page writes as `data-theme` on the root. The
+   dark colours are written twice, for each way of asking for them: keep the
+   two blocks the same. */
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --background: #0f1115;
     --surface: #1a1d23;
     --field: #262a31;
@@ -67,6 +78,41 @@
     --notice: #3a2f12;
     --notice-foreground: #ffd27a;
     --danger: #f87171;
+    --hollow: #0f1115;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0f1115;
+  --surface: #1a1d23;
+  --field: #262a31;
+  --foreground: #eceef1;
+  --muted: #a3a9b3;
+  --border: #2c3038;
+  --accent: #7aa2ff;
+  --accent-foreground: #0f1115;
+  --notice: #3a2f12;
+  --notice-foreground: #ffd27a;
+  --danger: #f87171;
+  --hollow: #0f1115;
+}
+
+/* The theme's button shows the visitor's choice: the system's, light or
+   dark. Its menu works only with scripts. */
+.theme-icon {
+  display: none;
+}
+
+:root:not([data-theme]) .theme-icon-auto,
+:root[data-theme="light"] .theme-icon-light,
+:root[data-theme="dark"] .theme-icon-dark {
+  display: block;
+}
+
+@media (scripting: none) {
+  .theme-menu {
+    display: none;
   }
 }
 
