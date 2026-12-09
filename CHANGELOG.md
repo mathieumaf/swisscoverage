@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/mathieumaf/swisscoverage/compare/v0.4.0...v0.5.0) (2026-12-09)
+
+
+### Features
+
+* **web:** a dark map at night, and a theme menu ([#78](https://github.com/mathieumaf/swisscoverage/issues/78)) ([bc0da17](https://github.com/mathieumaf/swisscoverage/commit/bc0da17770ec6de40191923121d4bfeff202fb0d))
+
+
+### Bug Fixes
+
+* **deps:** Bump the web-production-dependencies group ([#73](https://github.com/mathieumaf/swisscoverage/issues/73)) ([d78e5ee](https://github.com/mathieumaf/swisscoverage/commit/d78e5ee8aac26b5e13d78e05d20ace51e76c863d))
+* **web:** draw each sector 60 m long, so a city's no longer cover each other ([#79](https://github.com/mathieumaf/swisscoverage/issues/79)) ([5a6c3cc](https://github.com/mathieumaf/swisscoverage/commit/5a6c3ccc030479bb6105196cf65de28feda3cfbd))
+* **web:** draw the cells from zoom 9, where the stations' clusters end ([#75](https://github.com/mathieumaf/swisscoverage/issues/75)) ([1702156](https://github.com/mathieumaf/swisscoverage/commit/170215618fa98781945aead1042bfd0eccae8beb))
+* **web:** hide a station's sectors with its point when filters hide it ([#77](https://github.com/mathieumaf/swisscoverage/issues/77)) ([9ecde21](https://github.com/mathieumaf/swisscoverage/commit/9ecde21216c5c5efe43fa6fa6208cfe8ce003742))
+* **web:** shorter map credits, behind a button on a small map ([#76](https://github.com/mathieumaf/swisscoverage/issues/76)) ([7c39226](https://github.com/mathieumaf/swisscoverage/commit/7c392269a801d0d262a7c8d996a0babbd48535d4))
+
 ## [0.4.0](https://github.com/mathieumaf/swisscoverage/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 
