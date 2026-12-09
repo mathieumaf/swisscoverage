@@ -247,17 +247,25 @@ describe("inSector", () => {
   });
 
   test("is drawn as long as a click measures it", () => {
-    const [, , , z0, s0, z1, s1] = sectorSize() as [
-      string,
-      unknown,
-      unknown,
-      number,
-      number,
-      number,
-      number,
-    ];
+    const [operator, interpolation, input, z0, s0, z1, s1] =
+      sectorSize() as unknown as [
+        string,
+        unknown,
+        unknown,
+        number,
+        number,
+        number,
+        number,
+      ];
+    expect([operator, interpolation, input]).toEqual([
+      "interpolate",
+      ["exponential", 2],
+      ["zoom"],
+    ]);
+    // At size 1, MapLibre draws the image at its own size, divided by its
+    // pixel ratio: the longest sector.
     const radius = (zoom: number) =>
-      (sectorMaxRadius / s1) *
+      sectorMaxRadius *
       (zoom <= z0
         ? s0
         : zoom >= z1

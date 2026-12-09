@@ -116,14 +116,15 @@ export function groupDirections(
   return { type: "FeatureCollection", features: [...found.values()] };
 }
 
-// How long a sector is drawn: the same length on the ground at every zoom,
-// as the map's features are, so that zooming out draws the sectors smaller
-// rather than over one another. It says nothing of how far the cells reach
-// (the file does not say): it is long enough to read a direction at zoom 14,
-// short enough that a city's sectors do not cover it. On the screen, a sector
-// is never shorter than the shortest whose direction can be read, nor longer
-// than its image.
-export const sectorMetres = 60;
+// How long a sector is drawn: the same length on the ground, as the map's
+// features are, so that zooming out draws the sectors smaller rather than
+// over one another. It says nothing of how far the cells reach (the file
+// does not say): it is long enough to read a direction at zoom 14, short
+// enough that a city's sectors do not cover it. On the screen, a sector is
+// never shorter than the shortest whose direction can be read, nor longer
+// than its image: below and above the zooms between, it is longer or
+// shorter on the ground.
+const sectorMetres = 60;
 export const sectorMinRadius = 14;
 export const sectorMaxRadius = 96;
 // Metres per pixel of the screen at zoom 0, at Switzerland's middle latitude:

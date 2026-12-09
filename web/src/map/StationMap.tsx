@@ -531,11 +531,11 @@ export default function StationMap({ locale, apiUrl }: Props) {
               ["linear"],
               ["zoom"],
               8,
-              3.5,
-              14,
               4,
+              14,
+              4.5,
               17,
-              8,
+              9,
             ],
             "circle-stroke-color": "#ffffff",
             "circle-stroke-width": [
@@ -545,7 +545,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
               8,
               1,
               14,
-              1.25,
+              1.5,
               17,
               2.5,
             ],
@@ -558,19 +558,29 @@ export default function StationMap({ locale, apiUrl }: Props) {
           filter: ["in", ["get", "id"], ["literal", []]],
           paint: {
             "circle-color": "rgba(0, 0, 0, 0)",
+            // Close around the point while the sectors are short, so as
+            // not to hide the open station's own.
             "circle-radius": [
               "interpolate",
               ["linear"],
               ["zoom"],
               8,
-              8.5,
+              6.5,
               14,
-              9,
+              6.5,
               17,
               13,
             ],
             ...paint.selected,
-            "circle-stroke-width": 3.5,
+            "circle-stroke-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              14,
+              2,
+              17,
+              3.5,
+            ],
           },
         });
         if (theme !== drawnTheme.current) {
