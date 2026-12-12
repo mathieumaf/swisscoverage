@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/mathieumaf/swisscoverage/compare/v0.5.0...v0.6.0) (2026-12-12)
+
+
+### Features
+
+* **ofcom:** read Salt's file and Sunrise's second, with France and temporary stations ([#80](https://github.com/mathieumaf/swisscoverage/issues/80)) ([489be8c](https://github.com/mathieumaf/swisscoverage/commit/489be8c3883aed9d36a9d96c249071e6e975a98d))
+
 ## [0.5.0](https://github.com/mathieumaf/swisscoverage/compare/v0.4.0...v0.5.0) (2026-12-09)
 
 
