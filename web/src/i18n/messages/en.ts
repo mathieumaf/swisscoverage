@@ -241,6 +241,7 @@ export const en = {
   "cells.dataSheet": "Site data sheet in force",
   "cells.exempt.low_power": "Not required, up to 6 W",
   "cells.exempt.tunnel": "Not required, in a tunnel",
+  "cells.exempt.temporary": "Not required, temporary station",
   "cells.row": "Row in the file",
   "cells.rowOf": "{row} of {file}",
   "cells.yes": "Yes",

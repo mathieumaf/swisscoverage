@@ -874,9 +874,29 @@ clustered, and the cells from zoom 9 (see below).
   (Go's router reads a segment whole); tiles built ahead of time (a job and
   a store for tiles that change every few months, and a second path to the
   data); a schema for the body (it is bytes: OpenAPI 3.1 gives none).
-- **Revisit when:** Salt's file arrives (its cells add to every tile: measure
-  again), a tile passes 500 KB gzipped, or the database time of tiles shows
-  in the API's load.
+- **Measured again** on 12 Dec 2026, with Salt's file and Sunrise's of 12
+  Oct (249,228 cells), on the same laptop, as above: the densest tile of
+  each zoom, gzipped, and every tile of the map's bounds for zooms 6 to 11.
+
+  | Zoom | Densest, gzip | Its time | Tiles | Gzip, all | Time, summed |
+  | ---- | ------------- | -------- | ----- | --------- | ------------ |
+  | 6    | 184 KB        | 4.5 s    | 1     | 184 KB    | 4.5 s        |
+  | 7    | 78 KB         | 1.7 s    | 4     | 210 KB    | 4.7 s        |
+  | 8    | 56 KB         | 1.2 s    | 16    | 219 KB    | 4.7 s        |
+  | 9    | 42 KB         | 839 ms   | 48    | 236 KB    | 4.8 s        |
+  | 10   | 30 KB         | 597 ms   | 165   | 270 KB    | 5.3 s        |
+  | 11   | 17 KB         | 320 ms   | 630   | 375 KB    | 6.6 s        |
+  | 12   | 98 KB         | 783 ms   |       |           |              |
+  | 13   | 55 KB         | 431 ms   |       |           |              |
+  | 14   | 28 KB         | 187 ms   |       |           |              |
+
+  About 40 % more bytes than with two operators, and no tile near 500 KB.
+  Zoom 6, the whole country in one tile, is the slowest: 4.4 s, against 2.8 s
+  before, under half the 10 s a statement may take; the map asks for none
+  below zoom 9. (Added 12 Dec
+  2026.)
+- **Revisit when:** a tile passes 500 KB gzipped, zoom 6 takes more than 5 s,
+  or the database time of tiles shows in the API's load.
 
 ### 50. The map draws a sector per direction
 

@@ -243,6 +243,7 @@ export const it: Messages = {
   "cells.dataSheet": "Scheda dei dati sul sito in vigore",
   "cells.exempt.low_power": "Non richiesta, fino a 6 W",
   "cells.exempt.tunnel": "Non richiesta, in galleria",
+  "cells.exempt.temporary": "Non richiesta, impianto provvisorio",
   "cells.row": "Riga nel file",
   "cells.rowOf": "{row} di {file}",
   "cells.yes": "Sì",

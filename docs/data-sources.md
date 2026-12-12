@@ -94,49 +94,55 @@ obtainable under the Freedom of Information Act (LTrans / BGÖ):
 
 ### Deliveries
 
-| Received   | Operator | State of    | Cells   | Tech       | Empty columns          |
-| ---------- | -------- | ----------- | ------- | ---------- | ---------------------- |
-| 4 Dec 2026 | Swisscom | 12 Oct 2026 | 116,412 | 4G, 5G     | K, W                   |
-| 4 Dec 2026 | Sunrise  | 2 Sep 2026  | 60,525  | 3G, 4G, 5G | A, D, K, M, N, T, W, Y |
-| not yet    | Salt     |             |         |            |                        |
+| Received    | Operator | State of    | Cells   | Tech       | Empty columns          |
+| ----------- | -------- | ----------- | ------- | ---------- | ---------------------- |
+| 4 Dec 2026  | Swisscom | 12 Oct 2026 | 116,412 | 4G, 5G     | K, W                   |
+| 4 Dec 2026  | Sunrise  | 2 Sep 2026  | 60,525  | 3G, 4G, 5G | A, D, K, M, N, T, W, Y |
+| 11 Dec 2026 | Salt     | 12 Oct 2026 | 72,362  | 3G, 4G, 5G | B, K, W                |
+| 11 Dec 2026 | Sunrise  | 12 Oct 2026 | 60,454  | 3G, 4G, 5G | B, K, W                |
 
 Asked again on 5 Dec 2026: Salt's file, Sunrise's six other empty columns, and
-columns AB to AG. The operators refuse K (power) and W (correction factor); a
-case on them is pending before the Federal Administrative Court, and the
-request for them waits for its judgment. Swisscom's file also came split into
-parts, which are not kept.
+columns AB to AG. On 11 Dec 2026 OFCOM sent Salt's file and a new one of
+Sunrise, of the state of 12 October, with those six columns; its column B,
+filled in the file of 2 September, is empty there. OFCOM is consulting the
+operators on AB to AG. The operators refuse K (power) and W (correction
+factor); a case on them is pending before the Federal Administrative Court,
+and the request for them waits for its judgment. Swisscom's file also came
+split into parts, which are not kept.
 
 ### Columns
 
-Names shortened from OFCOM's guide; values from the delivery of 4 Dec 2026.
+Names shortened from OFCOM's guide; values from the deliveries of 4 and 11
+Dec 2026. "Sunrise" is its file of 12 Oct 2026, unless a value says the file
+of 2 Sep.
 
-| Col. | Name                         | Content                         | Values seen                                                                                                                                                 |
-| ---- | ---------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A    | Name der Funkstelle          | Place and address               | Swisscom: free text, `Bern Spitalgasse 33`, `Z rich`. Sunrise: empty                                                                                        |
-| B    | Beso Ant.                    | Note on the site                | Swisscom: `Macrocell`, `180+180`, `inh+tun`. Sunrise: 35 phrases such as `Macro Foreign Country`; 1,227 empty                                               |
-| C    | Stationscode/Zelle           | Station code, space, cell       | `HOSO 8P`, `THSS -C` (Swisscom); `AG001-2 AZ1`, femtocells `400000127L 012` (Sunrise)                                                                       |
-| D    | EINSCHUB_NR                  | Hardware sequence number        | Swisscom: always `1`. Sunrise: empty                                                                                                                        |
-| E    | Standard                     | Channel designation             | 6 to 42, **not an ARFCN**: each maps to a band (`15` = 800 MHz, `42` = 5G 3.6 GHz)                                                                          |
-| F    | Technology                   | Technology                      | `3G` (Sunrise only), `4G`, `5G`                                                                                                                             |
-| G    | Operator                     | Operator                        | one per file                                                                                                                                                |
-| H    | Sendefrequenz                | Transmission frequency          | `806 MHz`, `3649.98 MHz`; 19 values per operator; 12 Sunrise femtocells `18750 kHz`, in no band                                                             |
-| I, J | X, Y                         | East, north (LV95)              | whole metres                                                                                                                                                |
-| K    | Power [W] ERP                | Transmit power                  | withheld                                                                                                                                                    |
-| L    | Azimut                       | Main direction                  | `0°` to `359°`                                                                                                                                              |
-| M, N | Horizontal, vertical diagram | Antenna diagram (HCM)           | Swisscom: `WIEN 033EA06`. Sunrise: empty                                                                                                                    |
-| O    | Antennenhöhe über Grund      | Height above ground             | `22.6 m`; 112 Swisscom and 55 Sunrise cells below zero                                                                                                      |
-| P    | Ortshöhe über Meer           | Altitude                        | `440 m`                                                                                                                                                     |
-| Q    | Kanton                       | Canton                          | two letters; also `FL` (258 Swisscom), `D` and `AUT` (32 Sunrise)                                                                                           |
-| R    | Inbetriebnahmedatum          | Commissioning date              | Excel day number (`44672`) or text (`01 Dec 2021`); `1` for 480 Sunrise cells                                                                               |
-| S    | Adaptive Mode                | Adaptive on/off                 | `0`, `1`                                                                                                                                                    |
-| T    | Power Lock                   | Power limitation on/off         | Swisscom `0`, `1`. Sunrise: empty                                                                                                                           |
-| U    | SubArray Size                | Sub-arrays used                 | `1`, `2`, `4`, `16`, `32`; given for 13,584 Swisscom and 3,959 Sunrise cells                                                                                |
-| V    | PCI                          | Cell identity (4G, 5G)          | 0 to 1007; empty for 3G                                                                                                                                     |
-| W    | Correction factor            | Adaptive antenna correction, dB | withheld                                                                                                                                                    |
-| X    | StartupDate StDBL            | Start per site data sheet       | a date in either form; `1` for 20 Swisscom cells; empty for ~6,000 per operator                                                                             |
-| Y    | InstallationsLimitValue      | Installation limit value, V/m   | Swisscom `4`, `5`, `6`, empty for 20,977. Sunrise: empty                                                                                                    |
-| Z    | DateStDBLinUse               | Date of the data sheet in force | Excel day number; `1` for 19,382 Swisscom and 1,507 Sunrise; or `Not required for smaller or equal 6 Werp`, `Not required for tunnel`                       |
-| AA   | ZellenTyp                    | Type of station                 | `Outdoor bigger 6 Werp`, `Outdoor smaller or equal 6 Werp`, `Indoor smaller or equal 6 Werp`, `Tunnel`, `Temporary station`, `Femtocell`; 229 Sunrise empty |
+| Col. | Name                         | Content                         | Values seen                                                                                                                                                                      |
+| ---- | ---------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A    | Name der Funkstelle          | Place and address               | free text, `Bern Spitalgasse 33`, `Z rich` (Swisscom); with a parcel or a pylon, `Linthal im Nussbühl, Parzelle 864`. Sunrise 2 Sep: empty                                       |
+| B    | Beso Ant.                    | Note on the site                | Swisscom: `Macrocell`, `180+180`, `inh+tun`. Sunrise 2 Sep: 35 phrases such as `Macro Foreign Country`; 1,227 empty. Salt, Sunrise: empty                                        |
+| C    | Stationscode/Zelle           | Station code, space, cell       | `HOSO 8P`, `THSS -C` (Swisscom); `AG001-2 AZ1`, femtocells `400000127L 012` (Sunrise)                                                                                            |
+| D    | EINSCHUB_NR                  | Hardware sequence number        | Swisscom: always `1`. Salt `1`, `2`. Sunrise `1` to `22`. Sunrise 2 Sep: empty                                                                                                   |
+| E    | Standard                     | Channel designation             | 6 to 42, **not an ARFCN**: each maps to a band (`15` = 800 MHz, `42` = 5G 3.6 GHz)                                                                                               |
+| F    | Technology                   | Technology                      | `3G` (Salt, Sunrise), `4G`, `5G`                                                                                                                                                 |
+| G    | Operator                     | Operator                        | one per file                                                                                                                                                                     |
+| H    | Sendefrequenz                | Transmission frequency          | `806 MHz`, `3649.98 MHz`; 19 values (Swisscom, Sunrise), 11 (Salt); 13 Sunrise femtocells `18750 kHz`, in no band                                                                |
+| I, J | X, Y                         | East, north (LV95)              | whole metres                                                                                                                                                                     |
+| K    | Power [W] ERP                | Transmit power                  | withheld                                                                                                                                                                         |
+| L    | Azimut                       | Main direction                  | `0°` to `359°`                                                                                                                                                                   |
+| M, N | Horizontal, vertical diagram | Antenna diagram (HCM)           | `WIEN 033EA06`. Sunrise 2 Sep: empty                                                                                                                                             |
+| O    | Antennenhöhe über Grund      | Height above ground             | `22.6 m`; 112 Swisscom and 60 Sunrise cells below zero                                                                                                                           |
+| P    | Ortshöhe über Meer           | Altitude                        | `440 m`                                                                                                                                                                          |
+| Q    | Kanton                       | Canton                          | two letters; also `FL` (258 Swisscom), `D` and `AUT` (32 Sunrise, 46 Salt), `F` (8 Salt, near Geneva)                                                                            |
+| R    | Inbetriebnahmedatum          | Commissioning date              | Excel day number (`44672`) or text (`01 Dec 2021`); `1` for 477 Sunrise cells                                                                                                    |
+| S    | Adaptive Mode                | Adaptive on/off                 | `0`, `1`                                                                                                                                                                         |
+| T    | Power Lock                   | Power limitation on/off         | `0`, `1`. Sunrise 2 Sep: empty                                                                                                                                                   |
+| U    | SubArray Size                | Sub-arrays used                 | `1`, `2`, `4`, `16`, `32`; given for 13,584 Swisscom, 4,013 Sunrise and every Salt cell                                                                                          |
+| V    | PCI                          | Cell identity (4G, 5G)          | 0 to 1007; empty for 3G                                                                                                                                                          |
+| W    | Correction factor            | Adaptive antenna correction, dB | withheld                                                                                                                                                                         |
+| X    | StartupDate StDBL            | Start per site data sheet       | a date in either form; `1` for 20 Swisscom cells; empty for 4,400 to 6,300 per operator                                                                                          |
+| Y    | InstallationsLimitValue      | Installation limit value, V/m   | `4`, `5`, `6`; empty for 20,977 Swisscom, 6,669 Sunrise, 5,458 Salt cells. Sunrise 2 Sep: empty                                                                                  |
+| Z    | DateStDBLinUse               | Date of the data sheet in force | Excel day number; `1` for 19,382 Swisscom, 1,729 Sunrise, 14 Salt; or `Not required for smaller or equal 6 Werp`, `Not required for tunnel`, `Not required for temporary` (Salt) |
+| AA   | ZellenTyp                    | Type of station                 | `Outdoor bigger 6 Werp`, `Outdoor smaller or equal 6 Werp`, `Indoor smaller or equal 6 Werp`, `Tunnel`, `Temporary station`, `Femtocell`; 446 Sunrise empty                      |
 
 The guide also lists AB to AG, never delivered yet: channel number, tilt,
 polarisation, scrambling code (3G), pilot attenuation (3G) and reference
@@ -148,23 +154,30 @@ signal attenuation (4G).
   Column C before the space is the public file's station code. Of the public
   sites of 29 Nov 2026, the delivery has the code of 99.3 % (Swisscom) and
   98.1 % (Sunrise), and a cell at the exact position for 98.9 % and 96.5 %.
+  Of those of 10 Dec 2026, the files of 12 Oct have the code of 99.8 % (Salt)
+  and 98.5 % (Sunrise), and a cell at the exact position for 96.0 % and
+  97.1 %.
   Between 23 Nov and 6 Dec 2026 the public file moved about 2,700 Swisscom
   sites by one or two metres: on 6 Dec, the exact position finds 72.3 % of
   Swisscom's sites, and the code within 100 m 98.9 %
   ([decision 43](decisions.md)).
-- **It holds more sites than the public file:** about 2,200 Swisscom and 1,600
-  Sunrise codes, mostly indoor, tunnel and femtocells.
+- **It holds more sites than the public file:** about 2,200 Swisscom, 1,600
+  Sunrise and 300 Salt codes, mostly indoor, tunnel and femtocells.
 - **A cell code is not unique.** Swisscom repeats 81 codes twice. Sunrise
   repeats 7,817 codes, 7,803 twice and 14 four times, mostly 4G rows that
   differ by frequency and commissioning date. 74 rows are exact duplicates.
   Code plus frequency identifies a cell ([decision 40](decisions.md)), but
-  113 pairs still differ by canton or limit value.
+  113 pairs still differ by canton or limit value. Salt repeats 10,197 codes,
+  all but 7 twice, by frequency; 50 pairs still differ by canton or limit
+  value, and no row repeats another.
 - **Each operator's file has its own date**, 40 days apart in the first
-  delivery.
+  delivery. A later file of the same operator may hold other columns:
+  Sunrise's of 12 Oct has six that its file of 2 Sep lacked, and lost B.
 - **Values are display text**: units included, dates in two forms.
 - **Swisscom's addresses lost their accents** (`Z rich`, `Gen ve`), kept as
   written.
-- **Not only Switzerland**: a few cells in Liechtenstein, Germany, Austria.
+- **Not only Switzerland**: a few cells in Liechtenstein, Germany, Austria and
+  France.
 - **Placeholders, not data**: `1` as a date in R, X and Z; `18750 kHz`.
 
 ### How the parser reads it
@@ -184,8 +197,8 @@ C, F, G, I and J.
 - **Units read off**: frequency in kHz exactly (`3649.98 MHz` = 3,649,980),
   azimuth in degrees, heights in metres. Dates become `YYYY-MM-DD`; `1` means
   no date.
-- **Z** is a date, or, for its two sentences, the reason no data sheet is
-  required: `low_power` or `tunnel`.
+- **Z** is a date, or, for its three sentences, the reason no data sheet is
+  required: `low_power`, `tunnel` or `temporary`.
   **AA** becomes a kind: `outdoor`, `outdoor_low_power`, `indoor`, `tunnel`,
   `temporary`, `femtocell`, or `unknown`.
 - **Band** from the frequency: 700, 800, 900, 1400, 1800, 2100, 2600 or 3600
@@ -201,6 +214,10 @@ Every column delivered, as the parser reads it, the address (A) included: it
 says where the antenna stands, as the position does. On 5 Dec 2026 Swisscom's
 10,919 addresses were checked for personal names: one names a person, as a
 farm's designation, and the maintainer decided to publish it as delivered.
+On 12 Dec 2026 Salt's 4,579 and Sunrise's 5,222 were checked the same way:
+the check found none in Sunrise's; Salt's name a person at 12 sites (228 rows), mostly
+the farmer or owner of the land, such as `Berikon Fam. Kneuss, Mattenhof`,
+and the maintainer decided to publish them as delivered too.
 
 Rows may serve as test data: `backend/internal/ofcom/testdata` holds rows of
 the archived workbooks. The names of who created and saved a workbook, and its
@@ -223,8 +240,8 @@ in the map's credits while the map draws them. See
   name and SHA-256 of the file as sent; a workbook's line also gives the
   operator, its state date, its rows and the columns it fills. `check.sh`
   checks every line.
-- A file that arrives later, such as Salt's, goes into a new release, never
-  into an existing one.
+- A file that arrives later goes into a new release, never into an existing
+  one: Salt's, and Sunrise's second, are in `antenna-database-2026-12-11`.
 - `backend/internal/archive` checks the index as `check.sh` does, and also
   refuses a field it does not know or given twice, and a day that does not
   exist. It returns a workbook, at most 64 MB, only when its SHA-256 is the

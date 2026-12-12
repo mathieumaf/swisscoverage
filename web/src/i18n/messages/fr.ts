@@ -250,6 +250,7 @@ export const fr: Messages = {
   "cells.dataSheet": "Fiche de données spécifique au site en vigueur",
   "cells.exempt.low_power": "Pas exigée, jusqu’à 6 W",
   "cells.exempt.tunnel": "Pas exigée, en tunnel",
+  "cells.exempt.temporary": "Pas exigée, station provisoire",
   "cells.row": "Ligne dans le fichier",
   "cells.rowOf": "{row} de {file}",
   "cells.yes": "Oui",

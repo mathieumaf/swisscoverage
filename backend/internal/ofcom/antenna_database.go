@@ -54,7 +54,15 @@ const (
 	ExemptLowPower DataSheetExemption = "low_power"
 	// ExemptTunnel is a site in a tunnel.
 	ExemptTunnel DataSheetExemption = "tunnel"
+	// ExemptTemporary is a temporary station.
+	ExemptTemporary DataSheetExemption = "temporary"
 )
+
+var allDataSheetExemptions = [...]DataSheetExemption{ExemptLowPower, ExemptTunnel, ExemptTemporary}
+
+// DataSheetExemptions returns every reason why no site data sheet is
+// required, in the order they are reported.
+func DataSheetExemptions() []DataSheetExemption { return slices.Clone(allDataSheetExemptions[:]) }
 
 // Band is a frequency band, named after its frequency in MHz as Swiss
 // regulation names it, such as "800" or "3600".
@@ -143,9 +151,9 @@ type Cell struct {
 	Height *float64 `json:"height"`
 	// Altitude is column P, the altitude of the site, in metres.
 	Altitude *float64 `json:"altitude"`
-	// Canton is column Q as written: two letters, or FL, D or AUT for a cell
-	// in Liechtenstein, Germany or Austria. It is empty when the column is
-	// blank or gives another value.
+	// Canton is column Q as written: two letters, or FL, D, AUT or F for a
+	// cell in Liechtenstein, Germany, Austria or France. It is empty when the
+	// column is blank or gives another value.
 	Canton string `json:"canton"`
 	// Commissioned is column R, the date the cell went into service, as
 	// YYYY-MM-DD. It is empty when the column gives none, or gives 1, the
@@ -312,15 +320,16 @@ var technologies = map[string]Technology{
 var dataSheetExemptions = map[string]DataSheetExemption{
 	"Not required for smaller or equal 6 Werp": ExemptLowPower,
 	"Not required for tunnel":                  ExemptTunnel,
+	"Not required for temporary":               ExemptTemporary,
 }
 
-// The 26 cantons, Liechtenstein, and the two neighbours seen in column Q.
+// The 26 cantons, Liechtenstein, and the three neighbours seen in column Q.
 var cantons = map[string]bool{
 	"AG": true, "AI": true, "AR": true, "BE": true, "BL": true, "BS": true, "FR": true,
 	"GE": true, "GL": true, "GR": true, "JU": true, "LU": true, "NE": true, "NW": true,
 	"OW": true, "SG": true, "SH": true, "SO": true, "SZ": true, "TG": true, "TI": true,
 	"UR": true, "VD": true, "VS": true, "ZG": true, "ZH": true,
-	"FL": true, "D": true, "AUT": true,
+	"FL": true, "D": true, "AUT": true, "F": true,
 }
 
 var (

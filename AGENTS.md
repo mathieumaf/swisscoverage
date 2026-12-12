@@ -57,19 +57,19 @@ A change is good when each command exits 0 and prints what is expected:
 
 ### Try a change against real data
 
-| Change to              | Run                                                                  | Expected                                                                                                                                                  |
-| ---------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Parser, public file    | [parse today's file](#parser)                                        | about `23000 stations, 0 warnings`, then counts per operator, kind, technology                                                                            |
-| Parser, workbooks      | [parse a workbook](#parser)                                          | Swisscom `116412 cells, 0 warnings`; Sunrise `60525 cells, 0 warnings`; then counts per operator, technology, band, kind, and the rows that repeat a cell |
-| Parser, no side effect | `swisscoverage parse -json <file>` before and after, diff            | no difference                                                                                                                                             |
-| Parser golden files    | `go test ./internal/ofcom -update` in `backend/`                     | its diff is part of the change: read it                                                                                                                   |
-| API contract           | `go run ./cmd/swisscoverage openapi > ../openapi.json` in `backend/` | its diff is the public change: may add, never remove or change                                                                                            |
-| Schema or import       | [migrate and ingest](#database-and-api)                              | one line per snapshot, then per workbook; run again: `Nothing to load`, for both                                                                          |
-| API                    | [serve](#database-and-api)                                           | each endpoint answers 200                                                                                                                                 |
-| Website                | [bun run dev](#website)                                              | see below                                                                                                                                                 |
-| Images                 | [compose `app` profile](#images)                                     | same answers as above, from the images                                                                                                                    |
-| Releases               | [release-please dry run](#releases)                                  | `Would open 1 pull requests`                                                                                                                              |
-| Helm charts            | [kind](#helm-charts)                                                 | `Every check passed.`                                                                                                                                     |
+| Change to              | Run                                                                  | Expected                                                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parser, public file    | [parse today's file](#parser)                                        | about `23000 stations, 0 warnings`, then counts per operator, kind, technology                                                                                                            |
+| Parser, workbooks      | [parse a workbook](#parser)                                          | Swisscom `116412 cells, 0 warnings`; Sunrise `60454 cells, 0 warnings`; Salt `72362 cells, 0 warnings`; then counts per operator, technology, band, kind, and the rows that repeat a cell |
+| Parser, no side effect | `swisscoverage parse -json <file>` before and after, diff            | no difference                                                                                                                                                                             |
+| Parser golden files    | `go test ./internal/ofcom -update` in `backend/`                     | its diff is part of the change: read it                                                                                                                                                   |
+| API contract           | `go run ./cmd/swisscoverage openapi > ../openapi.json` in `backend/` | its diff is the public change: may add, never remove or change                                                                                                                            |
+| Schema or import       | [migrate and ingest](#database-and-api)                              | one line per snapshot, then per workbook; run again: `Nothing to load`, for both                                                                                                          |
+| API                    | [serve](#database-and-api)                                           | each endpoint answers 200                                                                                                                                                                 |
+| Website                | [bun run dev](#website)                                              | see below                                                                                                                                                                                 |
+| Images                 | [compose `app` profile](#images)                                     | same answers as above, from the images                                                                                                                                                    |
+| Releases               | [release-please dry run](#releases)                                  | `Would open 1 pull requests`                                                                                                                                                              |
+| Helm charts            | [kind](#helm-charts)                                                 | `Every check passed.`                                                                                                                                                                     |
 
 #### Parser
 
@@ -78,8 +78,11 @@ A change is good when each command exits 0 and prints what is expected:
 (set -o pipefail; curl -sSfL https://github.com/mathieumaf/swisscoverage-data/releases/download/antenna-database-2026-12-04/antenna-database_swisscom_2026-10-12.xlsx | go run -C backend ./cmd/swisscoverage parse -)
 ```
 
-The second also works with `antenna-database_sunrise_2026-09-02.xlsx`. It
-exits with an error when the download fails or the file is not the dataset.
+The second also works with `antenna-database_sunrise_2026-09-02.xlsx`
+(`60525 cells, 0 warnings`), and, in `antenna-database-2026-12-11`, with
+`antenna-database_sunrise_2026-10-12.xlsx` and
+`antenna-database_salt_2026-10-12.xlsx`. It exits with an error when the
+download fails or the file is not the dataset.
 Warnings do not change the exit status: **read the first line**.
 
 - **A warning about a label** means the file holds a value the parser does
@@ -108,7 +111,7 @@ curl -sS 'http://127.0.0.1:8080/v1/stations/search?lat=46.948&lon=7.4474&radius=
 curl -sS 'http://127.0.0.1:8080/v1/stations/2683328_1247916_Sunrise%20ZE416-1'
 curl -sS http://127.0.0.1:8080/v1/stations/counts
 curl -sS http://127.0.0.1:8080/v1/snapshots
-curl -sS http://127.0.0.1:8080/v1/cells/files                                                  # each operator's latest file; Salt: null
+curl -sS http://127.0.0.1:8080/v1/cells/files                                                  # each operator's latest file, Salt's included
 curl -sS 'http://127.0.0.1:8080/v1/stations/2600640_1199640_Swisscom%20BMAO/cells?limit=2'     # its cells, each with its file, date and row
 curl -sS 'http://127.0.0.1:8080/v1/cells/search?lat=46.948&lon=7.4474&radius=300&band=3600&limit=2'
 curl -sS -o /dev/null -w '%{http_code} %{size_download} %{content_type}\n' http://127.0.0.1:8080/v1/cells/tiles/14/8530/5767   # 200 7259 application/vnd.mapbox-vector-tile
@@ -136,7 +139,7 @@ curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Accept-Language: d
 curl -sS http://127.0.0.1:4321/fr/ | grep -o 'id="snapshot"[^<]*'                                                # number of sites and latest snapshot
 curl -sS 'http://127.0.0.1:4321/fr/stations/2683328_1247916_Sunrise%20ZE416-1' | grep -o '<h1[^>]*>[^<]*'        # the station's title
 curl -sS 'http://127.0.0.1:4321/fr/stations/2600640_1199640_Swisscom%20BMAO' | grep -o 'Selon le fichier[^<]*'      # its cells' file, state and day received
-curl -sS 'http://127.0.0.1:4321/fr/stations/2658357_1255984_Salt%20AG_0001A' | grep -o 'Pas encore de fichier[^<]*'  # Salt: no file yet
+curl -sS 'http://127.0.0.1:4321/fr/stations/2658357_1255984_Salt%20AG_0001A' | grep -o 'Selon le fichier[^<]*'      # Salt's file, from 11 Dec 2026
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4321/fr/stations/1_2_Nothing                         # 404
 curl -sS http://127.0.0.1:4321/fr/api | grep -o 'curl -sS[^<]*' | head -1 | sed "s/&#39;/'/g; s/&amp;/\&/g"   # a request that runs
 ```
@@ -147,8 +150,8 @@ click opens a station's sheet, which links to the station's page. The sheet
 shows a rose of the station's directions and its cells by technology,
 frequency and band first; a click on a direction, on the rose or on the map,
 lists only its cells and makes it stand out on the map, where the other
-stations' sectors fade. A Salt station's sheet says there is no file from
-Salt yet. That page
+stations' sectors fade. A station of an operator without a file says so.
+That page
 shows the station's cells by technology and band, each with where it points,
 and says whose antenna files are in and whose are missing; when only the
 cells fail, it still answers 200 and says so. The search
@@ -165,7 +168,8 @@ without an azimuth. Cells no public site has are hollow (white inside, near
 black in the dark theme), at
 every zoom that shows cells: around Zürich main station at zoom 16
 (`/en/#map=16/47.3779/8.5396`). The legend, a button under the controls (on
-a phone, under the filters), says "no Salt" and unfolds to name each file
+a phone, under the filters), gives each operator's file in a few words
+(`Salt 12 Oct 2026`) and unfolds to name each file
 with its date, and the map's credits gain the antenna database's while
 cells show. On a phone they unfold when the map opens and fold behind an
 "i" button at the first pan, zoom or click, or after five seconds.
@@ -234,7 +238,7 @@ A throwaway cluster in Docker, with kind 0.33, Helm 4, kubectl and about 4 GB
 of memory for Docker. From the root:
 
 ```sh
-deploy/kind/up.sh      # its migrations log: The schema is now at version 5.  (again: The schema is up to date (version 5).)
+deploy/kind/up.sh      # its migrations log: The schema is now at version 6.  (again: The schema is up to date (version 6).)
 deploy/kind/check.sh   # one ok: line per check, then: Every check passed.
 kind delete cluster --name swisscoverage
 ```
@@ -286,9 +290,8 @@ maintainer asked for it in the current task**.
 `https://api.swisscoverage.ch` it is the workflow "Import is current", which
 runs it every hour. It prints a line for the snapshot, then one per operator:
 `swisscom: the API serves antenna-database_swisscom_2026-10-12.xlsx (…), the latest file the archive held at the import of …`,
-the same for Sunrise, and `salt: the API serves no file, and the archive held
-none …`. Each `FAIL:` line names the snapshot, or the operator and the file,
-that is missing, and it exits 1. With `--archive <directory>`, it reads the
+the same for Sunrise and Salt. Each `FAIL:` line names the snapshot, or the
+operator and the file, that is missing, and it exits 1. With `--archive <directory>`, it reads the
 indexes from a copy of the archive's repository instead of GitHub: a copy
 with a changed SHA-256 must fail, naming that file.
 

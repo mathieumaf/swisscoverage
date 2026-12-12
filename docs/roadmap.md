@@ -24,9 +24,10 @@ release from the commits
 - **Now:** [step 8](#step-8-visible-history), what was added, removed or
   changed between two dates, on the site. Step 9 follows, with statistics
   and downloads.
-- **Waiting on OFCOM:** Salt's file, Sunrise's six empty columns, and columns
-  AB to AG, asked again on 5 Dec 2026. Power (K) and correction factor (W)
-  wait for a judgment of the Federal Administrative Court. Details in
+- **Waiting on OFCOM:** columns AB to AG, on which OFCOM has been consulting
+  the operators since 11 Dec 2026, when Salt's file and Sunrise's six missing
+  columns came. Power (K) and correction factor (W) wait for a judgment of
+  the Federal Administrative Court. Details in
   [data-sources.md](data-sources.md). None of it blocks a milestone.
 
 The maintainer merges release-please's pull request when a step changes what
@@ -63,8 +64,8 @@ and in [CHANGELOG.md](../CHANGELOG.md).
 ## Rule for the cells
 
 The API and the website say, wherever they show cells, which operators have
-none, Salt included until its file is in. A map of two operators out of
-three, shown without saying so, would mislead.
+none: Salt had none until 11 Dec 2026. A map of two operators out of three,
+shown without saying so, would mislead.
 
 ## Steps to come
 

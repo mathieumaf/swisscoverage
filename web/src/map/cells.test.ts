@@ -220,6 +220,16 @@ describe("describeCells", () => {
       value: "Pas exigée, en tunnel",
     });
   });
+
+  test("says a temporary station needs no data sheet", () => {
+    const { groups } = describeCells("de", [
+      { ...cell, dataSheetDate: null, dataSheetExemption: "temporary" },
+    ]);
+    expect(groups[0]?.cells[0]?.others).toContainEqual({
+      label: "cells.dataSheet",
+      value: "Nicht erforderlich, provisorische Anlage",
+    });
+  });
 });
 
 describe("cellDirections", () => {
