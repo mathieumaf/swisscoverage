@@ -105,9 +105,9 @@ func (CellKind) Schema(huma.Registry) *huma.Schema {
 
 func (DataSheetExemption) Schema(huma.Registry) *huma.Schema {
 	return enumSchema("Column Z, when it says that no site data sheet is required, in place of a "+
-		"date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel. Null "+
-		"otherwise.",
-		[]ofcom.DataSheetExemption{ofcom.ExemptLowPower, ofcom.ExemptTunnel})
+		"date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel; "+
+		"`temporary`, a temporary station. Null otherwise.",
+		ofcom.DataSheetExemptions())
 }
 
 func (NoStation) Schema(huma.Registry) *huma.Schema {

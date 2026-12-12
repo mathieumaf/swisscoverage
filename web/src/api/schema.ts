@@ -354,10 +354,10 @@ export interface components {
              */
             dataSheetDate: string | null;
             /**
-             * @description Column Z, when it says that no site data sheet is required, in place of a date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel. Null otherwise.
+             * @description Column Z, when it says that no site data sheet is required, in place of a date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel; `temporary`, a temporary station. Null otherwise.
              * @enum {string|null}
              */
-            dataSheetExemption: "low_power" | "tunnel" | null;
+            dataSheetExemption: "low_power" | "tunnel" | "temporary" | null;
             /**
              * Format: double
              * @description Around a point only: the distance from it, in metres, on the ellipsoid.
@@ -724,10 +724,10 @@ export interface components {
              */
             dataSheetDate: string | null;
             /**
-             * @description Column Z, when it says that no site data sheet is required, in place of a date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel. Null otherwise.
+             * @description Column Z, when it says that no site data sheet is required, in place of a date: why. `low_power`, a site of at most 6 W ERP; `tunnel`, a site in a tunnel; `temporary`, a temporary station. Null otherwise.
              * @enum {string|null}
              */
-            dataSheetExemption: "low_power" | "tunnel" | null;
+            dataSheetExemption: "low_power" | "tunnel" | "temporary" | null;
             /**
              * Format: double
              * @description The distance between the cell's position and the station's, in metres on the LV95 grid.

@@ -243,6 +243,7 @@ export const de: Messages = {
   "cells.dataSheet": "Gültiges Standortdatenblatt",
   "cells.exempt.low_power": "Nicht erforderlich, bis 6 W",
   "cells.exempt.tunnel": "Nicht erforderlich, im Tunnel",
+  "cells.exempt.temporary": "Nicht erforderlich, provisorische Anlage",
   "cells.row": "Zeile in der Datei",
   "cells.rowOf": "{row} von {file}",
   "cells.yes": "Ja",

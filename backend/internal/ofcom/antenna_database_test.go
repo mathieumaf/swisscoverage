@@ -14,16 +14,18 @@ import (
 	"testing/iotest"
 )
 
-// The samples hold real rows of the delivery of 4 December 2026, taken from
-// the workbooks as the archive keeps them, one row or a few per shape the
-// files are known to contain: 24 of Swisscom's, 21 of Sunrise's. Each is the
-// workbook as OFCOM wrote it, cut to those rows.
+// The samples hold real rows taken from the workbooks as the archive keeps
+// them, one row or a few per shape the files are known to contain: 24 of
+// Swisscom's and 21 of Sunrise's, from the delivery of 4 December 2026, and
+// 17 of Salt's, from that of 11 December 2026. Each is the workbook as OFCOM
+// wrote it, cut to those rows.
 var antennaSamples = []struct {
 	path, golden string
 	rows         int
 }{
 	{"testdata/antenna-database-swisscom.sample.xlsx", "testdata/antenna-database-swisscom.golden.json", 24},
 	{"testdata/antenna-database-sunrise.sample.xlsx", "testdata/antenna-database-sunrise.golden.json", 21},
+	{"testdata/antenna-database-salt.sample.xlsx", "testdata/antenna-database-salt.golden.json", 17},
 }
 
 func parseAntennaSample(t *testing.T, path string) AntennaDatabase {
@@ -172,6 +174,19 @@ func TestParseAntennaDatabaseSamples(t *testing.T) {
 		if unknown == 0 {
 			t.Error("got no cell of unknown kind, want the one whose column AA is blank")
 		}
+	})
+
+	salt := parseAntennaSample(t, antennaSamples[2].path)
+	t.Run("a cell in France", func(t *testing.T) {
+		cell := cellCoded(t, salt, "GE_1012A U1")
+		wantEqual(t, cell.Canton, "F")
+		wantEqual(t, cell.Address, "Ferney-Voltaire Ch. Bois Candide")
+	})
+	t.Run("a temporary station needs no data sheet", func(t *testing.T) {
+		cell := cellCoded(t, salt, "CO_5000C L1")
+		wantEqual(t, cell.Kind, CellTemporary)
+		wantEqual(t, cell.DataSheetExemption, pointer(ExemptTemporary))
+		wantEqual(t, cell.DataSheetDate, "")
 	})
 }
 
@@ -362,11 +377,13 @@ func TestParseAntennaDatabaseValues(t *testing.T) {
 		parsed := parseRows(t,
 			cellRow(func(row []string) { row[colDataSheet] = "Not required for tunnel" }),
 			cellRow(func(row []string) { row[colDataSheet] = "Not required for smaller or equal 6 Werp" }),
+			cellRow(func(row []string) { row[colDataSheet] = "Not required for temporary" }),
 			cellRow(func(row []string) { row[colDataSheet] = "45555" }),
 		)
 		wantEqual(t, parsed.Cells[0].DataSheetExemption, pointer(ExemptTunnel))
 		wantEqual(t, parsed.Cells[1].DataSheetExemption, pointer(ExemptLowPower))
-		wantEqual(t, parsed.Cells[2].DataSheetDate, "2024-09-20")
+		wantEqual(t, parsed.Cells[2].DataSheetExemption, pointer(ExemptTemporary))
+		wantEqual(t, parsed.Cells[3].DataSheetDate, "2024-09-20")
 		wantEqual(t, parsed.Warnings, []string{})
 	})
 	t.Run("a code without a space is all station", func(t *testing.T) {

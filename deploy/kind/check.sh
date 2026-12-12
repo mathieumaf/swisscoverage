@@ -78,11 +78,11 @@ wait_for() {
 [[ "$(jsonpath cluster/database .status.readyInstances)" == 2 ]] || fail "the database does not run two instances"
 pass "two instances, the primary $(primary)"
 
-[[ "$(superuser swisscoverage 'SELECT max(version) FROM schema_migration')" == 5 ]] ||
-  fail "the schema is not at version 5"
+[[ "$(superuser swisscoverage 'SELECT max(version) FROM schema_migration')" == 6 ]] ||
+  fail "the schema is not at version 6"
 [[ "$(superuser swisscoverage "SELECT extversion FROM pg_extension WHERE extname = 'postgis'")" == 3.7.* ]] ||
   fail "PostGIS 3.7 is not installed"
-pass "the migrations brought the schema to version 5, with PostGIS"
+pass "the migrations brought the schema to version 6, with PostGIS"
 
 [[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" =~ ^[0-9]+$ ]] || fail "the API's role cannot read"
 refused database-api "INSERT INTO snapshot (published_at, sha256, sites) VALUES (now(), repeat('0', 64), 0)"
@@ -448,7 +448,7 @@ restored() {
 }
 [[ "$(restored postgres "SELECT count(*) FROM restore_check WHERE marker = '$marker'")" == 1 ]] ||
   fail "the restored database lacks what was written after the backup"
-[[ "$(restored swisscoverage 'SELECT max(version) FROM schema_migration')" == 5 ]] ||
+[[ "$(restored swisscoverage 'SELECT max(version) FROM schema_migration')" == 6 ]] ||
   fail "the restored database lacks the schema"
 pass "restored from the backups, up to what was written after them"
 drop_restore

@@ -138,7 +138,7 @@ func TestLoadCellFileAcceptsEveryValueOfTheParser(t *testing.T) {
 	for _, technology := range ofcom.Technologies() {
 		add(func(c *ofcom.Cell) { c.Technology = &technology })
 	}
-	for _, exemption := range []ofcom.DataSheetExemption{ofcom.ExemptLowPower, ofcom.ExemptTunnel} {
+	for _, exemption := range ofcom.DataSheetExemptions() {
 		add(func(c *ofcom.Cell) { c.DataSheetDate, c.DataSheetExemption = "", &exemption })
 	}
 	add(func(c *ofcom.Cell) {
