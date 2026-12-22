@@ -1192,6 +1192,8 @@ export default function StationMap({ locale, apiUrl }: Props) {
   );
 
   const filtered = !isEveryStationShown(filters);
+  const detailKey =
+    selected.map((station) => station.id).join(" ") || undefined;
   const detail =
     selected.length === 1 && only ? (
       <StationSheet
@@ -1247,9 +1249,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
           onClearPlace={clearPlace}
           detail={detail}
           onExpand={revealOpen}
-          detailKey={
-            selected.map((station) => station.id).join(" ") || undefined
-          }
+          detailKey={detailKey}
         />
       )}
       {/* The count of the stations stands at the bottom of a large screen,
@@ -1298,7 +1298,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
         <CellsLegend
           locale={locale}
           view={legendView(locale, cellFiles, tilesFailed, zoom, filters)}
-          sheetOpen={selected.length > 0}
+          detailKey={detailKey}
         />
       )}
       {/* After the legend, at the same level: their menus open over it. */}
