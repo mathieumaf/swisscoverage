@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/mathieumaf/swisscoverage/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* **ofcom:** read Salt's file and Sunrise's second, with France and temporary stations ([#80](https://github.com/mathieumaf/swisscoverage/issues/80)) ([489be8c](https://github.com/mathieumaf/swisscoverage/commit/489be8c3883aed9d36a9d96c249071e6e975a98d))
+* **web:** give the map the screen on a phone ([#91](https://github.com/mathieumaf/swisscoverage/issues/91)) ([10bdf58](https://github.com/mathieumaf/swisscoverage/commit/10bdf58eed11764baf183e0de25eb941be91045b))
+
+
+### Bug Fixes
+
+* **deps:** Bump the web-production-dependencies group ([#85](https://github.com/mathieumaf/swisscoverage/issues/85)) ([01f007c](https://github.com/mathieumaf/swisscoverage/commit/01f007c56f524400affbb895d4ef19611d657f01))
+* **deps:** Bump the web-production-dependencies group across 1 directory with 3 updates ([#89](https://github.com/mathieumaf/swisscoverage/issues/89)) ([56b2987](https://github.com/mathieumaf/swisscoverage/commit/56b29879b45ef0ac76f49edfea6aa9efd2458912))
+
 ## [0.5.0](https://github.com/mathieumaf/swisscoverage/compare/v0.4.0...v0.5.0) (2026-12-09)
 
 
