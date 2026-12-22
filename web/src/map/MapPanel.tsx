@@ -2,6 +2,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import type { Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
 import { searchStations } from "./filters";
 import { PhoneSheet } from "./PhoneSheet";
+import { isPhone } from "./phone";
 import { type Place, placeAttribution } from "./places";
 import {
   lv95Of,
@@ -85,10 +87,15 @@ export function MapPanel({
     view: document.getElementById("map-panel-view"),
   }));
 
-  // The page's home shows only while the panel has nothing else to show.
-  useEffect(() => {
+  // The page's home shows only while the panel has nothing else to show. Set
+  // before the sheet takes focus, which a hidden one cannot. On a phone, the
+  // results and the sheet at rest each start at their top.
+  useLayoutEffect(() => {
     if (targets.panel) {
       targets.panel.dataset.view = view;
+    }
+    if (isPhone()) {
+      targets.view?.scrollTo({ top: 0 });
     }
   }, [targets, view]);
 

@@ -3,6 +3,8 @@
 
 // The room the search and the filters take at the top, in pixels.
 export const phoneTop = 124;
+// The room the map's controls take at the bottom right, above a sheet at rest.
+export const phoneControls = { width: 72, height: 124 };
 // The room a station's sheet takes at rest, about, and the most a sheet takes
 // at rest and once pulled up, as shares of the screen's height.
 export const phoneSheet = 196;

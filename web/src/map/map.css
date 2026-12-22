@@ -61,11 +61,16 @@
   filter: invert(1);
 }
 
-/* On a phone, the credits stand at the bottom left, beside the controls and
-   above a station's sheet at rest: their button is at the start of the line,
-   not at its end. */
+/* The credits stay above the panel. On a phone, they stand at the bottom left,
+   beside the controls and above a station's sheet at rest, which covers them
+   once pulled up: their button is at the start of the line, not at its end. */
+.station-map .maplibregl-ctrl-bottom-right {
+  z-index: 4;
+}
+
 @media (max-width: 640px) {
   .station-map .maplibregl-ctrl-bottom-right {
+    z-index: 2;
     right: 4.5rem;
     bottom: var(--sheet-rest, 0px);
     left: 0;

@@ -18,12 +18,13 @@ interface Props {
   locale: Locale;
   // The search results cover the sheet, which stays mounted.
   hidden: boolean;
-  // The sheet was pulled up to that height, in pixels.
+  // The sheet stands pulled up at that height, in pixels.
   onExpand: (height: number) => void;
   children: ReactNode;
 }
 
-// The room under what the sheet shows at rest, in pixels.
+// The room under what the sheet shows at rest, in pixels: the bottom padding
+// of `Sheet` on a phone, so that a sheet with nothing more does not pull up.
 const restMargin = 14;
 
 // A station's sheet, or the stations at one place, on a phone: at rest at the
@@ -99,12 +100,12 @@ export function PhoneSheet({ locale, hidden, onExpand, children }: Props) {
     }
   }, [expanded]);
 
-  function expand(next: boolean) {
-    setExpanded(next);
-    if (next && !expanded) {
+  // Again when the cells arrive and it grows.
+  useEffect(() => {
+    if (expanded) {
       onExpand(full);
     }
-  }
+  }, [expanded, full, onExpand]);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!expandable || !event.isPrimary || event.button !== 0 || !isPhone()) {
@@ -142,7 +143,7 @@ export function PhoneSheet({ locale, hidden, onExpand, children }: Props) {
     drag.current = undefined;
     setDragged(undefined);
     if (current?.moved && event.type === "pointerup") {
-      expand(expandedAfter(expanded, current.y - event.clientY));
+      setExpanded(expandedAfter(expanded, current.y - event.clientY));
     }
   }
 
@@ -160,7 +161,7 @@ export function PhoneSheet({ locale, hidden, onExpand, children }: Props) {
       // What the keyboard reaches below the part at rest must be seen.
       onFocus={(event) => {
         if (!event.target.closest("[data-rest], [data-sheet-handle]")) {
-          expand(true);
+          setExpanded(true);
         }
       }}
     >
@@ -174,7 +175,7 @@ export function PhoneSheet({ locale, hidden, onExpand, children }: Props) {
             aria-expanded={expanded}
             aria-label={translate(locale, "sheet.details")}
             className="grid size-full cursor-pointer place-items-center"
-            onClick={() => expand(!expanded)}
+            onClick={() => setExpanded(!expanded)}
           >
             <span className="h-[5px] w-10 rounded-full bg-muted opacity-50" />
           </button>
