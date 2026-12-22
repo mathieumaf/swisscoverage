@@ -168,11 +168,16 @@ without an azimuth. Cells no public site has are hollow (white inside, near
 black in the dark theme), at
 every zoom that shows cells: around Zürich main station at zoom 16
 (`/en/#map=16/47.3779/8.5396`). The legend, a button under the controls (on
-a phone, under the filters), gives each operator's file in a few words
+a phone, above them, at the bottom right), gives each operator's file in a few words
 (`Salt 12 Oct 2026`) and unfolds to name each file
 with its date, and the map's credits gain the antenna database's while
 cells show. On a phone they unfold when the map opens and fold behind an
 "i" button at the first pan, zoom or click, or after five seconds.
+On a phone (up to 640 pixels wide) the map keeps the screen: a bar at the top
+holds the search, whose results cover the screen, and a menu with the date of
+the data, the operators, the pages, the languages and the theme. A tap on a
+station opens its sheet at rest, about 170 pixels high, and moves the map when
+the sheet would cover the station; a drag or a tap on its handle pulls it up.
 `/fr/?operator=swisscom&band=3600&technology=5G` keeps Swisscom's 5G cells in
 3600 MHz; from zoom 9 to 11 the legend says that filter is not exact.
 `/en/?kind=outdoor,outdoor_low_power#map=15.83/46.995793/6.944254` draws no

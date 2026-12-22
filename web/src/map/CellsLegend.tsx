@@ -84,7 +84,8 @@ function Dot({ color }: { color: string }) {
 // operators without one. It starts folded, read once: a button the size of
 // the map's controls, which still names whose file is missing. Unfolded, on
 // a large screen it stops above the count of the stations and the credits,
-// and scrolls when longer; on a phone it stands under that count.
+// and scrolls when longer. On a phone it stands at the bottom right, above
+// the control and the sheet at rest, and unfolds over the control.
 export function CellsLegend({ locale, view }: Props) {
   const t = translator(locale);
   const [open, setOpen] = useState(false);
@@ -100,10 +101,10 @@ export function CellsLegend({ locale, view }: Props) {
   return (
     <section
       aria-label={t("mapCells.title")}
-      className={`absolute top-[15rem] right-3.5 z-[4] flex flex-col text-[0.8125rem] phone:static phone:self-end ${
+      className={`absolute top-[15rem] right-3.5 z-[4] flex flex-col text-[0.8125rem] phone:top-auto phone:right-3 phone:z-[2] ${
         open
-          ? "max-h-[calc(100%-20rem-var(--attribution-height,0px))] w-72 max-w-[calc(100%-27rem)] overflow-hidden rounded-3xl bg-surface shadow-card phone:max-h-[calc(100dvh-16rem)] phone:w-auto phone:max-w-full phone:self-stretch"
-          : ""
+          ? "max-h-[calc(100%-20rem-var(--attribution-height,0px))] w-72 max-w-[calc(100%-27rem)] overflow-hidden rounded-3xl bg-surface shadow-card phone:bottom-[calc(var(--sheet-rest,0px)+0.75rem)] phone:left-3 phone:max-h-[calc(100%-var(--sheet-rest,0px)-9rem)] phone:w-auto phone:max-w-none"
+          : "phone:bottom-[calc(var(--sheet-rest,0px)+4.25rem)]"
       }`}
     >
       {open ? (

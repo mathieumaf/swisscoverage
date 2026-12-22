@@ -26,31 +26,32 @@ export function StationChoice({ stations, locale, onChoose, onClose }: Props) {
       })}
       closeLabel={translate(locale, "sheet.close")}
       onClose={onClose}
-    >
-      <ul className="mt-4 flex flex-col gap-2">
-        {stations.map((station) => (
-          <li key={station.id}>
-            <button
-              type="button"
-              className="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-field px-4 py-3 text-left text-foreground hover:bg-border focus-visible:bg-border"
-              onClick={() => onChoose(station)}
-            >
-              <span
-                className={operatorDot}
-                style={{ background: operatorColors[station.operator] }}
-              />
-              <span className="min-w-0">
-                <strong className="wrap-anywhere">{station.name}</strong>
-                <br />
-                <span className={mutedText}>
-                  {translate(locale, `operator.${station.operator}`)} ·{" "}
-                  {lv95Of(station.id)}
+      summary={
+        <ul className="mt-4 flex w-full flex-col gap-2">
+          {stations.map((station) => (
+            <li key={station.id}>
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-field px-4 py-3 text-left text-foreground hover:bg-border focus-visible:bg-border"
+                onClick={() => onChoose(station)}
+              >
+                <span
+                  className={operatorDot}
+                  style={{ background: operatorColors[station.operator] }}
+                />
+                <span className="min-w-0">
+                  <strong className="wrap-anywhere">{station.name}</strong>
+                  <br />
+                  <span className={mutedText}>
+                    {translate(locale, `operator.${station.operator}`)} ·{" "}
+                    {lv95Of(station.id)}
+                  </span>
                 </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Sheet>
+              </button>
+            </li>
+          ))}
+        </ul>
+      }
+    />
   );
 }

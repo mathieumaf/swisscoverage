@@ -4,6 +4,7 @@ import { formatDate, formatNumber, isLocale } from "../../i18n/locales";
 import { translate } from "../../i18n/translate";
 import Base from "../../layouts/Base.astro";
 import Logo from "../../layouts/Logo.astro";
+import MapMenu from "../../layouts/MapMenu.astro";
 import { operators } from "../../map/filters";
 import StationMap from "../../map/StationMap";
 import { operatorColors } from "../../map/stations";
@@ -52,28 +53,71 @@ try {
   {browserApiUrl && (
     <StationMap client:only="react" locale={locale} apiUrl={browserApiUrl} />
   )}
-  {/* The panel of the map: at the top left of a large screen, at the bottom
-      of a phone. Its home, rendered here, shows without JavaScript and stays
-      small: the search, the site and the date of its data, the colours of the
-      operators. The map adds the search at its top, and the panel grows to
-      the height of the screen when it shows results, a station or the
-      stations at one place. */}
+  <h1 class="sr-only">{translate(locale, "home.title")}</h1>
+  {/* The panel of the map, at the top left of a large screen. Its home,
+      rendered here, shows without JavaScript and stays small: the search, the
+      site and the date of its data, the colours of the operators. The map adds
+      the search at its top, and the panel grows to the height of the screen
+      when it shows results, a station or the stations at one place.
+      On a phone the panel comes apart, so that the map keeps the screen: a bar
+      at the top with the search, its home as the menu that bar opens, the
+      results over the whole screen, and a station as a sheet at the bottom
+      (src/map/PhoneSheet.tsx). Without the map, the menu is open. */}
   <aside
     id="map-panel"
     data-view="home"
+    data-menu={browserApiUrl ? undefined : "open"}
     aria-label={translate(locale, "home.title")}
-    class="group absolute top-3 bottom-3 left-3 z-[3] flex w-[24rem] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-3xl bg-surface shadow-card data-[view=home]:bottom-auto phone:top-auto phone:right-0 phone:bottom-0 phone:left-0 phone:max-h-[min(62%,34rem)] phone:w-auto phone:max-w-none phone:rounded-b-none phone:pb-6 phone:data-[view=home]:bottom-0"
+    class="group absolute top-3 bottom-3 left-3 z-[3] flex w-[24rem] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-3xl bg-surface shadow-card data-[view=home]:bottom-auto phone:contents"
   >
-    <div id="map-panel-search" class="flex-none px-3 pt-3 empty:hidden"></div>
-    <div class="min-h-0 flex-1 overflow-y-auto">
-      <section class="hidden px-4 pt-3.5 pb-4 group-data-[view=home]:block">
+    <div
+      class="flex-none phone:absolute phone:inset-x-3 phone:top-3 phone:z-[6] phone:flex phone:h-13 phone:items-center phone:gap-2.5 phone:rounded-2xl phone:bg-surface phone:pr-1 phone:pl-3 phone:shadow-card phone:group-data-[view=search]:pl-1"
+    >
+      <span class="hidden phone:block phone:group-data-[view=search]:hidden">
+        <Logo />
+      </span>
+      <div
+        id="map-panel-search"
+        class="peer px-3 pt-3 empty:hidden phone:min-w-0 phone:flex-1 phone:p-0"
+      >
+      </div>
+      {/* Until the search shows. */}
+      <span
+        class="hidden flex-1 font-extrabold phone:peer-empty:block"
+        aria-hidden="true">swisscoverage</span
+      >
+      <button
+        id="map-menu-button"
+        type="button"
+        aria-expanded={browserApiUrl ? "false" : "true"}
+        aria-controls="map-panel-home"
+        aria-label={translate(locale, "nav.menu")}
+        class="hidden size-11 flex-none cursor-pointer place-items-center rounded-xl aria-expanded:bg-field phone:grid phone:group-data-[view=search]:hidden phone:noscript:hidden"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path
+            d="M4 7h16M4 12h16M4 17h16"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </div>
+    <div
+      id="map-panel-home"
+      class="min-h-0 overflow-y-auto not-phone:group-data-[view=detail]:hidden not-phone:group-data-[view=search]:hidden phone:absolute phone:inset-x-3 phone:top-[4.25rem] phone:z-[6] phone:hidden phone:max-h-[calc(100%-5rem)] phone:rounded-3xl phone:bg-surface phone:shadow-card phone:group-data-[menu=open]:block phone:noscript:block"
+    >
+      <section class="px-4 pt-3.5 pb-4">
         <div class="flex items-start gap-3">
           <Logo size={40} />
           <div class="min-w-0">
             <p class="leading-tight font-extrabold">swisscoverage</p>
-            <h1 class="text-[0.875rem] leading-snug font-semibold">
+            <p
+              class="text-[0.875rem] leading-snug font-semibold"
+              aria-hidden="true"
+            >
               {translate(locale, "home.title")}
-            </h1>
+            </p>
             <p id="snapshot" class="mt-0.5 text-[0.8125rem] text-muted">{snapshot}</p>
           </div>
         </div>
@@ -101,7 +145,14 @@ try {
           >
         </p>
       </section>
-      <div id="map-panel-view"></div>
+      <div class="hidden phone:block">
+        <MapMenu locale={locale} path={new URL(Astro.request.url).pathname} />
+      </div>
+    </div>
+    <div
+      id="map-panel-view"
+      class="min-h-0 flex-1 overflow-y-auto group-data-[view=home]:hidden phone:absolute phone:inset-x-0 phone:bottom-0 phone:bg-surface phone:group-data-[view=search]:top-0 phone:group-data-[view=search]:z-[5] phone:group-data-[view=search]:pt-[4.25rem] phone:group-data-[view=detail]:z-[3] phone:group-data-[view=detail]:h-[var(--sheet-height,10rem)] phone:group-data-[view=detail]:rounded-t-3xl phone:group-data-[view=detail]:shadow-card phone:overscroll-contain phone:motion-safe:transition-[height] phone:motion-safe:duration-200 phone:has-data-dragging:transition-none"
+    >
     </div>
   </aside>
 </Base>
@@ -120,5 +171,32 @@ try {
     for (const event of ["click", "auxclick", "contextmenu"]) {
       link.addEventListener(event, update);
     }
+  }
+
+  // On a phone, the bar's button opens the panel's home as a menu, which
+  // closes like the site's others: a click elsewhere, or Escape.
+  const panel = document.getElementById("map-panel");
+  const menuButton = document.getElementById("map-menu-button");
+  const menu = document.getElementById("map-panel-home");
+  if (panel && menuButton && menu) {
+    const isOpen = () => panel.dataset.menu === "open";
+    const setOpen = (open: boolean) => {
+      panel.dataset.menu = open ? "open" : "";
+      menuButton.setAttribute("aria-expanded", String(open));
+    };
+    menuButton.addEventListener("click", () => setOpen(!isOpen()));
+    document.addEventListener("click", (event) => {
+      const target = event.target as Node;
+      if (isOpen() && !menu.contains(target) && !menuButton.contains(target)) {
+        setOpen(false);
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isOpen()) {
+        event.stopPropagation();
+        setOpen(false);
+        menuButton.focus();
+      }
+    });
   }
 </script>

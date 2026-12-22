@@ -26,6 +26,7 @@ export const en = {
   "map.attributionTitle":
     "Federal Office of Communications OFCOM: Mobile phone base stations",
   "sheet.close": "Close",
+  "sheet.details": "Details of the station",
   "sheet.loading": "Loading the site…",
   "sheet.error": "This site cannot be loaded right now.",
   "sheet.kind": "Type",
@@ -79,6 +80,7 @@ export const en = {
   "place.zipcode": "Postcode",
   "place.gg25": "Municipality",
   "nav.pages": "Pages",
+  "nav.menu": "Menu",
   "nav.map": "Map",
   "nav.about": "About",
   "sheet.page": "Open this station's page, with its history",
@@ -144,6 +146,7 @@ export const en = {
   "sheet.copied": "Link copied",
   "filters.everything": "Show all",
   "search.clear": "Clear the search",
+  "search.close": "Close the results",
   "station.sections": "On this page",
   "nav.api": "API",
   "api.title": "The API",

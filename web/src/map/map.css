@@ -1,7 +1,7 @@
 /* MapLibre's own controls, which Tailwind's classes do not reach. */
 
-/* The controls stand under the pill of the pages and languages, and on a
-   phone under the filters too. */
+/* The controls stand under the pill of the pages and languages; on a phone,
+   at the bottom right, above a station's sheet at rest. */
 .station-map .maplibregl-ctrl-top-right {
   top: 4rem;
   right: 0.25rem;
@@ -9,7 +9,9 @@
 
 @media (max-width: 640px) {
   .station-map .maplibregl-ctrl-top-right {
-    top: 7.25rem;
+    top: auto;
+    right: 2px;
+    bottom: calc(var(--sheet-rest, 0px) + 0.75rem);
   }
 
   /* Pinching zooms on a phone: the buttons would only cover the map. */
@@ -59,10 +61,29 @@
   filter: invert(1);
 }
 
-/* The attribution stays above the panel, which covers the bottom of a
-   phone. */
-.station-map .maplibregl-ctrl-bottom-right {
-  z-index: 4;
+/* On a phone, the credits stand at the bottom left, beside the controls and
+   above a station's sheet at rest: their button is at the start of the line,
+   not at its end. */
+@media (max-width: 640px) {
+  .station-map .maplibregl-ctrl-bottom-right {
+    right: 4.5rem;
+    bottom: var(--sheet-rest, 0px);
+    left: 0;
+  }
+
+  .station-map .maplibregl-ctrl-attrib.maplibregl-compact {
+    float: left;
+    margin: 0 0 0.75rem 0.75rem;
+  }
+
+  .station-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    padding: 2px 8px 2px 28px;
+  }
+
+  .station-map .maplibregl-ctrl-attrib-button {
+    right: auto;
+    left: 0;
+  }
 }
 
 /* The base map follows the site's theme, and so do its credits: the site's

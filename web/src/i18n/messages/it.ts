@@ -26,6 +26,7 @@ export const it: Messages = {
   "map.attributionTitle":
     "Ufficio federale delle comunicazioni UFCOM: Impianti di telefonia mobile",
   "sheet.close": "Chiudi",
+  "sheet.details": "Dettagli della stazione",
   "sheet.loading": "Caricamento dell’impianto…",
   "sheet.error": "Al momento questo impianto non può essere caricato.",
   "sheet.kind": "Tipo",
@@ -79,6 +80,7 @@ export const it: Messages = {
   "place.zipcode": "NPA",
   "place.gg25": "Comune",
   "nav.pages": "Pagine",
+  "nav.menu": "Menu",
   "nav.map": "Mappa",
   "nav.about": "Informazioni",
   "sheet.page": "Apri la pagina di questo impianto, con la sua cronologia",
@@ -145,6 +147,7 @@ export const it: Messages = {
   "sheet.copied": "Link copiato",
   "filters.everything": "Mostra tutti",
   "search.clear": "Cancella la ricerca",
+  "search.close": "Chiudi i risultati",
   "station.sections": "In questa pagina",
   "nav.api": "API",
   "api.title": "L’API",

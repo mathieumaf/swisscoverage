@@ -53,6 +53,13 @@ import {
 import { type CellFilesState, legendView } from "./legendView";
 import { MapPanel } from "./MapPanel";
 import "./map.css";
+import {
+  isPhone,
+  phoneRestShare,
+  phoneSheet,
+  phoneTop,
+  revealShift,
+} from "./phone";
 import { type Place, placeAttribution } from "./places";
 import { StationChoice } from "./StationChoice";
 import { StationSheet } from "./StationSheet";
@@ -81,21 +88,32 @@ const stationZoom = 15;
 const addressZoom = 17;
 const areaMaxZoom = 15;
 
-// The room the panel takes: at the left of a large screen, its width and
-// margins; at the bottom of a phone, about this share of the height.
+// The room the panel takes at the left of a large screen: its width and
+// margins.
 const panelWidth = 408;
-const phonePanelShare = 0.45;
 
-function isPhone(): boolean {
-  return window.matchMedia("(max-width: 640px)").matches;
+// How far from the middle of the map a station must be drawn to be seen
+// beside the panel, in pixels: on a phone, between the filters and its sheet.
+function besidePanel(): [number, number] {
+  return isPhone() ? [0, (phoneTop - phoneSheet) / 2] : [panelWidth / 2, 0];
 }
 
-// How far from the middle of the map a point must be drawn to be seen beside
-// the panel, in pixels.
-function besidePanel(): [number, number] {
-  return isPhone()
-    ? [0, (-window.innerHeight * phonePanelShare) / 2]
-    : [panelWidth / 2, 0];
+// On a phone, moves the map when a sheet of that height covers a station.
+function reveal(
+  map: MapLibreMap,
+  coordinates: [number, number],
+  sheet: number,
+) {
+  const shift = isPhone()
+    ? revealShift(
+        map.project(coordinates).y,
+        map.getContainer().clientHeight,
+        sheet,
+      )
+    : 0;
+  if (shift !== 0) {
+    map.panBy([0, shift]);
+  }
 }
 
 // Rewrites the parameters of the page's address without reloading it, and
@@ -388,7 +406,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
       // credit where it fits. There MapLibre shows them unfolded; they fold
       // at the first pan, zoom or click (MapLibre folds them on a drag), or
       // after five seconds, as OpenStreetMap's attribution guidelines allow:
-      // unfolded, they cover the bottom of the panel. The button unfolds them
+      // unfolded, they cover the bottom of the map. The button unfolds them
       // again. swisstopo's credit, for the search by address, is there from
       // the start.
       instance.addControl(
@@ -641,6 +659,16 @@ export default function StationMap({ locale, apiUrl }: Props) {
         if (found.length > 0) {
           setChoice([]);
           setSelected(found);
+          const geometry = event.features?.[0]?.geometry;
+          if (geometry?.type === "Point") {
+            reveal(
+              instance,
+              geometry.coordinates as [number, number],
+              found.length > 1
+                ? window.innerHeight * phoneRestShare
+                : phoneSheet,
+            );
+          }
         }
       });
       for (const layer of ["clusters", "stations"]) {
@@ -698,6 +726,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
                   : "other") as MapStation["operator"],
               },
               direction: String(azimuth),
+              coordinates: feature.geometry.coordinates as [number, number],
             };
           }
         }
@@ -709,6 +738,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
           setChoice([]);
           setSelected([hit.station]);
           setDirection({ station: hit.station.id, key: hit.direction });
+          reveal(instance, hit.coordinates, phoneSheet);
         }
       });
       instance.on("mousemove", (event) => {
@@ -1108,14 +1138,9 @@ export default function StationMap({ locale, apiUrl }: Props) {
       });
     }
     // The place is framed beside the panel: at its right on a large screen,
-    // above it on a phone.
+    // under the search and the filters on a phone.
     const padding = isPhone()
-      ? {
-          top: 120,
-          bottom: window.innerHeight * phonePanelShare + 24,
-          left: 24,
-          right: 24,
-        }
+      ? { top: phoneTop + 24, bottom: 48, left: 24, right: 24 }
       : { top: 80, bottom: 48, left: panelWidth + 48, right: 80 };
     // The padding frames this view only: given to `flyTo`, it would stay
     // for every later move.
@@ -1137,6 +1162,19 @@ export default function StationMap({ locale, apiUrl }: Props) {
     setChoice([]);
     setSelected([]);
   }, []);
+
+  // The sheet pulled up: the open station stays in sight, with the direction
+  // chosen on its rose.
+  const revealOpen = useCallback(
+    (sheet: number) => {
+      const point =
+        openId === undefined ? undefined : stationPoints.current.get(openId);
+      if (map.current && point) {
+        reveal(map.current, point, sheet);
+      }
+    },
+    [openId],
+  );
 
   const filtered = !isEveryStationShown(filters);
   const detail =
@@ -1193,56 +1231,57 @@ export default function StationMap({ locale, apiUrl }: Props) {
           onPlace={showPlace}
           onClearPlace={clearPlace}
           detail={detail}
+          onExpand={revealOpen}
           detailKey={
             selected.map((station) => station.id).join(" ") || undefined
           }
         />
       )}
-      {/* On a large screen, the count of the stations stands at the bottom
-          and the legend of the cells at the right; on a phone, both stand
-          under the filters, one above the other, left of the controls. */}
-      <div className="contents phone:pointer-events-none phone:absolute phone:top-[7.75rem] phone:right-[4.5rem] phone:left-3 phone:z-[4] phone:flex phone:flex-col phone:items-center phone:gap-2 phone:*:pointer-events-auto">
-        {(status !== "ready" || filtered) && (
-          <div className="absolute bottom-[calc(var(--attribution-height,0px)+0.75rem)] left-[calc(50%+12.75rem)] z-[2] flex max-w-[calc(100%-27rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-1 rounded-[1.5rem] bg-surface py-1 pr-1 pl-4 text-[0.875rem] font-semibold shadow-float phone:static phone:max-w-full phone:translate-x-0">
-            {status !== "ready" ? (
-              <p
-                className={`py-1.5 pr-3 ${status === "loading" ? "text-foreground" : "text-danger"}`}
-                role="status"
-              >
+      {/* The count of the stations stands at the bottom of a large screen,
+          and under the filters on a phone. */}
+      {(status !== "ready" || filtered) && (
+        <div className="absolute bottom-[calc(var(--attribution-height,0px)+0.75rem)] left-[calc(50%+12.75rem)] z-[2] flex max-w-[calc(100%-27rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-1 rounded-[1.5rem] bg-surface py-1 pr-1 pl-4 text-[0.875rem] font-semibold shadow-float phone:inset-x-3 phone:text-[0.8125rem] phone:top-[7.75rem] phone:bottom-auto phone:mx-auto phone:w-fit phone:max-w-full phone:translate-x-0">
+          {status !== "ready" ? (
+            <p
+              className={`py-1.5 pr-3 ${status === "loading" ? "text-foreground" : "text-danger"}`}
+              role="status"
+            >
+              {
                 {
-                  {
-                    loading: t("map.loading"),
-                    error: t("map.error"),
-                    baseMapError: t("map.baseMapError"),
-                  }[status]
-                }
+                  loading: t("map.loading"),
+                  error: t("map.error"),
+                  baseMapError: t("map.baseMapError"),
+                }[status]
+              }
+            </p>
+          ) : (
+            <>
+              <p role="status" className="py-1.5 text-center">
+                {t("filters.count", {
+                  shown: formatNumber(locale, shown.length),
+                  total: formatNumber(locale, stations.length),
+                })}
               </p>
-            ) : (
-              <>
-                <p role="status" className="py-1.5 text-center">
-                  {t("filters.count", {
-                    shown: formatNumber(locale, shown.length),
-                    total: formatNumber(locale, stations.length),
-                  })}
-                </p>
-                <button
-                  type="button"
-                  className="min-h-9 cursor-pointer rounded-full bg-field px-3 font-bold whitespace-nowrap text-accent"
-                  onClick={() => setFilters(allFilters())}
-                >
-                  {t("filters.reset")}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-        {cellLayersReady && (
-          <CellsLegend
-            locale={locale}
-            view={legendView(locale, cellFiles, tilesFailed, zoom, filters)}
-          />
-        )}
-      </div>
+              <button
+                type="button"
+                className="min-h-9 cursor-pointer rounded-full bg-field px-3 font-bold whitespace-nowrap text-accent"
+                onClick={() => setFilters(allFilters())}
+              >
+                <span className="phone:hidden">{t("filters.reset")}</span>
+                <span className="hidden phone:inline">
+                  {t("filters.everything")}
+                </span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {cellLayersReady && (
+        <CellsLegend
+          locale={locale}
+          view={legendView(locale, cellFiles, tilesFailed, zoom, filters)}
+        />
+      )}
       {/* After the legend, at the same level: their menus open over it. */}
       {stations.length > 0 && (
         <FilterChips locale={locale} filters={filters} onFilters={setFilters} />

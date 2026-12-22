@@ -28,6 +28,7 @@ export const fr: Messages = {
   "map.attributionTitle":
     "Office fédéral de la communication OFCOM : Stations de téléphonie mobile",
   "sheet.close": "Fermer",
+  "sheet.details": "Détails de la station",
   "sheet.loading": "Chargement du site…",
   "sheet.error": "Ce site ne peut pas être chargé pour l’instant.",
   "sheet.kind": "Type",
@@ -83,6 +84,7 @@ export const fr: Messages = {
   "place.zipcode": "NPA",
   "place.gg25": "Commune",
   "nav.pages": "Pages",
+  "nav.menu": "Menu",
   "nav.map": "Carte",
   "nav.about": "À propos",
   "sheet.page": "Ouvrir la page de cette station, avec son historique",
@@ -150,6 +152,7 @@ export const fr: Messages = {
   "sheet.copied": "Lien copié",
   "filters.everything": "Tout afficher",
   "search.clear": "Effacer la recherche",
+  "search.close": "Fermer les résultats",
   "station.sections": "Sur cette page",
   "nav.api": "API",
   "api.title": "L’API",

@@ -14,8 +14,8 @@ interface Props {
   // page of each language.
   error?: boolean;
   // A page that fills the screen, such as the map, without the header and
-  // the footer: the navigation floats over it. Its content must then credit
-  // OFCOM itself.
+  // the footer: the navigation floats over it, except on a phone, where the
+  // content must hold it. Its content must also credit OFCOM itself.
   fullscreen?: boolean;
   // The header floats over the top of the content, such as the map at the
   // head of a station's page.
@@ -72,7 +72,7 @@ const linkTo = (other: Locale) =>
     ]}
   >
     {fullscreen ? (
-      <div class="pointer-events-none absolute top-3 right-3 z-[5]">
+      <div class="pointer-events-none absolute top-3 right-3 z-[5] phone:hidden">
         <SiteNav
           locale={locale}
           path={path}
