@@ -111,6 +111,8 @@ curl -sS 'http://127.0.0.1:8080/v1/stations/search?lat=46.948&lon=7.4474&radius=
 curl -sS 'http://127.0.0.1:8080/v1/stations/2683328_1247916_Sunrise%20ZE416-1'
 curl -sS http://127.0.0.1:8080/v1/stations/counts
 curl -sS http://127.0.0.1:8080/v1/snapshots
+curl -sS 'http://127.0.0.1:8080/v1/changes/counts?from=2026-11-23&to=2026-12-21'               # 277 appeared, 166 disappeared, 2756 moved (122 changed too), 411 changed
+curl -sS 'http://127.0.0.1:8080/v1/changes?from=2026-12-18&to=2026-12-21'                      # each site, before and after
 curl -sS http://127.0.0.1:8080/v1/cells/files                                                  # each operator's latest file, Salt's included
 curl -sS 'http://127.0.0.1:8080/v1/stations/2600640_1199640_Swisscom%20BMAO/cells?limit=2'     # its cells, each with its file, date and row
 curl -sS 'http://127.0.0.1:8080/v1/cells/search?lat=46.948&lon=7.4474&radius=300&band=3600&limit=2'
@@ -120,9 +122,10 @@ curl -sS http://127.0.0.1:8080/readyz   # ok, or 503 when the database is down
 ```
 
 A wrong or unknown parameter answers 422, as does a tile outside zooms 6 to
-14 or its grid. `serve` only reads: its connections refuse every write.
-Before `ingest` loads an antenna file, the cells' answers are empty lists,
-with every operator `null`, and the tiles are empty.
+14 or its grid, and changes from a day before the first snapshot. `serve`
+only reads: its connections refuse every write. Before `ingest` loads an
+antenna file, the cells' answers are empty lists, with every operator `null`,
+and the tiles are empty.
 
 #### Website
 

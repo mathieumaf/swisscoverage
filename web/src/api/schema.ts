@@ -64,6 +64,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What changed between two days
+         * @description The sites that appeared, disappeared, moved or changed between two days, as one GeoJSON FeatureCollection, by label and position. Each day is one in Switzerland and stands for the last snapshot published that day or before, which the response names: OFCOM may publish none on a day, and `to` may be left out for the latest. Only the two snapshots are compared: a site that changed and changed back in between is not counted. OFCOM publishes no identifier, so a site is its label and its position. When a label leaves one position and arrives at another at most 100 m away, each the nearest to the other, the site is given as moved: most often, its published position was corrected by a metre or two. When two positions are equally near, nothing says which is the site's, and they are given as one that disappeared and one that appeared. A site that is no longer published is not always one that was taken down: the file does not say why. It is not paginated: the dataset bounds it.
+         */
+        get: operations["list-changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/changes/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of what changed between two days
+         * @description How many sites appeared, disappeared, moved or changed between two days, in all and for each operator. Every operator is listed, with zeros when none of its sites did. Each day is one in Switzerland and stands for the last snapshot published that day or before, which the response names: OFCOM may publish none on a day, and `to` may be left out for the latest. Only the two snapshots are compared: a site that changed and changed back in between is not counted. OFCOM publishes no identifier, so a site is its label and its position. When a label leaves one position and arrives at another at most 100 m away, each the nearest to the other, the site is given as moved: most often, its published position was corrected by a metre or two. When two positions are equally near, nothing says which is the site's, and they are given as one that disappeared and one that appeared.
+         */
+        get: operations["count-changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/snapshots": {
         parameters: {
             query?: never;
@@ -275,6 +315,79 @@ export interface components {
              * @description The day of the state of the data the file describes.
              */
             state: string;
+        };
+        ChangeCollection: {
+            /** @description The credit OFCOM's terms require. */
+            attribution: string;
+            features: components["schemas"]["ChangeFeature"][];
+            /** @description The earlier snapshot. */
+            from: components["schemas"]["Snapshot"];
+            /** @description The later snapshot. It is the earlier one when nothing was published in between. */
+            to: components["schemas"]["Snapshot"];
+            /** @enum {string} */
+            type: "FeatureCollection";
+        };
+        ChangeCounts: {
+            /** Format: int64 */
+            appeared: number;
+            /**
+             * Format: int64
+             * @description At the same position.
+             */
+            changed: number;
+            /** Format: int64 */
+            disappeared: number;
+            /**
+             * Format: int64
+             * @description Whether or not another value differs.
+             */
+            moved: number;
+            /**
+             * Format: int64
+             * @description How many of those that moved have another value that differs.
+             */
+            movedAndChanged: number;
+        };
+        ChangeFeature: {
+            geometry: components["schemas"]["PointGeometry"];
+            /** @description The station's identifier, as in the station's own response: in the later snapshot, for one that moved. */
+            id: string;
+            properties: components["schemas"]["ChangeProperties"];
+            /** @enum {string} */
+            type: "Feature";
+        };
+        ChangeProperties: {
+            /** @description What the later snapshot publishes. Absent for a site that disappeared. */
+            after?: components["schemas"]["State"];
+            /** @description What the earlier snapshot publishes. Absent for a site that appeared. */
+            before?: components["schemas"]["State"];
+            /**
+             * @description `appeared`: published in the later snapshot only. `disappeared`: published in the earlier one only. `moved`: published in both under the same label, at two positions close to each other, whether or not another value differs. `changed`: published in both at the same position, with different values.
+             * @enum {string}
+             */
+            change: "appeared" | "disappeared" | "moved" | "changed";
+            /** @description The values that differ between before and after. Empty for a site published in one snapshot only, and for one that only moved. */
+            differences: ("kind" | "powerClass" | "technologies" | "adaptive" | "permit" | "installationLimitValue")[];
+            /** @description Where a site that moved was. Absent for the others. */
+            movedFrom?: components["schemas"]["MovedFrom"];
+            /** @description The station label exactly as published. */
+            name: string;
+            /**
+             * @description Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.
+             * @enum {string}
+             */
+            operator: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+        };
+        ChangeSummary: {
+            /** @description The credit OFCOM's terms require. */
+            attribution: string;
+            /** @description The earlier snapshot. */
+            from: components["schemas"]["Snapshot"];
+            operators: components["schemas"]["OperatorChanges"][];
+            /** @description Every operator's together. */
+            stations: components["schemas"]["ChangeCounts"];
+            /** @description The later snapshot. It is the earlier one when nothing was published in between. */
+            to: components["schemas"]["Snapshot"];
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -504,6 +617,43 @@ export interface components {
              */
             state: string;
         } | null;
+        MovedFrom: {
+            /** @description Longitude and latitude in WGS84, in degrees, to 7 decimals. */
+            coordinates: number[];
+            /**
+             * Format: double
+             * @description How far the site moved, in metres on the LV95 grid.
+             */
+            distance: number;
+            /** @description The station's identifier in the earlier snapshot. Its own response holds its history until then. */
+            id: string;
+        };
+        OperatorChanges: {
+            /** Format: int64 */
+            appeared: number;
+            /**
+             * Format: int64
+             * @description At the same position.
+             */
+            changed: number;
+            /** Format: int64 */
+            disappeared: number;
+            /**
+             * Format: int64
+             * @description Whether or not another value differs.
+             */
+            moved: number;
+            /**
+             * Format: int64
+             * @description How many of those that moved have another value that differs.
+             */
+            movedAndChanged: number;
+            /**
+             * @description Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.
+             * @enum {string}
+             */
+            value: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+        };
         OperatorCount: {
             /** Format: int64 */
             stations: number;
@@ -686,6 +836,29 @@ export interface components {
              * @description How many snapshots there are, on every page.
              */
             total: number;
+        };
+        State: {
+            /** @description Whether at least part of the site runs adaptive antennas. Null when the file says something that is not recognised. */
+            adaptive: boolean | null;
+            /**
+             * Format: double
+             * @description The installation limit value, in V/m. Null when absent or left blank.
+             */
+            installationLimitValue: number | null;
+            /**
+             * @description The type of site: outdoor above 6 W ERP, outdoor up to 6 W ERP, indoor up to 6 W ERP, in a tunnel, temporary, or not published.
+             * @enum {string}
+             */
+            kind: "outdoor" | "outdoor_low_power" | "indoor" | "tunnel" | "temporary" | "unknown";
+            /** @description Null when OFCOM publishes no permit information. */
+            permit: components["schemas"]["Permit"];
+            /**
+             * @description The class of ERP90, the highest cumulated power radiated in a 90° sector, as OFCOM publishes it.
+             * @enum {string}
+             */
+            powerClass: "very_low" | "low" | "medium" | "high" | "unknown";
+            /** @description In generation order. Empty when the file lists none that is recognised. */
+            technologies: ("2G" | "3G" | "4G" | "5G")[];
         };
         StationCell: {
             /** @description Column S: whether the antenna is adaptive. */
@@ -1123,6 +1296,138 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.mapbox-vector-tile": unknown;
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-changes": {
+        parameters: {
+            query: {
+                /** @description The first day, as YYYY-MM-DD, from that of the first snapshot on. */
+                from: string;
+                /** @description The last day, as YYYY-MM-DD, not before from. The latest snapshot when left out. */
+                to?: string;
+            };
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/geo+json": components["schemas"]["ChangeCollection"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "count-changes": {
+        parameters: {
+            query: {
+                /** @description The first day, as YYYY-MM-DD, from that of the first snapshot on. */
+                from: string;
+                /** @description The last day, as YYYY-MM-DD, not before from. The latest snapshot when left out. */
+                to?: string;
+            };
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeSummary"];
                 };
             };
             /** @description Not modified: the response named by If-None-Match is still the current one. */

@@ -328,6 +328,35 @@ func (q *Queries) FindCellFiles(ctx context.Context, arg FindCellFilesParams) ([
 	return items, nil
 }
 
+const firstSnapshotDay = `-- name: FirstSnapshotDay :many
+SELECT (published_at AT TIME ZONE 'Europe/Zurich')::date AS day
+FROM snapshot
+ORDER BY published_at
+LIMIT 1
+`
+
+// The day, in Switzerland, of the first snapshot. No row before the first
+// import.
+func (q *Queries) FirstSnapshotDay(ctx context.Context) ([]pgtype.Date, error) {
+	rows, err := q.db.Query(ctx, firstSnapshotDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.Date
+	for rows.Next() {
+		var day pgtype.Date
+		if err := rows.Scan(&day); err != nil {
+			return nil, err
+		}
+		items = append(items, day)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getStation = `-- name: GetStation :many
 SELECT s.id, s.name, s.operator, s.code, s.east, s.north,
        ST_Y(s.position)::float8 AS latitude, ST_X(s.position)::float8 AS longitude,
@@ -670,6 +699,16 @@ WITH before AS (
       AND (st.valid_to IS NULL OR st.valid_to > $2)
 )
 SELECT s.name, s.operator, s.code, s.east, s.north,
+       ST_Y(s.position)::float8 AS latitude, ST_X(s.position)::float8 AS longitude,
+       s.first_seen,
+       b.kind AS before_kind, b.power_class AS before_power_class,
+       b.technologies AS before_technologies, b.adaptive AS before_adaptive,
+       b.permit_type AS before_permit_type, b.permit_date AS before_permit_date,
+       b.installation_limit_value AS before_installation_limit_value,
+       a.kind AS after_kind, a.power_class AS after_power_class,
+       a.technologies AS after_technologies, a.adaptive AS after_adaptive,
+       a.permit_type AS after_permit_type, a.permit_date AS after_permit_date,
+       a.installation_limit_value AS after_installation_limit_value,
        (CASE
             WHEN b.id IS NULL THEN 'appeared'
             WHEN a.id IS NULL THEN 'disappeared'
@@ -695,17 +734,35 @@ type ListChangesParams struct {
 }
 
 type ListChangesRow struct {
-	Name     string
-	Operator string
-	Code     string
-	East     float64
-	North    float64
-	Change   string
+	Name                         string
+	Operator                     string
+	Code                         string
+	East                         float64
+	North                        float64
+	Latitude                     float64
+	Longitude                    float64
+	FirstSeen                    time.Time
+	BeforeKind                   pgtype.Text
+	BeforePowerClass             pgtype.Text
+	BeforeTechnologies           []string
+	BeforeAdaptive               pgtype.Bool
+	BeforePermitType             pgtype.Text
+	BeforePermitDate             pgtype.Date
+	BeforeInstallationLimitValue pgtype.Float8
+	AfterKind                    pgtype.Text
+	AfterPowerClass              pgtype.Text
+	AfterTechnologies            []string
+	AfterAdaptive                pgtype.Bool
+	AfterPermitType              pgtype.Text
+	AfterPermitDate              pgtype.Date
+	AfterInstallationLimitValue  pgtype.Float8
+	Change                       string
 }
 
 // The sites that are not the same at two moments: published at one and not
 // at the other, or published at both with different values. A site that
-// changed and changed back in between is not listed.
+// changed and changed back in between is not listed. Each comes with what was
+// published of it at both; where it was not, those columns are null.
 func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]ListChangesRow, error) {
 	rows, err := q.db.Query(ctx, listChanges, arg.FromTime, arg.ToTime)
 	if err != nil {
@@ -721,6 +778,23 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Lis
 			&i.Code,
 			&i.East,
 			&i.North,
+			&i.Latitude,
+			&i.Longitude,
+			&i.FirstSeen,
+			&i.BeforeKind,
+			&i.BeforePowerClass,
+			&i.BeforeTechnologies,
+			&i.BeforeAdaptive,
+			&i.BeforePermitType,
+			&i.BeforePermitDate,
+			&i.BeforeInstallationLimitValue,
+			&i.AfterKind,
+			&i.AfterPowerClass,
+			&i.AfterTechnologies,
+			&i.AfterAdaptive,
+			&i.AfterPermitType,
+			&i.AfterPermitDate,
+			&i.AfterInstallationLimitValue,
 			&i.Change,
 		); err != nil {
 			return nil, err
@@ -1489,6 +1563,42 @@ func (q *Queries) SearchStationsInBox(ctx context.Context, arg SearchStationsInB
 			&i.CurrentStation.InstallationLimitValue,
 			&i.Total,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const snapshotOfDay = `-- name: SnapshotOfDay :many
+SELECT published_at, sha256, sites
+FROM snapshot
+WHERE (published_at AT TIME ZONE 'Europe/Zurich')::date <= $1::date
+ORDER BY published_at DESC
+LIMIT 1
+`
+
+type SnapshotOfDayRow struct {
+	PublishedAt time.Time
+	Sha256      string
+	Sites       int32
+}
+
+// The snapshot that held at the end of a day in Switzerland: the last one
+// published that day or before. No row when the first came later.
+func (q *Queries) SnapshotOfDay(ctx context.Context, day pgtype.Date) ([]SnapshotOfDayRow, error) {
+	rows, err := q.db.Query(ctx, snapshotOfDay, day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SnapshotOfDayRow
+	for rows.Next() {
+		var i SnapshotOfDayRow
+		if err := rows.Scan(&i.PublishedAt, &i.Sha256, &i.Sites); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

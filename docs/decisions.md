@@ -67,6 +67,7 @@ copy.
 | 49  | [Cells' tiles: a point per cell, then per position](#49-cells-tiles-a-point-per-cell-then-per-position)  | API      |
 | 50  | [The map draws a sector per direction](#50-the-map-draws-a-sector-per-direction)                         | Website  |
 | 51  | [A theme the visitor picks, and a dark base map](#51-a-theme-the-visitor-picks-and-a-dark-base-map)      | Website  |
+| 52  | [Changes between two days, moves recognised](#52-changes-between-two-days-moves-recognised)              | API      |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -179,6 +180,9 @@ image. The website is a second image.
   moved by one or two metres. Revisited 7 Dec 2026 and kept: cells match by
   code within 100 m
   ([decision 43](#43-a-cell-finds-its-site-by-code-then-by-position)).
+- **In the list of changes**, a move is recognised when read
+  ([decision 52](#52-changes-between-two-days-moves-recognised)); what is
+  stored stays as it is. (Added 22 Dec 2026.)
 - **Revisit when:** the archive shows how often sites move.
 
 ### 12. One payload of stations, vector tiles later
@@ -989,3 +993,37 @@ reloading, and the view stays.
 - **Revisit when:** OpenFreeMap reworks the Dark style (the retouch names
   its layers: one renamed keeps its own colours), or the base map is
   self-hosted ([decision 25](#25-openfreemap-liberty-as-the-base-map)).
+
+### 52. Changes between two days, moves recognised
+
+_22 Dec 2026._ `GET /v1/changes` gives every site that differs between two
+days, as GeoJSON, with what was published before and after;
+`GET /v1/changes/counts` gives the totals, per operator too. A day is one in
+Switzerland and stands for the last snapshot published that day or before.
+Only the two snapshots are compared.
+
+A site that left one position and one that arrived at another are given as one
+that **moved** when they have the same label, are at most 100 m apart on the
+LV95 grid, and are each the nearest of the other's candidates. When two are
+equally near, both stay as they are: the file does not say which it is.
+
+- **Why moves:** a site is its label and its position
+  ([decision 11](#11-a-site-is-its-label-and-its-position)), so a corrected
+  position reads as a removal and an addition. From 23 Nov to 21 Dec 2026,
+  2,922 sites disappeared and 3,033 appeared; 2,756 of each are moves, half
+  of them by 1 m, nearly all on 1 Dec. That leaves 166 and 277. A map without
+  moves would show thousands of deployments that never happened.
+- **Why 100 m:** the distance of
+  [decision 43](#43-a-cell-finds-its-site-by-code-then-by-position). The
+  choice weighs little: 50 m gives 2,754 moves, 200 m gives 2,758.
+- **When read, not stored:** the periods stay what the file said, and the rule
+  can change without rebuilding the database.
+- **Sites only:** cells have no periods
+  ([decision 46](#46-a-files-cells-are-kept-whole-without-periods)).
+- **Not paginated:** the map needs them all, and the dataset bounds them. That
+  month is 2 MB, 200 KB gzipped, in 0.25 s on a laptop, half the time of
+  every station.
+- **Instead of:** every change along the way, which counts a site that left
+  and came back twice; days in UTC, which in summer would put a file
+  published at 22:01 UTC, as OFCOM's are, a day before the site's dates.
+- **Revisit when:** a response takes longer than the list of stations.

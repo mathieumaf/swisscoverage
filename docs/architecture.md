@@ -149,6 +149,8 @@ openapi.json           the API contract, generated and committed
 | `GET /v1/stations/{id}`           | One station and its history.                                                                                        |
 | `GET /v1/stations/counts`         | Counts per operator, kind, power class and technology.                                                              |
 | `GET /v1/snapshots`               | The snapshots loaded, newest first.                                                                                 |
+| `GET /v1/changes`                 | The sites that appeared, disappeared, moved or changed between two days, one GeoJSON collection. Not paginated.     |
+| `GET /v1/changes/counts`          | How many did, in all and per operator.                                                                              |
 | `GET /v1/stations/{id}/cells`     | A station's cells, each with its file, row and distance to the station.                                             |
 | `GET /v1/cells/search`            | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
 | `GET /v1/cells/files`             | The antenna files loaded, by operator, latest state first.                                                          |
@@ -170,7 +172,10 @@ openapi.json           the API contract, generated and committed
   A list is written once, with commas. Errors are `application/problem+json`
   and reveal nothing internal.
 - **Bounded:** lists take `limit` (at most 1,000) and `offset`, and give the
-  total, except every current station at once, which the dataset bounds.
+  total, except every current station at once and the changes between two days,
+  which the dataset bounds.
+- **Days** are days in Switzerland, and stand for the last snapshot published
+  that day or before ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
 - **Cached:** ETag from the body, `max-age=300`, 304 on revalidation, errors
   never cached ([decision 23](decisions.md)). Gzip, and CORS for any origin,
   `If-None-Match` included.
