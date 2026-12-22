@@ -18,8 +18,9 @@ interface Props {
   locale: Locale;
   // The search results cover the sheet, which stays mounted.
   hidden: boolean;
-  // The sheet stands pulled up at that height, in pixels.
-  onExpand: (height: number) => void;
+  // The sheet stands pulled up at that height, in pixels. Returns what
+  // cancels its effect, once the sheet no longer stands so.
+  onExpand: (height: number) => (() => void) | undefined;
   children: ReactNode;
 }
 
@@ -102,9 +103,7 @@ export function PhoneSheet({ locale, hidden, onExpand, children }: Props) {
 
   // Again when the cells arrive and it grows.
   useEffect(() => {
-    if (expanded) {
-      onExpand(full);
-    }
+    return expanded ? onExpand(full) : undefined;
   }, [expanded, full, onExpand]);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {

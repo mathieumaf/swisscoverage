@@ -35,8 +35,8 @@ interface Props {
   // stations at one place. `detailKey` changes with it.
   detail: ReactNode;
   detailKey: string | undefined;
-  // On a phone, the sheet of a station was pulled up to that height.
-  onExpand: (height: number) => void;
+  // On a phone, the sheet stands pulled up at that height (PhoneSheet).
+  onExpand: (height: number) => (() => void) | undefined;
 }
 
 // How many stations the search lists at most.

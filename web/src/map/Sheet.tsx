@@ -48,7 +48,7 @@ export function Sheet({
   return (
     <section
       ref={section}
-      className="px-5 pt-4 pb-5 phone:pt-0 phone:pb-3.5"
+      className="px-5 pt-4 pb-5 phone:pt-0 phone:pb-[14px]"
       aria-labelledby={titleId}
     >
       <div data-rest>

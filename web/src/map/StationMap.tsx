@@ -1169,14 +1169,24 @@ export default function StationMap({ locale, apiUrl }: Props) {
   }, []);
 
   // The sheet pulled up: the open station stays in sight, with the direction
-  // chosen on its rose.
+  // chosen on its rose. A flight to a station found ends first.
   const revealOpen = useCallback(
     (sheet: number) => {
+      const instance = map.current;
       const point =
         openId === undefined ? undefined : stationPoints.current.get(openId);
-      if (map.current && point) {
-        reveal(map.current, point, sheet, false);
+      if (!instance || !point) {
+        return undefined;
       }
+      const show = () => reveal(instance, point, sheet, false);
+      if (!instance.isMoving()) {
+        show();
+        return undefined;
+      }
+      instance.once("moveend", show);
+      return () => {
+        instance.off("moveend", show);
+      };
     },
     [openId],
   );
@@ -1288,6 +1298,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
         <CellsLegend
           locale={locale}
           view={legendView(locale, cellFiles, tilesFailed, zoom, filters)}
+          sheetOpen={selected.length > 0}
         />
       )}
       {/* After the legend, at the same level: their menus open over it. */}

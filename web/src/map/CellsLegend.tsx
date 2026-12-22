@@ -1,12 +1,15 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
 import type { LegendView } from "./legendView";
+import { isPhone } from "./phone";
 import { mutedText, operatorColors } from "./stations";
 
 interface Props {
   locale: Locale;
   view: LegendView;
+  // Whether a station, or a list of them, is open.
+  sheetOpen: boolean;
 }
 
 // A direction, as the map draws it from zoom 12: a sector, in an operator's
@@ -86,10 +89,17 @@ function Dot({ color }: { color: string }) {
 // a large screen it stops above the count of the stations and the credits,
 // and scrolls when longer. On a phone it stands at the bottom right, above
 // the control and the sheet at rest, and unfolds over the control.
-export function CellsLegend({ locale, view }: Props) {
+export function CellsLegend({ locale, view, sheetOpen }: Props) {
   const t = translator(locale);
   const [open, setOpen] = useState(false);
   const bodyId = useId();
+  // On a phone, the legend stands above the sheet: unfolded, it would rise
+  // over the station just opened.
+  useEffect(() => {
+    if (sheetOpen && isPhone()) {
+      setOpen(false);
+    }
+  }, [sheetOpen]);
   const line = "flex items-center gap-2";
 
   // Folded, a button the size of the map's controls: a sector, and the
