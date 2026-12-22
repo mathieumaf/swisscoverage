@@ -6,7 +6,7 @@ English.
 
 ## Setup
 
-Needs Go (see `backend/go.mod`), Docker and [Bun](https://bun.sh) 1.4.5.
+Needs Go (see `backend/go.mod`), Docker and [Bun](https://bun.sh) 1.5.0.
 
 ```sh
 git clone https://github.com/mathieumaf/swisscoverage.git
