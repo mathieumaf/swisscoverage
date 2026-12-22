@@ -2,6 +2,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,6 +11,8 @@ import { createPortal } from "react-dom";
 import type { Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
 import { searchStations } from "./filters";
+import { PhoneSheet } from "./PhoneSheet";
+import { isPhone } from "./phone";
 import { type Place, placeAttribution } from "./places";
 import {
   lv95Of,
@@ -32,6 +35,8 @@ interface Props {
   // stations at one place. `detailKey` changes with it.
   detail: ReactNode;
   detailKey: string | undefined;
+  // On a phone, the sheet stands pulled up at that height (PhoneSheet).
+  onExpand: (height: number) => (() => void) | undefined;
 }
 
 // How many stations the search lists at most.
@@ -41,7 +46,8 @@ const searchLimit = 8;
 // title, the date of the data and OFCOM's credit, shown without JavaScript.
 // This fills it: the search at its top, and below it the results, a station
 // or the stations at one place, in place of the home. The panel stands at the
-// left of a large screen and at the bottom of a phone.
+// left of a large screen. On a phone it comes apart: the search at the top,
+// the results over the whole screen, a sheet at the bottom.
 export function MapPanel({
   locale,
   stations,
@@ -50,6 +56,7 @@ export function MapPanel({
   onClearPlace,
   detail,
   detailKey,
+  onExpand,
 }: Props) {
   const t = translator(locale);
   const [query, setQuery] = useState("");
@@ -80,10 +87,15 @@ export function MapPanel({
     view: document.getElementById("map-panel-view"),
   }));
 
-  // The page's home shows only while the panel has nothing else to show.
-  useEffect(() => {
+  // The page's home shows only while the panel has nothing else to show. Set
+  // before the sheet takes focus, which a hidden one cannot. On a phone, the
+  // results and the sheet at rest each start at their top.
+  useLayoutEffect(() => {
     if (targets.panel) {
       targets.panel.dataset.view = view;
+    }
+    if (isPhone()) {
+      targets.view?.scrollTo({ top: 0 });
     }
   }, [targets, view]);
 
@@ -121,13 +133,37 @@ export function MapPanel({
         <label htmlFor={searchId} className="sr-only">
           {t("search.label")}
         </label>
-        <div className="flex h-12 items-center gap-2.5 rounded-2xl bg-field pr-1.5 pl-4">
+        <div className="flex h-12 items-center gap-2.5 rounded-2xl bg-field pr-1.5 pl-4 phone:bg-transparent phone:p-0">
+          {searched && (
+            <button
+              type="button"
+              className="hidden size-10 flex-none cursor-pointer place-items-center phone:grid"
+              aria-label={t("search.close")}
+              onClick={() => setShowResults(false)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                aria-hidden="true"
+              >
+                <path
+                  d="M15 6l-6 6 6 6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          )}
           <svg
             viewBox="0 0 24 24"
             width="18"
             height="18"
             aria-hidden="true"
-            className="flex-none text-muted"
+            className={`flex-none text-muted phone:order-last ${query === "" ? "" : "phone:hidden"}`}
           >
             <circle
               cx="11"
@@ -148,7 +184,7 @@ export function MapPanel({
             ref={input}
             id={searchId}
             type="search"
-            className="h-full min-w-0 flex-1 bg-transparent text-[1rem] text-foreground outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+            className="h-full min-w-0 flex-1 bg-transparent text-[1rem] text-ellipsis text-foreground outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
             placeholder={t("search.placeholder")}
             value={query}
             onChange={(event) => {
@@ -317,7 +353,16 @@ export function MapPanel({
       {createPortal(
         <>
           {view === "search" && results}
-          <div hidden={view !== "detail"}>{detail}</div>
+          {detailKey && (
+            <PhoneSheet
+              key={detailKey}
+              locale={locale}
+              hidden={view !== "detail"}
+              onExpand={onExpand}
+            >
+              {detail}
+            </PhoneSheet>
+          )}
         </>,
         targets.view,
       )}

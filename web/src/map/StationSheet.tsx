@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { browserTimeoutMs, createApiClient } from "../api/client";
 import { formatDate, type Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
-import { cellLimit, cellsView, type StationCellList } from "./cells";
+import { cellCount, cellLimit, cellsView, type StationCellList } from "./cells";
 import { describePeriod, periodFields, positionText } from "./describe";
 import { Sheet } from "./Sheet";
 import { StationCells } from "./StationCells";
@@ -102,6 +102,10 @@ export function StationSheet({
   const current = station?.periods[0];
   const text = current && describePeriod(locale, current);
   const position = station && positionText(station);
+  const view =
+    station && cells !== undefined
+      ? cellsView(locale, station, cells ?? undefined)
+      : undefined;
 
   return (
     <Sheet
@@ -130,44 +134,51 @@ export function StationSheet({
                 {technology}
               </li>
             ))}
+            {/* On a phone at rest, the only sign of the cells below. */}
+            {view?.type === "cells" && (
+              <li className="hidden rounded-lg bg-field px-2 py-0.5 phone:block">
+                {cellCount(locale, view.total)}
+              </li>
+            )}
           </ul>
         )
       }
       back={back}
       closeLabel={t("sheet.close")}
       onClose={onClose}
-    >
-      {state.status === "loading" && (
-        <p role="status" className="mt-4 text-muted">
-          {t("sheet.loading")}
-        </p>
-      )}
-      {state.status === "error" && (
-        <p role="alert" className="mt-4">
-          {t("sheet.error")}
-        </p>
-      )}
-
-      {station && current && text && position && (
+      summary={
         <>
-          <Actions
-            locale={locale}
-            pagePath={stationPath(locale, station.id)}
-            title={station.name}
-          />
-          {!station.published && (
-            <p className="mt-4 rounded-2xl bg-notice px-4 py-3 text-[0.875rem] font-semibold text-notice-foreground">
+          {state.status === "loading" && (
+            <p role="status" className="mt-4 text-muted">
+              {t("sheet.loading")}
+            </p>
+          )}
+          {state.status === "error" && (
+            <p role="alert" className="mt-4">
+              {t("sheet.error")}
+            </p>
+          )}
+          {station && current && (
+            <Actions
+              locale={locale}
+              pagePath={stationPath(locale, station.id)}
+              title={station.name}
+            />
+          )}
+          {station && !station.published && (
+            <p className="mt-4 w-full rounded-2xl bg-notice px-4 py-3 text-[0.875rem] font-semibold text-notice-foreground">
               {t("sheet.notPublished")}
             </p>
           )}
+        </>
+      }
+    >
+      {station && current && text && position && (
+        <>
           <StationCells
             locale={locale}
             operator={station.operator}
-            view={
-              cells === undefined
-                ? undefined
-                : cellsView(locale, station, cells ?? undefined)
-            }
+            view={view}
             pagePath={stationPath(locale, station.id)}
             direction={direction}
             onDirection={onDirection}
@@ -214,7 +225,7 @@ function Actions({
   const t = translator(locale);
   const [copied, setCopied] = useState(false);
   const action =
-    "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[0.75rem] font-bold no-underline";
+    "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl text-[0.75rem] font-bold no-underline phone:min-h-11 phone:flex-row phone:gap-1.5 phone:px-3.5 phone:text-[0.875rem]";
 
   async function share() {
     const url = new URL(pagePath, window.location.origin).href;
@@ -232,7 +243,7 @@ function Actions({
 
   return (
     <>
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 phone:mt-2.5 phone:flex">
         <a
           className={`${action} bg-accent text-accent-foreground`}
           href={pagePath}
@@ -254,7 +265,10 @@ function Actions({
         {copied ? t("sheet.copied") : ""}
       </p>
       {copied && (
-        <p className={`mt-2 text-center ${mutedText}`} aria-hidden="true">
+        <p
+          className={`mt-2 w-full text-center ${mutedText}`}
+          aria-hidden="true"
+        >
           {t("sheet.copied")}
         </p>
       )}
