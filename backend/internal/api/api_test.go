@@ -460,6 +460,10 @@ func (brokenData) SnapshotPage(context.Context, store.Page) (store.SnapshotPage,
 	return store.SnapshotPage{}, errBroken
 }
 
+func (brokenData) Compare(context.Context, time.Time, *time.Time) (store.Comparison, error) {
+	return store.Comparison{}, errBroken
+}
+
 func (brokenData) StationCells(context.Context, store.Site, store.Page) (store.LinkedCells, bool, error) {
 	return store.LinkedCells{}, false, errBroken
 }
@@ -507,6 +511,8 @@ func TestInternalErrors(t *testing.T) {
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO",
 		"/v1/stations/counts",
 		"/v1/snapshots",
+		"/v1/changes?from=2026-11-23",
+		"/v1/changes/counts?from=2026-11-23",
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO/cells",
 		"/v1/cells/search?lat=46.9&lon=7.4",
 		"/v1/cells/files",
@@ -535,7 +541,7 @@ func TestInternalErrors(t *testing.T) {
 	}
 
 	logged := log.String()
-	if got := strings.Count(logged, "level=ERROR"); got != 9 {
+	if got := strings.Count(logged, "level=ERROR"); got != 11 {
 		t.Errorf("got %d errors logged, want one per request:\n%s", got, logged)
 	}
 	if !strings.Contains(logged, "hunter2@db.internal") {
@@ -764,6 +770,7 @@ func TestBeforeTheFirstImport(t *testing.T) {
 	f := newAPI(t)
 	for _, path := range []string{
 		"/v1/stations", "/v1/stations/counts", "/v1/stations/search?lat=46.9&lon=7.4",
+		"/v1/changes?from=2026-11-23", "/v1/changes/counts?from=2026-11-23",
 	} {
 		response, body := f.get(path)
 		if response.StatusCode != http.StatusServiceUnavailable {

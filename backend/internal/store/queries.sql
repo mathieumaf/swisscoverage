@@ -81,7 +81,8 @@ WHERE NOT EXISTS (
 -- name: ListChanges :many
 -- The sites that are not the same at two moments: published at one and not
 -- at the other, or published at both with different values. A site that
--- changed and changed back in between is not listed.
+-- changed and changed back in between is not listed. Each comes with what was
+-- published of it at both; where it was not, those columns are null.
 WITH before AS (
     SELECT st.*
     FROM station_state st
@@ -94,6 +95,16 @@ WITH before AS (
       AND (st.valid_to IS NULL OR st.valid_to > @to_time)
 )
 SELECT s.name, s.operator, s.code, s.east, s.north,
+       ST_Y(s.position)::float8 AS latitude, ST_X(s.position)::float8 AS longitude,
+       s.first_seen,
+       b.kind AS before_kind, b.power_class AS before_power_class,
+       b.technologies AS before_technologies, b.adaptive AS before_adaptive,
+       b.permit_type AS before_permit_type, b.permit_date AS before_permit_date,
+       b.installation_limit_value AS before_installation_limit_value,
+       a.kind AS after_kind, a.power_class AS after_power_class,
+       a.technologies AS after_technologies, a.adaptive AS after_adaptive,
+       a.permit_type AS after_permit_type, a.permit_date AS after_permit_date,
+       a.installation_limit_value AS after_installation_limit_value,
        (CASE
             WHEN b.id IS NULL THEN 'appeared'
             WHEN a.id IS NULL THEN 'disappeared'
@@ -129,6 +140,23 @@ SELECT published_at, sha256, sites, count(*) OVER () AS total
 FROM snapshot
 ORDER BY published_at DESC
 LIMIT @row_limit OFFSET @row_offset;
+
+-- name: SnapshotOfDay :many
+-- The snapshot that held at the end of a day in Switzerland: the last one
+-- published that day or before. No row when the first came later.
+SELECT published_at, sha256, sites
+FROM snapshot
+WHERE (published_at AT TIME ZONE 'Europe/Zurich')::date <= @day::date
+ORDER BY published_at DESC
+LIMIT 1;
+
+-- name: FirstSnapshotDay :many
+-- The day, in Switzerland, of the first snapshot. No row before the first
+-- import.
+SELECT (published_at AT TIME ZONE 'Europe/Zurich')::date AS day
+FROM snapshot
+ORDER BY published_at
+LIMIT 1;
 
 -- name: ListCurrentStations :many
 -- Every site the latest snapshot shows, with what it shows of it.

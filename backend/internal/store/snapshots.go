@@ -251,53 +251,6 @@ func incomingRows(stations []ofcom.MobileStation) ([]query.CopyIncomingStationsP
 	return rows, duplicates, nil
 }
 
-// ChangeKind says how a site differs between two moments.
-type ChangeKind string
-
-const (
-	// Appeared: published at the later moment and not at the earlier one.
-	Appeared ChangeKind = "appeared"
-	// Disappeared: published at the earlier moment and not at the later one.
-	Disappeared ChangeKind = "disappeared"
-	// Changed: published at both, with different values.
-	Changed ChangeKind = "changed"
-)
-
-// Change is one site that is not the same at two moments.
-type Change struct {
-	Name     string
-	Operator ofcom.Operator
-	Code     string
-	LV95     ofcom.LV95
-	Kind     ChangeKind
-}
-
-// Changes returns the sites that differ between what was published at from
-// and what was published at to, ordered by label and position. What was
-// published at a moment is the latest snapshot loaded up to then. A site that
-// changed and changed back in between is not listed.
-func (s *Store) Changes(ctx context.Context, from, to time.Time) ([]Change, error) {
-	return listChanges(ctx, query.New(s.pool), from, to)
-}
-
-func listChanges(ctx context.Context, queries *query.Queries, from, to time.Time) ([]Change, error) {
-	rows, err := queries.ListChanges(ctx, query.ListChangesParams{FromTime: from, ToTime: to})
-	if err != nil {
-		return nil, fmt.Errorf("comparing the two moments: %w", err)
-	}
-	changes := make([]Change, 0, len(rows))
-	for _, row := range rows {
-		changes = append(changes, Change{
-			Name:     row.Name,
-			Operator: ofcom.Operator(row.Operator),
-			Code:     row.Code,
-			LV95:     ofcom.LV95{East: row.East, North: row.North},
-			Kind:     ChangeKind(row.Change),
-		})
-	}
-	return changes, nil
-}
-
 func formatTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339Nano)
 }

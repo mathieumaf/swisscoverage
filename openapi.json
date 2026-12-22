@@ -191,6 +191,212 @@
         ],
         "type": "object"
       },
+      "ChangeCollection": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credit OFCOM's terms require.",
+            "type": "string"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeFeature"
+            },
+            "type": "array"
+          },
+          "from": {
+            "$ref": "#/components/schemas/Snapshot",
+            "description": "The earlier snapshot."
+          },
+          "to": {
+            "$ref": "#/components/schemas/Snapshot",
+            "description": "The later snapshot. It is the earlier one when nothing was published in between."
+          },
+          "type": {
+            "enum": [
+              "FeatureCollection"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "attribution",
+          "from",
+          "to",
+          "features"
+        ],
+        "type": "object"
+      },
+      "ChangeCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "appeared": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "description": "At the same position.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "disappeared": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "moved": {
+            "description": "Whether or not another value differs.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "movedAndChanged": {
+            "description": "How many of those that moved have another value that differs.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appeared",
+          "disappeared",
+          "moved",
+          "movedAndChanged",
+          "changed"
+        ],
+        "type": "object"
+      },
+      "ChangeFeature": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry": {
+            "$ref": "#/components/schemas/PointGeometry"
+          },
+          "id": {
+            "description": "The station's identifier, as in the station's own response: in the later snapshot, for one that moved.",
+            "type": "string"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/ChangeProperties"
+          },
+          "type": {
+            "enum": [
+              "Feature"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "type": "object"
+      },
+      "ChangeProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/State",
+            "description": "What the later snapshot publishes. Absent for a site that disappeared."
+          },
+          "before": {
+            "$ref": "#/components/schemas/State",
+            "description": "What the earlier snapshot publishes. Absent for a site that appeared."
+          },
+          "change": {
+            "description": "`appeared`: published in the later snapshot only. `disappeared`: published in the earlier one only. `moved`: published in both under the same label, at two positions close to each other, whether or not another value differs. `changed`: published in both at the same position, with different values.",
+            "enum": [
+              "appeared",
+              "disappeared",
+              "moved",
+              "changed"
+            ],
+            "type": "string"
+          },
+          "differences": {
+            "description": "The values that differ between before and after. Empty for a site published in one snapshot only, and for one that only moved.",
+            "items": {
+              "description": "A value published about a site, named as in its state.",
+              "enum": [
+                "kind",
+                "powerClass",
+                "technologies",
+                "adaptive",
+                "permit",
+                "installationLimitValue"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "movedFrom": {
+            "$ref": "#/components/schemas/MovedFrom",
+            "description": "Where a site that moved was. Absent for the others."
+          },
+          "name": {
+            "description": "The station label exactly as published.",
+            "type": "string"
+          },
+          "operator": {
+            "description": "Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.",
+            "enum": [
+              "swisscom",
+              "sunrise",
+              "salt",
+              "sbb",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "operator",
+          "change",
+          "differences"
+        ],
+        "type": "object"
+      },
+      "ChangeSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credit OFCOM's terms require.",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/Snapshot",
+            "description": "The earlier snapshot."
+          },
+          "operators": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorChanges"
+            },
+            "type": "array"
+          },
+          "stations": {
+            "$ref": "#/components/schemas/ChangeCounts",
+            "description": "Every operator's together."
+          },
+          "to": {
+            "$ref": "#/components/schemas/Snapshot",
+            "description": "The later snapshot. It is the earlier one when nothing was published in between."
+          }
+        },
+        "required": [
+          "attribution",
+          "from",
+          "to",
+          "stations",
+          "operators"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -675,6 +881,90 @@
           "null"
         ]
       },
+      "MovedFrom": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates": {
+            "description": "Longitude and latitude in WGS84, in degrees, to 7 decimals.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "distance": {
+            "description": "How far the site moved, in metres on the LV95 grid.",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "id": {
+            "description": "The station's identifier in the earlier snapshot. Its own response holds its history until then.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "coordinates",
+          "distance"
+        ],
+        "type": "object"
+      },
+      "OperatorChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "appeared": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "description": "At the same position.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "disappeared": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "moved": {
+            "description": "Whether or not another value differs.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "movedAndChanged": {
+            "description": "How many of those that moved have another value that differs.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "value": {
+            "description": "Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.",
+            "enum": [
+              "swisscom",
+              "sunrise",
+              "salt",
+              "sbb",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "appeared",
+          "disappeared",
+          "moved",
+          "movedAndChanged",
+          "changed"
+        ],
+        "type": "object"
+      },
       "OperatorCount": {
         "additionalProperties": false,
         "properties": {
@@ -1130,6 +1420,76 @@
           "total",
           "limit",
           "offset"
+        ],
+        "type": "object"
+      },
+      "State": {
+        "additionalProperties": false,
+        "properties": {
+          "adaptive": {
+            "description": "Whether at least part of the site runs adaptive antennas. Null when the file says something that is not recognised.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "installationLimitValue": {
+            "description": "The installation limit value, in V/m. Null when absent or left blank.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "The type of site: outdoor above 6 W ERP, outdoor up to 6 W ERP, indoor up to 6 W ERP, in a tunnel, temporary, or not published.",
+            "enum": [
+              "outdoor",
+              "outdoor_low_power",
+              "indoor",
+              "tunnel",
+              "temporary",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "permit": {
+            "$ref": "#/components/schemas/Permit",
+            "description": "Null when OFCOM publishes no permit information."
+          },
+          "powerClass": {
+            "description": "The class of ERP90, the highest cumulated power radiated in a 90° sector, as OFCOM publishes it.",
+            "enum": [
+              "very_low",
+              "low",
+              "medium",
+              "high",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "technologies": {
+            "description": "In generation order. Empty when the file lists none that is recognised.",
+            "items": {
+              "description": "A mobile network generation.",
+              "enum": [
+                "2G",
+                "3G",
+                "4G",
+                "5G"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "powerClass",
+          "technologies",
+          "adaptive",
+          "permit",
+          "installationLimitValue"
         ],
         "type": "object"
       },
@@ -2275,6 +2635,222 @@
         "summary": "The cells as a vector tile",
         "tags": [
           "Cells"
+        ]
+      }
+    },
+    "/v1/changes": {
+      "get": {
+        "description": "The sites that appeared, disappeared, moved or changed between two days, as one GeoJSON FeatureCollection, by label and position. Each day is one in Switzerland and stands for the last snapshot published that day or before, which the response names: OFCOM may publish none on a day, and `to` may be left out for the latest. Only the two snapshots are compared: a site that changed and changed back in between is not counted. OFCOM publishes no identifier, so a site is its label and its position. When a label leaves one position and arrives at another at most 100 m away, each the nearest to the other, the site is given as moved: most often, its published position was corrected by a metre or two. When two positions are equally near, nothing says which is the site's, and they are given as one that disappeared and one that appeared. A site that is no longer published is not always one that was taken down: the file does not say why. It is not paginated: the dataset bounds it.",
+        "operationId": "list-changes",
+        "parameters": [
+          {
+            "description": "The first day, as YYYY-MM-DD, from that of the first snapshot on.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day, as YYYY-MM-DD, from that of the first snapshot on.",
+              "examples": [
+                "2026-11-23"
+              ],
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, as YYYY-MM-DD, not before from. The latest snapshot when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day, as YYYY-MM-DD, not before from. The latest snapshot when left out.",
+              "examples": [
+                "2026-12-21"
+              ],
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeCollection"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "What changed between two days",
+        "tags": [
+          "Changes"
+        ]
+      }
+    },
+    "/v1/changes/counts": {
+      "get": {
+        "description": "How many sites appeared, disappeared, moved or changed between two days, in all and for each operator. Every operator is listed, with zeros when none of its sites did. Each day is one in Switzerland and stands for the last snapshot published that day or before, which the response names: OFCOM may publish none on a day, and `to` may be left out for the latest. Only the two snapshots are compared: a site that changed and changed back in between is not counted. OFCOM publishes no identifier, so a site is its label and its position. When a label leaves one position and arrives at another at most 100 m away, each the nearest to the other, the site is given as moved: most often, its published position was corrected by a metre or two. When two positions are equally near, nothing says which is the site's, and they are given as one that disappeared and one that appeared.",
+        "operationId": "count-changes",
+        "parameters": [
+          {
+            "description": "The first day, as YYYY-MM-DD, from that of the first snapshot on.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day, as YYYY-MM-DD, from that of the first snapshot on.",
+              "examples": [
+                "2026-11-23"
+              ],
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, as YYYY-MM-DD, not before from. The latest snapshot when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day, as YYYY-MM-DD, not before from. The latest snapshot when left out.",
+              "examples": [
+                "2026-12-21"
+              ],
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSummary"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of what changed between two days",
+        "tags": [
+          "Changes"
         ]
       }
     },

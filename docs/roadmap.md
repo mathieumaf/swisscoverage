@@ -77,6 +77,9 @@ page.
 
 - **Adds:** endpoints for what was added, removed or changed between two
   dates; the deployment map on the website.
+- **So far:** the endpoints, `GET /v1/changes` and `GET /v1/changes/counts`
+  ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
+  The map on the website is left.
 - **Done when:** the site shows, for any period since the archive started,
   the sites that appeared, disappeared or changed.
 

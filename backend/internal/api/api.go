@@ -82,6 +82,7 @@ type Data interface {
 	History(ctx context.Context, site store.Site, page store.Page) (store.History, bool, error)
 	Counts(ctx context.Context) (store.Counts, error)
 	SnapshotPage(ctx context.Context, page store.Page) (store.SnapshotPage, error)
+	Compare(ctx context.Context, from time.Time, to *time.Time) (store.Comparison, error)
 	StationCells(ctx context.Context, site store.Site, page store.Page) (store.LinkedCells, bool, error)
 	SearchCells(ctx context.Context, search store.CellSearch) (store.LinkedCells, error)
 	CellFilePage(ctx context.Context, page store.Page) (store.CellFilePage, error)
@@ -187,6 +188,7 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, h.listSnapshots)
 
+	registerChanges(humaAPI, h)
 	registerCells(humaAPI, h)
 	registerTiles(humaAPI, h)
 
@@ -552,11 +554,9 @@ func (h handlers) listStations(ctx context.Context, _ *struct{}) (*listStationsO
 	for _, station := range published.Stations {
 		state := stateOf(station.State)
 		collection.Features = append(collection.Features, StationFeature{
-			Type: "Feature",
-			ID:   ID(station.Site),
-			Geometry: PointGeometry{Type: "Point", Coordinates: []float64{
-				roundDegrees(station.Position.Longitude), roundDegrees(station.Position.Latitude),
-			}},
+			Type:     "Feature",
+			ID:       ID(station.Site),
+			Geometry: PointGeometry{Type: "Point", Coordinates: coordinatesOf(station.Position)},
 			Properties: StationProperties{
 				Name:         station.Name,
 				Operator:     Operator(station.Operator),
