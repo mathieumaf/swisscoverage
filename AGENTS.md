@@ -26,7 +26,7 @@ Everything in the repository and on GitHub is written in English.
 
 ## Proof
 
-Needs the Go of `backend/go.mod`, Bun 1.4.5 and Docker. Run
+Needs the Go of `backend/go.mod`, Bun 1.5.0 and Docker. Run
 `bun install --frozen-lockfile` at the root and in `web/`, then start the local
 database (it holds nothing that cannot be reloaded):
 

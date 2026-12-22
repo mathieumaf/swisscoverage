@@ -51,7 +51,7 @@ Source of the antenna data: Federal Office of Communications OFCOM.
 
 ## Run it locally
 
-Needs Go (see `backend/go.mod`), Docker and [Bun](https://bun.sh) 1.4.5.
+Needs Go (see `backend/go.mod`), Docker and [Bun](https://bun.sh) 1.5.0.
 
 ```sh
 docker compose -f deploy/compose.yaml up -d --wait     # the database
