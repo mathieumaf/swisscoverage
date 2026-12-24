@@ -164,14 +164,14 @@ describe("the page of what changed", () => {
     );
   });
 
-  test("compares the days of its address, and counts the operators kept", async () => {
+  test("compares the days of its address, for every operator until scripts run", async () => {
     const { html } = await page(
       "/en/changes?from=2026-12-01&to=2026-12-24&operator=salt",
     );
     expect(received.at(-1)).toBe(
       "/v1/changes/counts?from=2026-12-01&to=2026-12-24",
     );
-    expect(totals(html)[0]).toBe("Appeared 132");
+    expect(totals(html)[0]).toBe("Appeared 239");
     expect(html).toContain('value="2026-12-01"');
     expect(html).toContain('min="2026-11-23"');
   });

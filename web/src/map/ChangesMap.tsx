@@ -328,6 +328,13 @@ export default function ChangesMap({
   useEffect(() => {
     const instance = map.current;
     if (ready && instance && target) {
+      // On a small screen the map may have scrolled out of sight, above the
+      // list; on a large one it stays beside it.
+      const { top, height } = instance.getContainer().getBoundingClientRect();
+      const middle = (top + height / 2) / window.innerHeight;
+      if (middle < 0.15 || middle > 0.85) {
+        instance.getContainer().scrollIntoView({ block: "center" });
+      }
       instance.easeTo({
         center: target.coordinates,
         zoom: Math.max(instance.getZoom(), siteZoom),

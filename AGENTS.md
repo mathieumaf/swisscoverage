@@ -194,8 +194,8 @@ map's base map change at once, without losing the view, and the choice
 stays after a reload. In the dark theme, at zoom 8, the lakes, borders and
 names show under the stations' groups.
 `/fr/changes` shows what changed over the last 30 days: the totals per kind
-of change, which show without JavaScript, then a map and the list of the sites
-in view. From 23 November to 21 December 2026
+of change, which show without JavaScript for every operator together, then a
+map and the list of the sites in view. From 23 November to 21 December 2026
 (`/fr/changes?from=2026-11-23&to=2026-12-21`): 277 appeared, 166 disappeared,
 533 changed, 2,634 only moved. The last are hidden until their total is
 clicked, like any other kind. An operator's button keeps or hides its sites,

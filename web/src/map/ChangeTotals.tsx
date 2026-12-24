@@ -33,20 +33,22 @@ export function ChangeSymbol({
 interface Props {
   locale: Locale;
   counts: Record<ChangeGroup, number>;
-  shown: Set<ChangeGroup>;
-  // Shows or hides a group. Without it, as the server renders the totals
-  // before the page's scripts run, they are only read.
-  onToggle?: (group: ChangeGroup) => void;
+  // The groups shown, and what shows or hides one. Without it, as the server
+  // renders the totals before the page's scripts run, they are only read.
+  choice?: {
+    shown: Set<ChangeGroup>;
+    onToggle: (group: ChangeGroup) => void;
+  };
 }
 
 // How many sites are in each group: the page's figures, the legend of its map
 // and, once its scripts run, what the map and the list show.
-export function ChangeTotals({ locale, counts, shown, onToggle }: Props) {
+export function ChangeTotals({ locale, counts, choice }: Props) {
   const t = translator(locale);
   return (
     <ul className="grid grid-cols-2 gap-2">
       {changeGroups.map((group) => {
-        const kept = shown.has(group);
+        const kept = choice?.shown.has(group);
         const content = (
           <>
             <span className="flex items-center gap-2">
@@ -64,12 +66,12 @@ export function ChangeTotals({ locale, counts, shown, onToggle }: Props) {
           "flex h-full w-full flex-col gap-1.5 rounded-2xl border-2 p-3 text-left";
         return (
           <li key={group}>
-            {onToggle ? (
+            {choice ? (
               <button
                 type="button"
                 aria-pressed={kept}
                 className={`${tile} cursor-pointer ${kept ? "border-foreground bg-surface" : "border-border opacity-70 hover:opacity-100"}`}
-                onClick={() => onToggle(group)}
+                onClick={() => choice.onToggle(group)}
               >
                 {content}
               </button>

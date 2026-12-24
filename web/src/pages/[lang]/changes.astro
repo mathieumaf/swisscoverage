@@ -6,11 +6,8 @@ import { translator } from "../../i18n/translate";
 import Base from "../../layouts/Base.astro";
 import ChangesExplorer from "../../map/ChangesExplorer";
 import { ChangeTotals } from "../../map/ChangeTotals";
-import {
-  type ChangeSummary,
-  countGroups,
-  readChangeFilters,
-} from "../../map/changes";
+import { type ChangeSummary, countGroups } from "../../map/changes";
+import { operators } from "../../map/filters";
 import {
   type Archive,
   type Period,
@@ -77,7 +74,6 @@ try {
   console.error("Reading the changes from the API failed:", cause);
 }
 
-const filters = readChangeFilters(Astro.url.searchParams);
 const date = (snapshot: Snapshot) =>
   formatDate(locale, new Date(snapshot.publishedAt));
 const field =
@@ -167,11 +163,12 @@ const field =
         period={page.period}
         counts={page.summary.operators}
       >
+        {/* Until the scripts run, or without them: every operator's together,
+            since nothing here says which ones the address keeps. */}
         <div slot="fallback" class="col-start-1 px-5">
           <ChangeTotals
             locale={locale}
-            counts={countGroups(page.summary.operators, filters.operators)}
-            shown={filters.groups}
+            counts={countGroups(page.summary.operators, new Set(operators))}
           />
           <noscript>
             <p class="mt-3 text-[0.875rem]">{t("map.noScript")}</p>
@@ -197,7 +194,7 @@ const field =
       search.set(name, value);
     }
     const query = search.toString().replaceAll("%2C", ",");
-    return `${window.location.pathname}?${query}${window.location.hash}`;
+    return `?${query}${window.location.hash}`;
   }
   for (const link of document.querySelectorAll<HTMLAnchorElement>(
     "a[data-period]",

@@ -5,6 +5,7 @@ import { ChangeSymbol } from "./ChangeTotals";
 import type { ChangedSite } from "./changes";
 import { changes, describePeriod, periodFields } from "./describe";
 import {
+  lv95Of,
   mutedText,
   operatorColors,
   operatorDot,
@@ -40,21 +41,40 @@ export function ChangeList({
   const [limit, setLimit] = useState(step);
   const back = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const chosenKey = chosen.map((site) => site.id).join(" ");
-  // Where the page stood in the list, to go back to it.
+  const first = useRef<HTMLLIElement>(null);
+  const chosenKey = chosen.map((site) => site.id).join("\n");
+  // Where the page stood when a site was chosen in the list, and whether the
+  // visitor asked to go back to it: a filter may also hide the sites chosen,
+  // and then the page stays where it is.
   const left = useRef<number | undefined>(undefined);
+  const returning = useRef(false);
+  const before = useRef<string[]>([]);
 
-  // The sites chosen take the place of the list: focus follows, and so does
-  // the page when they are out of sight. Going back, it returns where it was.
+  // The sites chosen take the place of the list: focus follows, and the page
+  // moves as little as needed to show the first. When a filter only hides some
+  // of them, both stay where they are.
   useEffect(() => {
-    if (chosenKey !== "") {
+    const ids = chosenKey === "" ? [] : chosenKey.split("\n");
+    const fewer =
+      ids.length < before.current.length &&
+      ids.every((id) => before.current.includes(id));
+    before.current = ids;
+    if (ids.length > 0) {
+      if (fewer) {
+        return;
+      }
       back.current?.focus({ preventScroll: true });
-      back.current?.scrollIntoView({ block: "nearest" });
-    } else if (left.current !== undefined) {
-      heading.current?.focus({ preventScroll: true });
-      window.scrollTo({ top: left.current });
-      left.current = undefined;
+      first.current?.scrollIntoView({ block: "nearest" });
+      return;
     }
+    if (returning.current) {
+      heading.current?.focus({ preventScroll: true });
+      if (left.current !== undefined) {
+        window.scrollTo({ top: left.current });
+      }
+    }
+    returning.current = false;
+    left.current = undefined;
   }, [chosenKey]);
 
   if (chosen.length > 0) {
@@ -63,9 +83,9 @@ export function ChangeList({
         <button
           ref={back}
           type="button"
-          className="-ml-1 flex min-h-10 cursor-pointer scroll-m-3 items-center gap-1 rounded-full px-1 text-[0.875rem] font-bold text-accent"
+          className="-ml-1 flex min-h-10 cursor-pointer items-center gap-1 rounded-full px-1 text-[0.875rem] font-bold text-accent"
           onClick={() => {
-            left.current ??= window.scrollY;
+            returning.current = true;
             onBack();
           }}
         >
@@ -87,8 +107,13 @@ export function ChangeList({
           </h2>
         )}
         <ul className="mt-2 flex flex-col gap-3">
-          {chosen.map((site) => (
-            <li key={site.id}>
+          {chosen.map((site, index) => (
+            <li
+              key={site.id}
+              ref={index === 0 ? first : undefined}
+              // The way back shows above it.
+              className="scroll-mt-24 scroll-mb-3"
+            >
               <Detail locale={locale} site={site} onLocate={onLocate} />
             </li>
           ))}
@@ -128,7 +153,9 @@ export function ChangeList({
               <ChangeSymbol group={site.group} className="mt-0.5 size-5" />
               <span className="min-w-0">
                 <span className="sr-only">{t(`change.${site.group}`)}: </span>
-                <span className="font-bold wrap-anywhere">{site.name}</span>
+                <span className="font-bold wrap-anywhere">{site.name}</span>{" "}
+                {/* One label can stand at several positions. */}
+                <span className={mutedText}>{lv95Of(site.id)}</span>
                 <br />
                 <span className={mutedText}>{summary(locale, site)}</span>
               </span>
@@ -209,6 +236,7 @@ function Detail({
       <h3 className="mt-1.5 text-[1.25rem] leading-tight font-extrabold tracking-[-0.01em] wrap-anywhere">
         {site.name}
       </h3>
+      <p className={mutedText}>{lv95Of(site.id)}</p>
       <dl className="mt-3 flex flex-col gap-2 text-[0.875rem]">
         {before &&
           after &&

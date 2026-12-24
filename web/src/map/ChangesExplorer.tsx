@@ -7,6 +7,7 @@ import ChangesMap from "./ChangesMap";
 import { ChangeTotals } from "./ChangeTotals";
 import {
   type ChangedSite,
+  type ChangeFilters,
   type ChangeSummary,
   countGroups,
   inView,
@@ -100,7 +101,6 @@ export default function ChangesExplorer({
         : [],
     [state, filters],
   );
-  // A site the filters hide is no longer chosen.
   const chosen = useMemo(() => {
     const ids = new Set(chosenIds);
     return shown.filter((site) => ids.has(site.id));
@@ -111,6 +111,14 @@ export default function ChangesExplorer({
   // comes back into view.
   const locate = useCallback((site: ChangedSite) => setTarget({ ...site }), []);
 
+  // A site the filters hide is no longer chosen, even once shown again.
+  function changeFilters(next: ChangeFilters) {
+    setFilters(next);
+    setChosenIds(
+      chosen.filter((site) => matchesChange(site, next)).map(({ id }) => id),
+    );
+  }
+
   return (
     <>
       <section
@@ -120,13 +128,14 @@ export default function ChangesExplorer({
         <ChangeTotals
           locale={locale}
           counts={countGroups(counts, filters.operators)}
-          shown={filters.groups}
-          onToggle={(group) =>
-            setFilters((current) => ({
-              ...current,
-              groups: toggled(current.groups, group),
-            }))
-          }
+          choice={{
+            shown: filters.groups,
+            onToggle: (group) =>
+              changeFilters({
+                ...filters,
+                groups: toggled(filters.groups, group),
+              }),
+          }}
         />
         <fieldset>
           <legend className="sr-only">{t("filters.operator")}</legend>
@@ -140,10 +149,10 @@ export default function ChangesExplorer({
                     aria-pressed={kept}
                     className={`flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border-2 pr-3 pl-2.5 text-[0.8125rem] font-semibold ${kept ? "border-foreground bg-surface" : "border-border text-muted hover:text-foreground"}`}
                     onClick={() =>
-                      setFilters((current) => ({
-                        ...current,
-                        operators: toggled(current.operators, operator),
-                      }))
+                      changeFilters({
+                        ...filters,
+                        operators: toggled(filters.operators, operator),
+                      })
                     }
                   >
                     <span
