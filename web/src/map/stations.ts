@@ -4,6 +4,8 @@ import type { Locale } from "../i18n/locales";
 export type StationCollection = components["schemas"]["StationCollection"];
 export type StationHistory = components["schemas"]["StationHistory"];
 export type Period = components["schemas"]["Period"];
+// What a snapshot publishes of a site; a period adds since when.
+export type State = components["schemas"]["State"];
 export type Operator = components["schemas"]["StationProperties"]["operator"];
 
 // The classes shared by the sheet and the list of stations at one place.

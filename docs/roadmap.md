@@ -21,9 +21,9 @@ release from the commits
 | **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
 | **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
-- **Now:** [step 8](#step-8-visible-history), what was added, removed or
-  changed between two dates, on the site. Step 9 follows, with statistics
-  and downloads.
+- **Now:** [step 9](#step-9-statistics-and-downloads), charts over time and
+  downloads. Step 8 is done: the site and the API show what was added, removed
+  or changed between two dates.
 - **Waiting on OFCOM:** columns AB to AG, on which OFCOM has been consulting
   the operators since 11 Dec 2026, when Salt's file and Sunrise's six missing
   columns came. Power (K) and correction factor (W) wait for a judgment of
@@ -53,8 +53,8 @@ below is the order of work.
 | 13  | Parser for the antenna database       | Antenna files | Done    |
 | 14  | Cells in the database and the API     | Cells         | Done    |
 | 15  | Cells on the map                      | Cells         | Done    |
-| 8   | Visible history                       | History       | **Now** |
-| 9   | Statistics and downloads              | History       | Planned |
+| 8   | Visible history                       | History       | Done    |
+| 9   | Statistics and downloads              | History       | **Now** |
 | 7   | MCP server                            | MCP server    | Planned |
 | 16  | Stable API                            | Stable API    | Planned |
 
@@ -72,16 +72,6 @@ shown without saying so, would mislead.
 Each step is one pull request, or a short series. It is done when its "Done
 when" is true on `main`, and the pull request that finishes it updates this
 page.
-
-### Step 8. Visible history
-
-- **Adds:** endpoints for what was added, removed or changed between two
-  dates; the deployment map on the website.
-- **So far:** the endpoints, `GET /v1/changes` and `GET /v1/changes/counts`
-  ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
-  The map on the website is left.
-- **Done when:** the site shows, for any period since the archive started,
-  the sites that appeared, disappeared or changed.
 
 ### Step 9. Statistics and downloads
 

@@ -106,7 +106,7 @@ export const en = {
   "about.intro":
     "swisscoverage shows on a map the mobile network sites that the Federal Office of Communications (OFCOM) publishes every day, and keeps them in a public API. It is free software, independent of OFCOM and of the operators.",
   "about.history":
-    "OFCOM replaces its file every day and keeps no history. The project keeps every daily file since 23 November 2026, so the page of each station shows what changed since then.",
+    "OFCOM replaces its file every day and keeps no history. The project keeps every daily file since 23 November 2026, so the page of each station shows what changed since then, and the page Changes shows every site that did.",
   "about.dataTitle": "What the map shows",
   "about.data1":
     "One point per site, at the position of its first mast. Other masts on the same or a nearby roof are not published.",
@@ -131,7 +131,7 @@ export const en = {
   "about.privacy1":
     "This site sets no cookies and does not count its visitors. A theme you choose is kept in your browser; the maps then ask OpenFreeMap for its light or dark style.",
   "about.privacy2":
-    "To draw the maps, on the home page and on the page of each station, your browser asks OpenFreeMap for the background of the area shown.",
+    "To draw the maps, on the home page, on the page Changes and on the page of each station, your browser asks OpenFreeMap for the background of the area shown.",
   "about.privacy3":
     "What you type in the map's search field is sent to swisstopo from the third character, to find addresses, postcodes and municipalities.",
   "about.codeTitle": "Source code",
@@ -290,6 +290,46 @@ export const en = {
   "cells.sinceShort": "since {date}",
   "cells.heightShort": "{height} high",
   "mapCells.summaryMissing": "no {operators}",
+  "nav.changes": "Changes",
+  "changes.title": "What changed",
+  "changes.description":
+    "The mobile network sites that appeared, disappeared or changed in Switzerland between two days, on a map, from OFCOM’s open data.",
+  "changes.compared":
+    "The data published on {from}, compared with the data published on {to}.",
+  "changes.same":
+    "Nothing to compare: the data published on {date} stands for both days.",
+  "changes.period": "Period",
+  "changes.week": "7 days",
+  "changes.month": "30 days",
+  "changes.all": "Since the start",
+  "changes.from": "From",
+  "changes.to": "To",
+  "changes.show": "Show",
+  "changes.noteTitle": "How to read these figures",
+  "changes.note":
+    "Only the two days are compared. A site that disappeared is no longer published: the file does not say whether it was taken down. A site “only moved” kept its name and values, at most 100 m away: most often, its published position was corrected by a metre or two.",
+  "changes.kinds": "What to show",
+  "changes.appeared": "Appeared",
+  "changes.disappeared": "Disappeared",
+  "changes.changed": "Changed",
+  "changes.moved": "Only moved",
+  "change.appeared": "Appeared",
+  "change.disappeared": "Disappeared",
+  "change.changed": "Changed",
+  "change.moved": "Only moved",
+  "changes.mapLabel": "Map of the sites that changed",
+  "changes.mapError": "The map cannot be drawn in this browser.",
+  "changes.loading": "Loading the changes…",
+  "changes.error": "The changes cannot be loaded right now.",
+  "changes.inViewOne": "1 site in this part of the map",
+  "changes.inViewOther": "{count} sites in this part of the map",
+  "changes.none":
+    "Move the map, choose another period or show more kinds of change.",
+  "changes.more": "Show {count} more",
+  "changes.back": "Back to the list",
+  "changes.distance": "Moved by {distance} m",
+  "changes.page": "The station’s page",
+  "changes.pageBefore": "Its history before the move",
 } as const;
 
 export type MessageKey = keyof typeof en;

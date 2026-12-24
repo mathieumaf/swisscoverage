@@ -8,7 +8,7 @@ built on OFCOM's open data.
 | Backend  | `backend/` (Go)        | The `swisscoverage` program: `serve`, `openapi`, `parse`, `migrate`, `ingest` |
 | Database | PostgreSQL + PostGIS   | Schema and import in `backend/internal/store`                                 |
 | API      | `backend/internal/api` | Public, read-only; contract in `openapi.json`                                 |
-| Website  | `web/` (Astro, TS)     | Server-rendered; the map, a page per station                                  |
+| Website  | `web/` (Astro, TS)     | Server-rendered; the map, a page per station, a page of what changed          |
 | Images   | `*/Dockerfile`         | Published by CI from `main`                                                   |
 | Deploy   | `deploy/`              | Helm charts; public cluster at Infomaniak, via the workflow Deploy            |
 | MCP      | —                      | Planned                                                                       |
@@ -144,6 +144,7 @@ curl -sS 'http://127.0.0.1:4321/fr/stations/2683328_1247916_Sunrise%20ZE416-1' |
 curl -sS 'http://127.0.0.1:4321/fr/stations/2600640_1199640_Swisscom%20BMAO' | grep -o 'Selon le fichier[^<]*'      # its cells' file, state and day received
 curl -sS 'http://127.0.0.1:4321/fr/stations/2658357_1255984_Salt%20AG_0001A' | grep -o 'Selon le fichier[^<]*'      # Salt's file, from 11 Dec 2026
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4321/fr/stations/1_2_Nothing                         # 404
+curl -sS 'http://127.0.0.1:4321/fr/changes?from=2026-11-23&to=2026-12-21' | grep -o 'Les données publiées le[^<]*' # 23 novembre 2026, comparées à celles publiées le 21 décembre 2026
 curl -sS http://127.0.0.1:4321/fr/api | grep -o 'curl -sS[^<]*' | head -1 | sed "s/&#39;/'/g; s/&amp;/\&/g"   # a request that runs
 ```
 
@@ -192,6 +193,18 @@ The pill's theme button offers System, Light and Dark: the page and the
 map's base map change at once, without losing the view, and the choice
 stays after a reload. In the dark theme, at zoom 8, the lakes, borders and
 names show under the stations' groups.
+`/fr/changes` shows what changed over the last 30 days: the totals per kind
+of change, which show without JavaScript, then a map and the list of the sites
+in view. From 23 November to 21 December 2026
+(`/fr/changes?from=2026-11-23&to=2026-12-21`): 277 appeared, 166 disappeared,
+533 changed, 2,634 only moved. The last are hidden until their total is
+clicked, like any other kind. An operator's button keeps or hides its sites,
+and the totals follow. A site chosen in the list or on the map shows its
+values before and after, ringed on the map; "Voir sur la carte" zooms in on
+it. The address keeps the period, the filters and the position:
+`/en/changes?change=appeared&operator=salt`. A day outside the archive becomes
+its nearest. On a phone the map stands between the totals and the list. With
+the API stopped, the page answers 200 and says the data cannot be loaded.
 The last request above prints the API page's first example: run it, and the
 API answers the stations around a point. With the API
 stopped, the page still answers 200 and says the data cannot be loaded.

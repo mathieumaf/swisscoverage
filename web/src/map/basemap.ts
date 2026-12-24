@@ -16,13 +16,25 @@ import {
   retouchDark,
 } from "./baseMapStyle";
 
-// What the map of every station and the map at the head of a station's page
-// share: MapLibre's worker, the base map in the site's theme and what
+// What the map of every station, the map of what changed and the map at the
+// head of a station's page share: MapLibre's worker, the base map in the site's theme and what
 // replaces it when it fails.
 
 // MapLibre draws in a worker, served from this site. Its default address is
 // relative to the library, which the bundler moves.
 setWorkerUrl(workerUrl);
+
+// Switzerland, with a margin for the stations near the border, and how far
+// a map may be moved.
+type Extent = [[number, number], [number, number]];
+export const switzerland: Extent = [
+  [5.8, 45.75],
+  [10.6, 47.85],
+];
+export const mapLimits: Extent = [
+  [3.5, 44.5],
+  [13, 49],
+];
 
 // The base map's style, read here rather than by MapLibre, which would never
 // finish loading without it: when it fails, the map is drawn on a plain

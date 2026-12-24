@@ -21,20 +21,21 @@
   }
 }
 
-/* Buttons like the site's: white, rounded, with the same shadow. */
-.station-map .maplibregl-ctrl-group {
+/* What the maps that can be moved share, on the home page and on the page of
+   changes. Buttons like the site's: white, rounded, with the same shadow. */
+.site-map .maplibregl-ctrl-group {
   border-radius: 14px;
   overflow: hidden;
   background: var(--surface);
   box-shadow: 0 2px 10px rgb(22 24 28 / 0.14);
 }
 
-.station-map .maplibregl-ctrl-group button {
+.site-map .maplibregl-ctrl-group button {
   width: 48px;
   height: 48px;
 }
 
-.station-map .maplibregl-ctrl-group button + button {
+.site-map .maplibregl-ctrl-group button + button {
   border-top-color: var(--border);
 }
 
@@ -43,7 +44,7 @@
    once for each way of asking for the dark theme. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"])
-    .station-map
+    .site-map
     .maplibregl-ctrl-group
     button
     .maplibregl-ctrl-icon,
@@ -53,7 +54,7 @@
 }
 
 :root[data-theme="dark"]
-  .station-map
+  .site-map
   .maplibregl-ctrl-group
   button
   .maplibregl-ctrl-icon,
@@ -93,13 +94,13 @@
 
 /* The base map follows the site's theme, and so do its credits: the site's
    text on a band of its surface. */
-.station-map .maplibregl-ctrl-attrib,
+.site-map .maplibregl-ctrl-attrib,
 .station-hero .maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--surface) 85%, transparent);
   color: var(--foreground);
 }
 
-.station-map .maplibregl-ctrl-attrib a,
+.site-map .maplibregl-ctrl-attrib a,
 .station-hero .maplibregl-ctrl-attrib a {
   color: var(--foreground);
 }

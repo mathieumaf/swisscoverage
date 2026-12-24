@@ -1,0 +1,223 @@
+---
+import type { components } from "../../api/schema";
+import { api, publicApiUrl } from "../../api/server";
+import { formatDate, isLocale } from "../../i18n/locales";
+import { translator } from "../../i18n/translate";
+import Base from "../../layouts/Base.astro";
+import ChangesExplorer from "../../map/ChangesExplorer";
+import { ChangeTotals } from "../../map/ChangeTotals";
+import {
+  type ChangeSummary,
+  countGroups,
+  readChangeFilters,
+} from "../../map/changes";
+import {
+  type Archive,
+  type Period,
+  readPeriod,
+  shortcuts,
+  swissDay,
+} from "../../map/period";
+
+// What changed between two days: the sites that appeared, disappeared or
+// changed (decision 53). The server renders the period and the totals, from
+// GET /v1/snapshots and GET /v1/changes/counts; the browser draws the map and
+// the list, from GET /v1/changes. The period is in the address, so that it
+// can be shared, and choosing one works without JavaScript.
+
+const { lang } = Astro.params;
+if (!isLocale(lang)) {
+  return Astro.rewrite("/404");
+}
+const locale = lang;
+const t = translator(locale);
+
+type Snapshot = components["schemas"]["Snapshot"];
+
+// The snapshot at this place of the list, the latest first, and how many
+// there are.
+async function snapshotAt(
+  offset: number,
+): Promise<{ snapshot: Snapshot; total: number }> {
+  const { data, response } = await api().GET("/v1/snapshots", {
+    params: { query: { limit: 1, offset } },
+  });
+  const snapshot = data?.snapshots[0];
+  if (data === undefined || snapshot === undefined) {
+    throw new Error(`The API answered ${response.status}, without a snapshot`);
+  }
+  return { snapshot, total: data.total };
+}
+
+let page:
+  | {
+      browserApiUrl: string;
+      archive: Archive;
+      period: Period;
+      summary: ChangeSummary;
+    }
+  | undefined;
+try {
+  const browserApiUrl = publicApiUrl();
+  const latest = await snapshotAt(0);
+  const first = await snapshotAt(latest.total - 1);
+  const archive = {
+    first: swissDay(new Date(first.snapshot.publishedAt)),
+    latest: swissDay(new Date(latest.snapshot.publishedAt)),
+  };
+  const period = readPeriod(Astro.url.searchParams, archive);
+  const { data, response } = await api().GET("/v1/changes/counts", {
+    params: { query: period },
+  });
+  if (data === undefined) {
+    throw new Error(`The API answered ${response.status}`);
+  }
+  page = { browserApiUrl, archive, period, summary: data };
+} catch (cause) {
+  console.error("Reading the changes from the API failed:", cause);
+}
+
+const filters = readChangeFilters(Astro.url.searchParams);
+const date = (snapshot: Snapshot) =>
+  formatDate(locale, new Date(snapshot.publishedAt));
+const field =
+  "min-h-11 w-full rounded-xl bg-surface px-2.5 text-[0.875rem] font-semibold text-foreground";
+---
+
+<Base
+  locale={locale}
+  title={t("changes.title")}
+  description={t("changes.description")}
+  keepView
+>
+  {/* On a large screen, a column beside the map, which stays in view while
+      the column scrolls; on a small one, one under the other. */}
+  <div class="grid grid-cols-[25rem_minmax(0,1fr)] grid-rows-[auto_auto_1fr] gap-y-5 pr-3 pb-3 max-[56rem]:grid-cols-1 max-[56rem]:grid-rows-none max-[56rem]:pr-0">
+    <header class="px-5 pt-2">
+      <h1 class="text-[2rem] leading-[1.1] font-extrabold tracking-[-0.03em]">
+        {t("changes.title")}
+      </h1>
+      {page ? (
+        <Fragment>
+          <p id="compared" class="mt-2 text-[0.9375rem] text-muted">
+            {page.summary.from.publishedAt === page.summary.to.publishedAt
+              ? t("changes.same", { date: date(page.summary.to) })
+              : t("changes.compared", {
+                  from: date(page.summary.from),
+                  to: date(page.summary.to),
+                })}
+          </p>
+          <nav aria-label={t("changes.period")} class="mt-4">
+            <ul class="flex flex-wrap gap-1.5 text-[0.875rem] font-bold">
+              {shortcuts(page.archive).map(({ key, from }) => (
+                <li>
+                  <a
+                    class="flex min-h-10 items-center rounded-full bg-surface px-4 text-foreground no-underline shadow-float aria-[current=true]:bg-foreground aria-[current=true]:text-surface"
+                    href={`?from=${from}`}
+                    data-period
+                    aria-current={page.period.from === from &&
+                    page.period.to === page.archive.latest
+                      ? "true"
+                      : undefined}
+                  >{t(`changes.${key}`)}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <form
+            id="period"
+            method="get"
+            class="mt-3 grid grid-cols-[1fr_1fr_auto] items-end gap-2 phone:grid-cols-2"
+          >
+            {(["from", "to"] as const).map((name) => (
+              <label class="min-w-0 text-[0.8125rem] font-bold text-muted">
+                {t(`changes.${name}`)}
+                <input
+                  type="date"
+                  name={name}
+                  value={page.period[name]}
+                  min={page.archive.first}
+                  max={page.archive.latest}
+                  required
+                  class={`mt-1 ${field}`}
+                />
+              </label>
+            ))}
+            <button
+              type="submit"
+              class="min-h-11 cursor-pointer rounded-xl bg-accent px-3.5 text-[0.875rem] font-extrabold text-accent-foreground phone:col-span-2"
+            >{t("changes.show")}</button>
+          </form>
+        </Fragment>
+      ) : (
+        <p class="mt-4 rounded-2xl bg-notice px-5 py-4 font-semibold text-notice-foreground">
+          {t("home.unavailable")}
+        </p>
+      )}
+      <details class="mt-3 text-[0.8125rem] leading-relaxed text-muted">
+        <summary class="cursor-pointer py-1 font-bold">{t("changes.noteTitle")}</summary>
+        <p class="mt-1">{t("changes.note")}</p>
+      </details>
+    </header>
+    {page && (
+      <ChangesExplorer
+        client:only="react"
+        locale={locale}
+        apiUrl={page.browserApiUrl}
+        period={page.period}
+        counts={page.summary.operators}
+      >
+        <div slot="fallback" class="col-start-1 px-5">
+          <ChangeTotals
+            locale={locale}
+            counts={countGroups(page.summary.operators, filters.operators)}
+            shown={filters.groups}
+          />
+          <noscript>
+            <p class="mt-3 text-[0.875rem]">{t("map.noScript")}</p>
+          </noscript>
+        </div>
+      </ChangesExplorer>
+    )}
+  </div>
+</Base>
+
+<script>
+  import { beforeUse, keepView } from "../../keepView";
+
+  keepView();
+
+  // Another period keeps the filters and the map's position, which the map
+  // writes into the address as the visitor changes them.
+  function withPeriod(period: URLSearchParams): string {
+    const search = new URLSearchParams(window.location.search);
+    search.delete("from");
+    search.delete("to");
+    for (const [name, value] of period) {
+      search.set(name, value);
+    }
+    const query = search.toString().replaceAll("%2C", ",");
+    return `${window.location.pathname}?${query}${window.location.hash}`;
+  }
+  for (const link of document.querySelectorAll<HTMLAnchorElement>(
+    "a[data-period]",
+  )) {
+    const period = new URL(link.href).searchParams;
+    beforeUse(link, () => {
+      link.href = withPeriod(period);
+    });
+  }
+  const form = document.querySelector<HTMLFormElement>("#period");
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    window.location.assign(
+      withPeriod(
+        new URLSearchParams({
+          from: String(data.get("from") ?? ""),
+          to: String(data.get("to") ?? ""),
+        }),
+      ),
+    );
+  });
+</script>

@@ -1,10 +1,10 @@
 import { formatDate, formatNumber, type Locale } from "../i18n/locales";
 import type { MessageKey } from "../i18n/messages/en";
 import { translator } from "../i18n/translate";
-import type { Period, StationHistory } from "./stations";
+import type { Period, State, StationHistory } from "./stations";
 
-// What a period says, in words, for the sheet on the map and the station's
-// page.
+// What OFCOM publishes of a site, in words, for the sheet on the map, the
+// station's page and the page of what changed.
 export interface PeriodText {
   kind: string;
   powerClass: string;
@@ -35,7 +35,7 @@ export function positionText(
   };
 }
 
-export function describePeriod(locale: Locale, period: Period): PeriodText {
+export function describePeriod(locale: Locale, period: State): PeriodText {
   const t = translator(locale);
   return {
     kind: t(`kind.${period.kind}`),
@@ -59,7 +59,7 @@ export function describePeriod(locale: Locale, period: Period): PeriodText {
   };
 }
 
-function permitText(locale: Locale, period: Period): string {
+function permitText(locale: Locale, period: State): string {
   const t = translator(locale);
   if (period.permit === null) {
     return t("sheet.unknown");
@@ -122,7 +122,7 @@ export function history(
 
 // What each field holds, as the API gives it, so that a change shows even
 // when its words round to the same.
-function value(period: Period, key: keyof PeriodText): string {
+function value(period: State, key: keyof PeriodText): string {
   switch (key) {
     case "kind":
       return period.kind;
@@ -139,7 +139,8 @@ function value(period: Period, key: keyof PeriodText): string {
   }
 }
 
-function changes(locale: Locale, older: Period, newer: Period): Change[] {
+// What differs between two states of a site, before and after, in words.
+export function changes(locale: Locale, older: State, newer: State): Change[] {
   const before = describePeriod(locale, older);
   const after = describePeriod(locale, newer);
   return periodFields

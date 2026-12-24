@@ -53,7 +53,7 @@ If the database is lost, `ingest` rebuilds it from the archive.
 | Store          | `backend/internal/store`               | exists  | Schema, migrations and queries.                                                          |
 | API            | `backend/internal/api`, `openapi.json` | exists  | The public, read-only HTTP API and its contract.                                         |
 | MCP server     | `backend/internal/mcp`                 | planned | Tools for AI assistants. A client of the API, no database access.                        |
-| Website        | `web/`                                 | exists  | Map of stations and cells, station pages with their cells, API docs, in four languages.  |
+| Website        | `web/`                                 | exists  | Map of stations and cells, station pages, map of what changed, API docs, four languages. |
 | Deployment     | `deploy/`, `.github/workflows/`        | exists  | Compose for local work, images, Helm charts, the public cluster.                         |
 
 The backend is one program, `swisscoverage`, with one command per job:
@@ -80,7 +80,7 @@ backend/
 web/
   src/api/             API client, typed from openapi.json
   src/i18n/            the four languages
-  src/map/             the map, its panel and filters (React)
+  src/map/             the maps, their panels and filters (React)
   src/pages/           one file per route, under /{language}/
 deploy/
   compose.yaml         local database, and the images
@@ -176,6 +176,9 @@ openapi.json           the API contract, generated and committed
   which the dataset bounds.
 - **Days** are days in Switzerland, and stand for the last snapshot published
   that day or before ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
+  The website's page of changes renders the period and the totals on its
+  server and asks for the changes from the browser
+  ([decision 53](decisions.md#53-what-changed-has-a-page-of-its-own)).
 - **Cached:** ETag from the body, `max-age=300`, 304 on revalidation, errors
   never cached ([decision 23](decisions.md)). Gzip, and CORS for any origin,
   `If-None-Match` included.

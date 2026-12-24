@@ -68,6 +68,7 @@ copy.
 | 50  | [The map draws a sector per direction](#50-the-map-draws-a-sector-per-direction)                         | Website  |
 | 51  | [A theme the visitor picks, and a dark base map](#51-a-theme-the-visitor-picks-and-a-dark-base-map)      | Website  |
 | 52  | [Changes between two days, moves recognised](#52-changes-between-two-days-moves-recognised)              | API      |
+| 53  | [What changed has a page of its own](#53-what-changed-has-a-page-of-its-own)                             | Website  |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -1027,3 +1028,34 @@ equally near, both stay as they are: the file does not say which it is.
   and came back twice; days in UTC, which in summer would put a file
   published at 22:01 UTC, as OFCOM's are, a day before the site's dates.
 - **Revisit when:** a response takes longer than the list of stations.
+
+### 53. What changed has a page of its own
+
+_24 Dec 2026._ `/{language}/changes` shows what changed between two days, from
+the endpoints of [decision 52](#52-changes-between-two-days-moves-recognised):
+the totals, a map and a list. It opens on the last 30 days. The address holds
+the period (`from`, `to`), the filters (`change`, `operator`) and the map's
+position.
+
+Sites are in four groups: appeared, disappeared, changed, and only moved. One
+that moved and has another value that differs counts as changed. Those that
+only moved are counted, and hidden until asked for.
+
+- **Why a page:** the map of every station already carries its search, five
+  filters, the cells and a sheet; a second meaning for its points would
+  complicate them all. A page has an address to share.
+- **Why hide the moves:** from 23 Nov to 23 Dec 2026, 2,634 sites only moved,
+  by 1 m for half of them, against 296 that appeared, 170 that disappeared and
+  551 that changed. They would cover the rest.
+- **Server and browser:** the server renders the period and the totals, so
+  that they show without JavaScript, and brings a day the archive does not
+  hold back to its nearest. The browser asks for the changes themselves.
+- **The list follows the map:** it holds the sites in view, 50 at a time, so
+  that zooming in on a place answers "what changed here", and everything the
+  map shows can be read as text.
+- **Symbols, not the operators' colours:** the point here is the change. Each
+  group has a colour and a shape, told apart without seeing colours well.
+- **Instead of:** a mode of the main map; groups of points when zoomed out,
+  which would hide the kinds of change.
+- **Revisit when:** a period holds so many changes that the points hide each
+  other.

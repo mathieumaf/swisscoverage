@@ -107,7 +107,7 @@ export const it: Messages = {
   "about.intro":
     "swisscoverage mostra su una mappa gli impianti di telefonia mobile che l’Ufficio federale delle comunicazioni (UFCOM) pubblica ogni giorno, e li mette a disposizione in un’API pubblica. È un software libero, indipendente dall’UFCOM e dagli operatori.",
   "about.history":
-    "L’UFCOM sostituisce il suo file ogni giorno e non ne conserva la cronologia. Il progetto conserva ogni file giornaliero dal 23 novembre 2026: la pagina di ogni impianto mostra cosa è cambiato da allora.",
+    "L’UFCOM sostituisce il suo file ogni giorno e non ne conserva la cronologia. Il progetto conserva ogni file giornaliero dal 23 novembre 2026: la pagina di ogni impianto mostra cosa è cambiato da allora, e la pagina Modifiche tutti gli impianti cambiati.",
   "about.dataTitle": "Cosa mostra la mappa",
   "about.data1":
     "Un punto per impianto, nella posizione del suo primo palo. Gli altri pali sullo stesso tetto o su un tetto vicino non sono pubblicati.",
@@ -132,7 +132,7 @@ export const it: Messages = {
   "about.privacy1":
     "Questo sito non imposta cookie e non conta i suoi visitatori. Il tema che scegliete è conservato nel vostro browser; le mappe chiedono poi a OpenFreeMap lo stile chiaro o scuro.",
   "about.privacy2":
-    "Per disegnare le mappe, nella pagina iniziale e nella pagina di ogni impianto, il vostro browser chiede a OpenFreeMap lo sfondo della zona mostrata.",
+    "Per disegnare le mappe, nella pagina iniziale, nella pagina Modifiche e nella pagina di ogni impianto, il vostro browser chiede a OpenFreeMap lo sfondo della zona mostrata.",
   "about.privacy3":
     "Ciò che digitate nel campo di ricerca della mappa viene inviato a swisstopo dal terzo carattere, per trovare indirizzi, NPA e comuni.",
   "about.codeTitle": "Codice sorgente",
@@ -297,4 +297,44 @@ export const it: Messages = {
   "cells.sinceShort": "dal {date}",
   "cells.heightShort": "{height} di altezza",
   "mapCells.summaryMissing": "senza {operators}",
+  "nav.changes": "Modifiche",
+  "changes.title": "Che cosa è cambiato",
+  "changes.description":
+    "Gli impianti di telefonia mobile apparsi, scomparsi o modificati in Svizzera tra due giorni, su una mappa, dai dati aperti dell’UFCOM.",
+  "changes.compared":
+    "I dati pubblicati il {from}, confrontati con quelli pubblicati il {to}.",
+  "changes.same":
+    "Niente da confrontare: i dati pubblicati il {date} valgono per entrambi i giorni.",
+  "changes.period": "Periodo",
+  "changes.week": "7 giorni",
+  "changes.month": "30 giorni",
+  "changes.all": "Dall’inizio",
+  "changes.from": "Dal",
+  "changes.to": "Al",
+  "changes.show": "Mostra",
+  "changes.noteTitle": "Come leggere queste cifre",
+  "changes.note":
+    "Sono confrontati solo i due giorni. Un impianto scomparso non è più pubblicato: il file non dice se è stato smantellato. Un impianto «solo spostato» ha mantenuto nome e valori, a 100 m al massimo: il più delle volte la posizione pubblicata è stata corretta di un metro o due.",
+  "changes.kinds": "Che cosa mostrare",
+  "changes.appeared": "Apparsi",
+  "changes.disappeared": "Scomparsi",
+  "changes.changed": "Modificati",
+  "changes.moved": "Solo spostati",
+  "change.appeared": "Apparso",
+  "change.disappeared": "Scomparso",
+  "change.changed": "Modificato",
+  "change.moved": "Solo spostato",
+  "changes.mapLabel": "Mappa degli impianti cambiati",
+  "changes.mapError": "La mappa non può essere disegnata in questo browser.",
+  "changes.loading": "Caricamento delle modifiche…",
+  "changes.error": "Le modifiche non possono essere caricate al momento.",
+  "changes.inViewOne": "1 impianto in questa parte della mappa",
+  "changes.inViewOther": "{count} impianti in questa parte della mappa",
+  "changes.none":
+    "Spostate la mappa, scegliete un altro periodo o mostrate altre modifiche.",
+  "changes.more": "Mostrane altri {count}",
+  "changes.back": "Torna all’elenco",
+  "changes.distance": "Spostato di {distance} m",
+  "changes.page": "Pagina dell’impianto",
+  "changes.pageBefore": "La sua cronologia prima dello spostamento",
 };
