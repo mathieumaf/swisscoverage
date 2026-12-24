@@ -145,6 +145,12 @@ access.
    for 5 minutes ([decision 32](../decisions.md)). Another Cloudflare customer
    could point a domain at the origin and bypass the limit: accepted
    ([decision 36](../decisions.md)).
+   The website's server calls the API inside the cluster, so the limit does
+   not count what its pages ask for: the counts of the home page (about 40 ms
+   on a laptop), a station and its cells, and the comparison of two days
+   (about 0.1 s over a month). Each web server asks for two comparisons at a
+   time, 20 more wait, and beyond that the page says that the data cannot be
+   loaded (`web/src/api/turns.ts`).
    Before the map loads the cells' tiles, `/v1/cells/tiles/` leaves the rate
    limit, and Cloudflare caches each tile for the 5 minutes it allows
    (decision 49): about 8,000 tiles hold cells, 4,515 of them at zoom 14,

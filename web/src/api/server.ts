@@ -4,6 +4,7 @@ import {
   createApiClient,
   serverTimeoutMs,
 } from "./client";
+import { inTurn } from "./turns";
 
 // Both are read on first use, so that a wrong address fails the request that
 // needs it, with a message that says why.
@@ -32,3 +33,9 @@ export function api(): ApiClient {
   client ??= createApiClient(serverApiUrl(), serverTimeoutMs);
   return client;
 }
+
+// Comparing two days is the costliest answer a page waits for, about 0.1 s of
+// database time over a month, and this server's calls do not pass the limit
+// Cloudflare sets per address. Two at a time leave the API's connections to
+// the other pages, however many visitors ask.
+export const comparisonTurn = inTurn(2, 20);

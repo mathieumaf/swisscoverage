@@ -1,6 +1,6 @@
 ---
 import type { components } from "../../api/schema";
-import { api, publicApiUrl } from "../../api/server";
+import { api, comparisonTurn, publicApiUrl } from "../../api/server";
 import { formatDate, isLocale } from "../../i18n/locales";
 import { translator } from "../../i18n/translate";
 import Base from "../../layouts/Base.astro";
@@ -63,9 +63,9 @@ try {
     latest: swissDay(new Date(latest.snapshot.publishedAt)),
   };
   const period = readPeriod(Astro.url.searchParams, archive);
-  const { data, response } = await api().GET("/v1/changes/counts", {
-    params: { query: period },
-  });
+  const { data, response } = await comparisonTurn(() =>
+    api().GET("/v1/changes/counts", { params: { query: period } }),
+  );
   if (data === undefined) {
     throw new Error(`The API answered ${response.status}`);
   }
