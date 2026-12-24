@@ -3210,7 +3210,7 @@
     },
     "/v1/stations/counts/history": {
       "get": {
-        "description": "How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. GET /v1/stations/counts/history.csv gives the same as a table. It is not paginated: it grows by one snapshot a day at most.",
+        "description": "How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. GET /v1/stations/counts/history.csv gives the same as a table. It is not paginated: the number of snapshots bounds it, usually one a day.",
         "operationId": "list-station-counts",
         "parameters": [
           {
@@ -3289,7 +3289,7 @@
     },
     "/v1/stations/counts/history.csv": {
       "get": {
-        "description": "How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credit OFCOM's terms require. Each snapshot has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. It is not paginated: it grows by one snapshot a day at most.",
+        "description": "How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credit OFCOM's terms require. Each snapshot has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. It is not paginated: the number of snapshots bounds it, usually one a day.",
         "operationId": "download-station-counts",
         "parameters": [
           {

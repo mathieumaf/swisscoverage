@@ -35,7 +35,7 @@ type SnapshotCounts struct {
 	Snapshot Snapshot
 	// All is every operator's sites together.
 	All Tally
-	// Operators has no entry for an operator without a site.
+	// Operators may have no entry for an operator without a site.
 	Operators map[ofcom.Operator]Tally
 }
 

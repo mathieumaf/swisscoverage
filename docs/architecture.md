@@ -174,8 +174,8 @@ openapi.json           the API contract, generated and committed
   and reveal nothing internal.
 - **Bounded:** lists take `limit` (at most 1,000) and `offset`, and give the
   total, except every current station at once and the changes between two days,
-  which the dataset bounds, and the counts over time, one snapshot a day at
-  most.
+  which the dataset bounds, and the counts over time, which the number of
+  snapshots bounds, usually one a day.
 - **CSV:** the counts over time are also a file to download. Each line carries
   its snapshot and the attribution, since a saved file loses its headers
   ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).

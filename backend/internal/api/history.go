@@ -29,7 +29,7 @@ func registerHistory(humaAPI huma.API, h handlers) {
 		"each operator, for each technology, and for each technology of each operator. A site counts once for each of its " +
 		"technologies, so theirs do not add up to the number of sites. Every operator and technology " +
 		"is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. "
-	const bound = "It is not paginated: it grows by one snapshot a day at most."
+	const bound = "It is not paginated: the number of snapshots bounds it, usually one a day."
 
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "list-station-counts",

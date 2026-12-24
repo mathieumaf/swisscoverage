@@ -113,7 +113,7 @@ access.
      566 bytes each if not one were the same. The archive's first month is
      2 MB, in 0.25 s, half the time of the station list
      ([decision 52](../decisions.md#52-changes-between-two-days-moves-recognised)).
-     The counts over time grow by one snapshot a day at most, about 1.2 KB:
+     The counts over time grow with each snapshot, usually one a day, by about 1.2 KB:
      35 KB and 0.03 s for the first month
      ([decision 54](../decisions.md#54-counts-over-time-in-one-response-and-one-table)).
      Their CSV holds times, checksums, counts and the contract's own words,
