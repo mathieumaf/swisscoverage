@@ -19,6 +19,9 @@ interface Props {
   // The sites chosen, on the map or in the list, shown in place of the list
   // with all that changed.
   chosen: ChangedSite[];
+  // What the visitor last opened, a new array each time, even for the same
+  // sites; empty once back to the list.
+  opened: string[] | undefined;
   onChoose: (site: ChangedSite) => void;
   // Zooms the map in on a site.
   onLocate: (site: ChangedSite) => void;
@@ -33,6 +36,7 @@ export function ChangeList({
   locale,
   sites,
   chosen,
+  opened,
   onChoose,
   onLocate,
   onBack,
@@ -42,40 +46,33 @@ export function ChangeList({
   const back = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef<HTMLLIElement>(null);
-  const chosenKey = chosen.map((site) => site.id).join("\n");
-  // Where the page stood when a site was chosen in the list, and whether the
-  // visitor asked to go back to it: a filter may also hide the sites chosen,
-  // and then the page stays where it is.
+  // Where the page stood when a site was chosen in the list.
   const left = useRef<number | undefined>(undefined);
-  const returning = useRef(false);
-  const before = useRef<string[]>([]);
 
-  // The sites chosen take the place of the list: focus follows, and the page
-  // moves as little as needed to show the first. When a filter only hides some
-  // of them, both stay where they are.
+  // The sites opened take the place of the list: focus follows, and the page
+  // moves as little as needed to show the first. Back to the list, it returns
+  // to where it stood. A filter that hides them opens nothing, so the page
+  // stays where it is.
   useEffect(() => {
-    const ids = chosenKey === "" ? [] : chosenKey.split("\n");
-    const fewer =
-      ids.length < before.current.length &&
-      ids.every((id) => before.current.includes(id));
-    before.current = ids;
-    if (ids.length > 0) {
-      if (fewer) {
-        return;
-      }
+    if (!opened) {
+      return;
+    }
+    if (opened.length > 0) {
       back.current?.focus({ preventScroll: true });
       first.current?.scrollIntoView({ block: "nearest" });
       return;
     }
-    if (returning.current) {
-      heading.current?.focus({ preventScroll: true });
-      if (left.current !== undefined) {
-        window.scrollTo({ top: left.current });
-      }
+    heading.current?.focus({ preventScroll: true });
+    if (left.current !== undefined) {
+      window.scrollTo({ top: left.current });
     }
-    returning.current = false;
-    left.current = undefined;
-  }, [chosenKey]);
+  }, [opened]);
+  const listing = chosen.length === 0;
+  useEffect(() => {
+    if (listing) {
+      left.current = undefined;
+    }
+  }, [listing]);
 
   if (chosen.length > 0) {
     return (
@@ -84,10 +81,7 @@ export function ChangeList({
           ref={back}
           type="button"
           className="-ml-1 flex min-h-10 cursor-pointer items-center gap-1 rounded-full px-1 text-[0.875rem] font-bold text-accent"
-          onClick={() => {
-            returning.current = true;
-            onBack();
-          }}
+          onClick={onBack}
         >
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path

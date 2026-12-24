@@ -58,6 +58,7 @@ export default function ChangesExplorer({
     readChangeFilters(new URLSearchParams(window.location.search)),
   );
   const [chosenIds, setChosenIds] = useState<string[]>([]);
+  const [opened, setOpened] = useState<string[] | undefined>();
   const [target, setTarget] = useState<ChangedSite | undefined>();
   const [view, setView] = useState<View | undefined>();
 
@@ -110,6 +111,11 @@ export default function ChangesExplorer({
   // A new object each time: asked for again after the map was moved, the site
   // comes back into view.
   const locate = useCallback((site: ChangedSite) => setTarget({ ...site }), []);
+
+  const open = useCallback((ids: string[]) => {
+    setChosenIds(ids);
+    setOpened(ids);
+  }, []);
 
   // A site the filters hide is no longer chosen, even once shown again.
   function changeFilters(next: ChangeFilters) {
@@ -174,7 +180,7 @@ export default function ChangesExplorer({
             sites={shown}
             chosen={chosen}
             target={target}
-            onChoose={setChosenIds}
+            onChoose={open}
             onView={setView}
           />
         </div>
@@ -185,9 +191,10 @@ export default function ChangesExplorer({
             locale={locale}
             sites={listed}
             chosen={chosen}
-            onChoose={(site) => setChosenIds([site.id])}
+            opened={opened}
+            onChoose={(site) => open([site.id])}
             onLocate={locate}
-            onBack={() => setChosenIds([])}
+            onBack={() => open([])}
           />
         ) : (
           <p
