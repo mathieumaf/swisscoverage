@@ -10,7 +10,8 @@ on OFCOM's open data.
 
 > **Early development.** The map and the API are online, with cells and
 > bands from OFCOM's antenna database for the operators whose files are in.
-> Now: the history of what changed. See the [roadmap](docs/roadmap.md).
+> The site shows what changed between any two days since 23 November 2026.
+> Now: statistics over time. See the [roadmap](docs/roadmap.md).
 
 ## Why
 

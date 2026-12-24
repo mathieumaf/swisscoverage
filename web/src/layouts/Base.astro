@@ -20,6 +20,9 @@ interface Props {
   // The header floats over the top of the content, such as the map at the
   // head of a station's page.
   overlay?: boolean;
+  // The links to the other languages keep what the address holds beyond its
+  // path, as on the map: the page must call `keepView` (src/keepView.ts).
+  keepView?: boolean;
 }
 
 const {
@@ -29,6 +32,7 @@ const {
   error = false,
   fullscreen = false,
   overlay = false,
+  keepView = fullscreen,
 } = Astro.props;
 const t = translator(locale);
 const pageTitle = title ? `${title} · swisscoverage` : "swisscoverage";
@@ -78,7 +82,7 @@ const linkTo = (other: Locale) =>
           path={path}
           linkTo={linkTo}
           current={!error}
-          keepView
+          keepView={keepView}
           hideCurrent
         />
       </div>
@@ -96,7 +100,13 @@ const linkTo = (other: Locale) =>
           <Logo />
           swisscoverage
         </a>
-        <SiteNav locale={locale} path={path} linkTo={linkTo} current={!error} />
+        <SiteNav
+          locale={locale}
+          path={path}
+          linkTo={linkTo}
+          current={!error}
+          keepView={keepView}
+        />
       </header>
     )}
     <main class:list={["w-full flex-1", fullscreen && "relative"]}>

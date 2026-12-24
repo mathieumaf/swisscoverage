@@ -15,7 +15,7 @@ import { browserTimeoutMs, createApiClient } from "../api/client";
 import { formatNumber, type Locale } from "../i18n/locales";
 import { translator } from "../i18n/translate";
 import { currentTheme, onThemeChange, type Theme } from "../theme";
-import { loadBaseMap, switchBaseMap } from "./basemap";
+import { loadBaseMap, mapLimits, switchBaseMap, switzerland } from "./basemap";
 import { CellsLegend } from "./CellsLegend";
 import {
   cellFilter,
@@ -73,12 +73,6 @@ import {
   toMapData,
   toStations,
 } from "./stations";
-
-// Switzerland, with a margin for the stations near the border.
-const switzerland: [[number, number], [number, number]] = [
-  [5.8, 45.75],
-  [10.6, 47.85],
-];
 
 // The zoom at which the map shows a station found by its label or named in
 // the address.
@@ -378,10 +372,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
           container: element as HTMLElement,
           style,
           bounds: switzerland,
-          maxBounds: [
-            [3.5, 44.5],
-            [13, 49],
-          ],
+          maxBounds: mapLimits,
           // The position goes into the address, after `#map=`, so that a
           // view can be shared.
           hash: "map",
@@ -1231,7 +1222,7 @@ export default function StationMap({ locale, apiUrl }: Props) {
     ) : null;
 
   return (
-    <div className="station-map absolute inset-0">
+    <div className="station-map site-map absolute inset-0">
       {/* `absolute!`: MapLibre's own stylesheet, outside Tailwind's layers,
           makes its container `position: relative`, and would win otherwise. */}
       <section

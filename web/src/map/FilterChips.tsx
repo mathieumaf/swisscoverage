@@ -127,11 +127,12 @@ export function FilterChips({ locale, filters, onFilters }: Props) {
   const current = groups.find((group) => group.key === open);
 
   return (
+    // Beside the pill of the pages and languages where both fit, else under it.
     <div
       ref={root}
-      className="pointer-events-none absolute top-4 right-[18.5rem] left-[26.25rem] z-[4] max-[64rem]:top-[4.25rem] max-[64rem]:right-[4.5rem] phone:right-0 phone:left-0"
+      className="pointer-events-none absolute top-4 right-[29rem] left-[26.25rem] z-[4] max-[100rem]:top-[4.25rem] max-[100rem]:right-[4.5rem] phone:right-0 phone:left-0"
     >
-      <ul className="pointer-events-auto flex w-fit max-w-full flex-wrap gap-2 p-1 max-[64rem]:flex-nowrap max-[64rem]:overflow-x-auto phone:px-3 [scrollbar-width:thin] phone:[scrollbar-width:none]">
+      <ul className="pointer-events-auto flex w-fit max-w-full flex-wrap gap-2 p-1 max-[100rem]:flex-nowrap max-[100rem]:overflow-x-auto phone:px-3 [scrollbar-width:thin] phone:[scrollbar-width:none]">
         {groups.map((group) => {
           const values = kept(group.key);
           const full = values.size === group.values.length;

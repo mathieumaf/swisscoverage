@@ -80,7 +80,7 @@ access.
 | Database             | `DATABASE_URL`; rows from `ingest`                                      | Parameterised SQL only; the schema constrains every value; one transaction per snapshot or workbook                                                                                                                                                                                                                                                                                                                                                                               |
 | Public API           | Path, query, headers of anonymous requests                              | Validated against the contract, unknown parameters refused; parameterised SQL; read-only transactions on read-only connections; lists capped at 1,000 (the full station list and the changes are bounded by the dataset); errors without internals (boundary 4)                                                                                                                                                                                                                   |
 | MCP server           | _Unverified._ Tool arguments chosen by an AI model                      | Must treat them as untrusted, reach data only through the API, and return data as data, never as instructions                                                                                                                                                                                                                                                                                                                                                                     |
-| Website server       | Paths, station ids, `Accept-Language`, API responses                    | Unknown language → 404; station id checked against the contract's pattern, percent-encoded, 404 when unknown; `Accept-Language` only picks among four; calls go only to the configured origin (http/https, no path or credentials) with contract paths; 5 s timeout; failures logged, the page says only that data cannot be loaded; Astro escapes every value (boundary 6)                                                                                                       |
+| Website server       | Paths, station ids, `Accept-Language`, API responses                    | Unknown language → 404; station id checked against the contract's pattern, percent-encoded, 404 when unknown; `Accept-Language` only picks among four; a period's days are read as dates and kept within the archive's; calls go only to the configured origin (http/https, no path or credentials) with contract paths; 5 s timeout; failures logged, the page says only that data cannot be loaded; Astro escapes every value (boundary 6)                                      |
 | Website in browser   | API strings, base map, swisstopo answers, shared addresses              | React renders API strings as text; map layers draw positions and colours only. API calls: origin from the server, contract paths, no redirects, 60 s. Base map from the one style address; MapLibre runs nothing it receives. swisstopo: one address, no credentials or redirects, 10 s, results shape-checked, positions inside the map, HTML label reduced to text, five kept. A shared address only selects known values; its station becomes a percent-encoded path parameter |
 
 ## Trust boundaries
@@ -145,6 +145,12 @@ access.
    for 5 minutes ([decision 32](../decisions.md)). Another Cloudflare customer
    could point a domain at the origin and bypass the limit: accepted
    ([decision 36](../decisions.md)).
+   The website's server calls the API inside the cluster, so the limit does
+   not count what its pages ask for: the counts of the home page (about 40 ms
+   on a laptop), a station and its cells, and the comparison of two days
+   (about 0.1 s over a month). Each web server asks for two comparisons at a
+   time, 20 more wait, and beyond that the page says that the data cannot be
+   loaded (`web/src/api/turns.ts`).
    Before the map loads the cells' tiles, `/v1/cells/tiles/` leaves the rate
    limit, and Cloudflare caches each tile for the 5 minutes it allows
    (decision 49): about 8,000 tiles hold cells, 4,515 of them at zoom 14,

@@ -81,7 +81,7 @@ export const de: Messages = {
   "nav.pages": "Seiten",
   "nav.menu": "Menü",
   "nav.map": "Karte",
-  "nav.about": "Über das Projekt",
+  "nav.about": "Projekt",
   "sheet.page": "Seite dieser Anlage mit Verlauf öffnen",
   "station.description":
     "{name}, {operator}: {kind}, {technologies}. Ein vom BAKOM veröffentlichter Mobilfunkstandort, mit seinem Verlauf.",
@@ -106,7 +106,7 @@ export const de: Messages = {
   "about.intro":
     "swisscoverage zeigt auf einer Karte die Mobilfunkstandorte, die das Bundesamt für Kommunikation (BAKOM) täglich veröffentlicht, und stellt sie über eine öffentliche API bereit. Es ist freie Software, unabhängig vom BAKOM und von den Betreibern.",
   "about.history":
-    "Das BAKOM ersetzt seine Datei jeden Tag und bewahrt keinen Verlauf auf. Das Projekt bewahrt jede tägliche Datei seit dem 23. November 2026 auf: Die Seite jeder Anlage zeigt, was sich seither geändert hat.",
+    "Das BAKOM ersetzt seine Datei jeden Tag und bewahrt keinen Verlauf auf. Das Projekt bewahrt jede tägliche Datei seit dem 23. November 2026 auf: Die Seite jeder Anlage zeigt, was sich seither geändert hat, und die Seite Änderungen zeigt alle geänderten Standorte.",
   "about.dataTitle": "Was die Karte zeigt",
   "about.data1":
     "Ein Punkt pro Standort, an der Position seines ersten Masts. Weitere Masten auf demselben oder einem benachbarten Dach werden nicht veröffentlicht.",
@@ -132,7 +132,7 @@ export const de: Messages = {
   "about.privacy1":
     "Diese Website setzt keine Cookies und zählt ihre Besucherinnen und Besucher nicht. Ein gewähltes Design wird in Ihrem Browser gespeichert; die Karten fragen OpenFreeMap dann nach dem hellen oder dunklen Stil.",
   "about.privacy2":
-    "Um die Karten zu zeichnen, auf der Startseite und auf der Seite jeder Anlage, fragt Ihr Browser OpenFreeMap nach dem Hintergrund des angezeigten Gebiets.",
+    "Um die Karten zu zeichnen, auf der Startseite, auf der Seite Änderungen und auf der Seite jeder Anlage, fragt Ihr Browser OpenFreeMap nach dem Hintergrund des angezeigten Gebiets.",
   "about.privacy3":
     "Was Sie in das Suchfeld der Karte eingeben, wird ab dem dritten Zeichen an swisstopo gesendet, um Adressen, Postleitzahlen und Gemeinden zu finden.",
   "about.codeTitle": "Quellcode",
@@ -296,4 +296,45 @@ export const de: Messages = {
   "cells.sinceShort": "seit {date}",
   "cells.heightShort": "{height} hoch",
   "mapCells.summaryMissing": "ohne {operators}",
+  "nav.changes": "Änderungen",
+  "changes.title": "Was sich geändert hat",
+  "changes.description":
+    "Die Mobilfunkstandorte, die in der Schweiz zwischen zwei Tagen neu erschienen, verschwunden oder geändert sind, auf einer Karte, aus den offenen Daten des BAKOM.",
+  "changes.compared":
+    "Die am {from} veröffentlichten Daten, verglichen mit den am {to} veröffentlichten.",
+  "changes.same":
+    "Nichts zu vergleichen: Die am {date} veröffentlichten Daten gelten für beide Tage.",
+  "changes.period": "Zeitraum",
+  "changes.week": "7 Tage",
+  "changes.month": "30 Tage",
+  "changes.all": "Seit Beginn",
+  "changes.from": "Von",
+  "changes.to": "Bis",
+  "changes.show": "Anzeigen",
+  "changes.noteTitle": "Wie diese Zahlen zu lesen sind",
+  "changes.note":
+    "Verglichen werden nur die beiden Tage. Ein verschwundener Standort wird nicht mehr veröffentlicht: Die Datei sagt nicht, ob er abgebaut wurde. Ein «nur verschobener» Standort hat Namen und Werte behalten, höchstens 100 m entfernt: Meist wurde seine veröffentlichte Position um ein bis zwei Meter korrigiert.",
+  "changes.kinds": "Was angezeigt wird",
+  "changes.appeared": "Neu erschienen",
+  "changes.disappeared": "Verschwunden",
+  "changes.changed": "Geändert",
+  "changes.moved": "Nur verschoben",
+  "change.appeared": "Neu erschienen",
+  "change.disappeared": "Verschwunden",
+  "change.changed": "Geändert",
+  "change.moved": "Nur verschoben",
+  "changes.mapLabel": "Karte der geänderten Standorte",
+  "changes.mapError":
+    "Die Karte kann in diesem Browser nicht gezeichnet werden.",
+  "changes.loading": "Änderungen werden geladen…",
+  "changes.error": "Die Änderungen können zurzeit nicht geladen werden.",
+  "changes.inViewOne": "1 Standort in diesem Teil der Karte",
+  "changes.inViewOther": "{count} Standorte in diesem Teil der Karte",
+  "changes.none":
+    "Verschieben Sie die Karte, wählen Sie einen anderen Zeitraum oder zeigen Sie weitere Änderungen an.",
+  "changes.more": "{count} weitere anzeigen",
+  "changes.back": "Zurück zur Liste",
+  "changes.distance": "Um {distance} m verschoben",
+  "changes.page": "Seite der Anlage",
+  "changes.pageBefore": "Ihr Verlauf vor der Verschiebung",
 };

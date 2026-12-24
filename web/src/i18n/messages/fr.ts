@@ -112,7 +112,7 @@ export const fr: Messages = {
   "about.intro":
     "swisscoverage montre sur une carte les sites de téléphonie mobile que l’Office fédéral de la communication (OFCOM) publie chaque jour, et les met à disposition dans une API publique. C’est un logiciel libre, indépendant de l’OFCOM et des opérateurs.",
   "about.history":
-    "L’OFCOM remplace son fichier chaque jour et n’en garde pas l’historique. Le projet conserve chaque fichier quotidien depuis le 23 novembre 2026 : la page de chaque station montre ce qui a changé depuis.",
+    "L’OFCOM remplace son fichier chaque jour et n’en garde pas l’historique. Le projet conserve chaque fichier quotidien depuis le 23 novembre 2026 : la page de chaque station montre ce qui a changé depuis, et la page Changements, tous les sites qui ont changé.",
   "about.dataTitle": "Ce que montre la carte",
   "about.data1":
     "Un point par site, à la position de son premier mât. Les autres mâts sur le même toit ou un toit voisin ne sont pas publiés.",
@@ -137,7 +137,7 @@ export const fr: Messages = {
   "about.privacy1":
     "Ce site ne dépose aucun cookie et ne compte pas ses visiteurs. Le thème que vous choisissez est gardé dans votre navigateur ; les cartes demandent alors à OpenFreeMap son style clair ou sombre.",
   "about.privacy2":
-    "Pour dessiner les cartes, sur l’accueil et sur la page de chaque station, votre navigateur demande à OpenFreeMap le fond de la zone affichée.",
+    "Pour dessiner les cartes, sur l’accueil, sur la page Changements et sur la page de chaque station, votre navigateur demande à OpenFreeMap le fond de la zone affichée.",
   "about.privacy3":
     "Ce que vous tapez dans le champ de recherche de la carte est envoyé à swisstopo dès le troisième caractère, pour trouver des adresses, des NPA et des communes.",
   "about.codeTitle": "Code source",
@@ -302,4 +302,45 @@ export const fr: Messages = {
   "cells.sinceShort": "depuis le {date}",
   "cells.heightShort": "{height} de haut",
   "mapCells.summaryMissing": "sans {operators}",
+  "nav.changes": "Changements",
+  "changes.title": "Ce qui a changé",
+  "changes.description":
+    "Les sites de téléphonie mobile apparus, disparus ou modifiés en Suisse entre deux jours, sur une carte, d’après les données publiques de l’OFCOM.",
+  "changes.compared":
+    "Les données publiées le {from}, comparées à celles publiées le {to}.",
+  "changes.same":
+    "Rien à comparer : les données publiées le {date} valent pour les deux jours.",
+  "changes.period": "Période",
+  "changes.week": "7 jours",
+  "changes.month": "30 jours",
+  "changes.all": "Depuis le début",
+  "changes.from": "Du",
+  "changes.to": "Au",
+  "changes.show": "Afficher",
+  "changes.noteTitle": "Comment lire ces chiffres",
+  "changes.note":
+    "Seuls les deux jours sont comparés. Un site disparu n’est plus publié : le fichier ne dit pas s’il a été démonté. Un site « seulement déplacé » a gardé son nom et ses valeurs, à 100 m au plus : le plus souvent, sa position publiée a été corrigée d’un mètre ou deux.",
+  "changes.kinds": "Ce qui est affiché",
+  "changes.appeared": "Apparus",
+  "changes.disappeared": "Disparus",
+  "changes.changed": "Modifiés",
+  "changes.moved": "Seulement déplacés",
+  "change.appeared": "Apparu",
+  "change.disappeared": "Disparu",
+  "change.changed": "Modifié",
+  "change.moved": "Seulement déplacé",
+  "changes.mapLabel": "Carte des sites qui ont changé",
+  "changes.mapError": "La carte ne peut pas être dessinée dans ce navigateur.",
+  "changes.loading": "Chargement des changements…",
+  "changes.error":
+    "Les changements ne peuvent pas être chargés pour l’instant.",
+  "changes.inViewOne": "1 site dans cette partie de la carte",
+  "changes.inViewOther": "{count} sites dans cette partie de la carte",
+  "changes.none":
+    "Déplacez la carte, choisissez une autre période ou affichez d’autres changements.",
+  "changes.more": "En afficher {count} de plus",
+  "changes.back": "Retour à la liste",
+  "changes.distance": "Déplacé de {distance} m",
+  "changes.page": "Page de la station",
+  "changes.pageBefore": "Son historique avant le déplacement",
 };
