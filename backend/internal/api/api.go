@@ -81,6 +81,7 @@ type Data interface {
 	Search(ctx context.Context, search store.Search) (store.Found, error)
 	History(ctx context.Context, site store.Site, page store.Page) (store.History, bool, error)
 	Counts(ctx context.Context) (store.Counts, error)
+	CountsHistory(ctx context.Context) ([]store.SnapshotCounts, error)
 	SnapshotPage(ctx context.Context, page store.Page) (store.SnapshotPage, error)
 	Compare(ctx context.Context, from time.Time, to *time.Time) (store.Comparison, error)
 	StationCells(ctx context.Context, site store.Site, page store.Page) (store.LinkedCells, bool, error)
@@ -188,6 +189,7 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, h.listSnapshots)
 
+	registerHistory(humaAPI, h)
 	registerChanges(humaAPI, h)
 	registerCells(humaAPI, h)
 	registerTiles(humaAPI, h)

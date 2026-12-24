@@ -69,6 +69,7 @@ copy.
 | 51  | [A theme the visitor picks, and a dark base map](#51-a-theme-the-visitor-picks-and-a-dark-base-map)      | Website  |
 | 52  | [Changes between two days, moves recognised](#52-changes-between-two-days-moves-recognised)              | API      |
 | 53  | [What changed has a page of its own](#53-what-changed-has-a-page-of-its-own)                             | Website  |
+| 54  | [Counts over time, in one response and one table](#54-counts-over-time-in-one-response-and-one-table)    | API      |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -418,6 +419,10 @@ address on `/v1/`.
   their `Cache-Control` says
   ([decision 49](#49-cells-tiles-a-point-per-cell-then-per-position)). (Added
   7 Dec 2026.)
+- **CSV:** `.csv` is one of those extensions, so the counts over time are
+  cached as a file, for the same 5 minutes
+  ([decision 54](#54-counts-over-time-in-one-response-and-one-table)). (Added
+  24 Dec 2026.)
 
 ### 33. Let's Encrypt at the origin, Full (strict)
 
@@ -1059,3 +1064,30 @@ only moved are counted, and hidden until asked for.
   which would hide the kinds of change.
 - **Revisit when:** a period holds so many changes that the points hide each
   other.
+
+### 54. Counts over time, in one response and one table
+
+_24 Dec 2026._ `GET /v1/stations/counts/history` gives the number of sites of
+every snapshot, the oldest first: in all, per operator, per technology, and
+per technology of each operator. `GET /v1/stations/counts/history.csv` gives
+the same as a table: one line per snapshot and operator, after a line `all`,
+and one column per technology.
+
+- **Computed from the periods, not stored:** each snapshot's sites are the
+  previous one's, plus the periods that start with it, minus those that end.
+  Adding these up reads each period once, instead of every site of every
+  snapshot: 0.03 s for 30 snapshots on a laptop. It needs no migration.
+- **Everything at once:** the charts per operator, per technology and of one
+  within the other share one request and one file. A month is 35 KB, 3 KB
+  gzipped; ten years would be about 4 MB, less than every station.
+- **A path for the CSV:** a link that downloads, with a name, without a header
+  to set or a parameter to know.
+- **The credit in a column:** a saved file loses its headers, and a comment
+  line would break the programs that read it.
+- **Sites, not cells:** the antenna files come every few months, and not on the
+  same days for each operator
+  ([decision 45](#45-each-operators-files-are-a-series-of-their-own)).
+- **Instead of:** a table of counts filled by the import, a second truth to
+  keep right; a line per operator and technology, which a spreadsheet must
+  pivot before it draws anything.
+- **Revisit when:** the response takes longer than the list of stations.

@@ -148,6 +148,7 @@ openapi.json           the API contract, generated and committed
 | `GET /v1/stations/search`         | Stations in a box or around a point, filtered by operator, kind, power, technology.                                 |
 | `GET /v1/stations/{id}`           | One station and its history.                                                                                        |
 | `GET /v1/stations/counts`         | Counts per operator, kind, power class and technology.                                                              |
+| `GET /v1/stations/counts/history` | Each snapshot's counts per operator and technology, oldest first; the same as a table with `.csv`. Not paginated.   |
 | `GET /v1/snapshots`               | The snapshots loaded, newest first.                                                                                 |
 | `GET /v1/changes`                 | The sites that appeared, disappeared, moved or changed between two days, one GeoJSON collection. Not paginated.     |
 | `GET /v1/changes/counts`          | How many did, in all and per operator.                                                                              |
@@ -173,7 +174,11 @@ openapi.json           the API contract, generated and committed
   and reveal nothing internal.
 - **Bounded:** lists take `limit` (at most 1,000) and `offset`, and give the
   total, except every current station at once and the changes between two days,
-  which the dataset bounds.
+  which the dataset bounds, and the counts over time, one snapshot a day at
+  most.
+- **CSV:** the counts over time are also a file to download. Each line carries
+  its snapshot and the attribution, since a saved file loses its headers
+  ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
 - **Days** are days in Switzerland, and stand for the last snapshot published
   that day or before ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
   The website's page of changes renders the period and the totals on its

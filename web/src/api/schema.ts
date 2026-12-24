@@ -164,6 +164,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stations/counts/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stations over time
+         * @description How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. GET /v1/stations/counts/history.csv gives the same as a table. It is not paginated: it grows by one snapshot a day at most.
+         */
+        get: operations["list-station-counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stations/counts/history.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stations over time, as CSV
+         * @description How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credit OFCOM's terms require. Each snapshot has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. It is not paginated: it grows by one snapshot a day at most.
+         */
+        get: operations["download-station-counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stations/search": {
         parameters: {
             query?: never;
@@ -672,6 +712,16 @@ export interface components {
              */
             operator: "swisscom" | "sunrise" | "salt";
         };
+        OperatorStations: {
+            /** Format: int64 */
+            stations: number;
+            technologies: components["schemas"]["TechnologyCount"][];
+            /**
+             * @description Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.
+             * @enum {string}
+             */
+            value: "swisscom" | "sunrise" | "salt" | "sbb" | "other";
+        };
         Period: {
             /** @description Whether at least part of the site runs adaptive antennas. Null when the file says something that is not recognised. */
             adaptive: boolean | null;
@@ -836,6 +886,18 @@ export interface components {
              * @description How many snapshots there are, on every page.
              */
             total: number;
+        };
+        SnapshotStations: {
+            operators: components["schemas"]["OperatorStations"][];
+            /** @description The snapshot these counts come from. */
+            snapshot: components["schemas"]["Snapshot"];
+            /**
+             * Format: int64
+             * @description How many sites the snapshot publishes.
+             */
+            stations: number;
+            /** @description Every operator's together. */
+            technologies: components["schemas"]["TechnologyCount"][];
         };
         State: {
             /** @description Whether at least part of the site runs adaptive antennas. Null when the file says something that is not recognised. */
@@ -1014,6 +1076,12 @@ export interface components {
             snapshot: components["schemas"]["Snapshot"];
             /** @enum {string} */
             type: "FeatureCollection";
+        };
+        StationCountHistory: {
+            /** @description The credit OFCOM's terms require. */
+            attribution: string;
+            /** @description The oldest first. */
+            snapshots: components["schemas"]["SnapshotStations"][];
         };
         StationCounts: {
             /** @description The credit OFCOM's terms require. */
@@ -1616,6 +1684,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationCounts"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-station-counts": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationCountHistory"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-station-counts": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table. */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description Not modified: the response named by If-None-Match is still the current one. */

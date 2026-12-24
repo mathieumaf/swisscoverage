@@ -81,6 +81,11 @@ page.
   [data-sources.md](data-sources.md) before any code uses it.
 - **Done when:** each chart's series can be downloaded, every value with the
   snapshot it comes from.
+- **So far:** the API gives every snapshot's counts per operator and
+  technology, as JSON and CSV
+  ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
+  Next, in this order: the charts on the website, the downloads of the current
+  data, the cantons and municipalities.
 
 ### Step 7. MCP server
 

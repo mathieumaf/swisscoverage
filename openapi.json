@@ -1014,6 +1014,39 @@
         ],
         "type": "object"
       },
+      "OperatorStations": {
+        "additionalProperties": false,
+        "properties": {
+          "stations": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "technologies": {
+            "items": {
+              "$ref": "#/components/schemas/TechnologyCount"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Who runs the station. `other` groups the stations published without a known operator, such as foreign stations near the border.",
+            "enum": [
+              "swisscom",
+              "sunrise",
+              "salt",
+              "sbb",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "stations",
+          "technologies"
+        ],
+        "type": "object"
+      },
       "Period": {
         "additionalProperties": false,
         "properties": {
@@ -1420,6 +1453,41 @@
           "total",
           "limit",
           "offset"
+        ],
+        "type": "object"
+      },
+      "SnapshotStations": {
+        "additionalProperties": false,
+        "properties": {
+          "operators": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorStations"
+            },
+            "type": "array"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot",
+            "description": "The snapshot these counts come from."
+          },
+          "stations": {
+            "description": "How many sites the snapshot publishes.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "technologies": {
+            "description": "Every operator's together.",
+            "items": {
+              "$ref": "#/components/schemas/TechnologyCount"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "snapshot",
+          "stations",
+          "technologies",
+          "operators"
         ],
         "type": "object"
       },
@@ -1861,6 +1929,27 @@
           "attribution",
           "snapshot",
           "features"
+        ],
+        "type": "object"
+      },
+      "StationCountHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credit OFCOM's terms require.",
+            "type": "string"
+          },
+          "snapshots": {
+            "description": "The oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotStations"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "attribution",
+          "snapshots"
         ],
         "type": "object"
       },
@@ -3114,6 +3203,164 @@
           }
         },
         "summary": "Counts of stations",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/v1/stations/counts/history": {
+      "get": {
+        "description": "How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. GET /v1/stations/counts/history.csv gives the same as a table. It is not paginated: it grows by one snapshot a day at most.",
+        "operationId": "list-station-counts",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationCountHistory"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of stations over time",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/v1/stations/counts/history.csv": {
+      "get": {
+        "description": "How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credit OFCOM's terms require. Each snapshot has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. It is not paginated: it grows by one snapshot a day at most.",
+        "operationId": "download-station-counts",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The table.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of stations over time, as CSV",
         "tags": [
           "Stations"
         ]

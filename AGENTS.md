@@ -110,6 +110,8 @@ curl -sS -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8080
 curl -sS 'http://127.0.0.1:8080/v1/stations/search?lat=46.948&lon=7.4474&radius=300&limit=2'
 curl -sS 'http://127.0.0.1:8080/v1/stations/2683328_1247916_Sunrise%20ZE416-1'
 curl -sS http://127.0.0.1:8080/v1/stations/counts
+curl -sS http://127.0.0.1:8080/v1/stations/counts/history                                      # each snapshot's counts, the oldest first
+curl -sS http://127.0.0.1:8080/v1/stations/counts/history.csv | head -2                        # the columns, then 23 Nov 2026: all,22777,1225,6236,21378,17545
 curl -sS http://127.0.0.1:8080/v1/snapshots
 curl -sS 'http://127.0.0.1:8080/v1/changes/counts?from=2026-11-23&to=2026-12-21'               # 277 appeared, 166 disappeared, 2756 moved (122 changed too), 411 changed
 curl -sS 'http://127.0.0.1:8080/v1/changes?from=2026-12-18&to=2026-12-21'                      # each site, before and after
