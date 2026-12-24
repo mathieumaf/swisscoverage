@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/mathieumaf/swisscoverage/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* **api:** serve what changed between two days ([#92](https://github.com/mathieumaf/swisscoverage/issues/92)) ([49fd201](https://github.com/mathieumaf/swisscoverage/commit/49fd201959908bc20989454b65e3ea4e7bc97806))
+* **web:** show what changed between two days, on a map and as a list ([#94](https://github.com/mathieumaf/swisscoverage/issues/94)) ([ea0ae4e](https://github.com/mathieumaf/swisscoverage/commit/ea0ae4e462d463c145c95a31f9969666c8ba35b9))
+
 ## [0.6.0](https://github.com/mathieumaf/swisscoverage/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
