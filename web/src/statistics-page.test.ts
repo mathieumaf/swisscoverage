@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { dev } from "astro";
+import type { CellCounts } from "./statistics/cells";
 import type { CountHistory } from "./statistics/series";
 
 // The page of statistics, rendered by Astro's dev server against an API that
@@ -40,9 +41,43 @@ const history: CountHistory = {
   ],
 };
 
+const cellFile = (operator: "swisscom" | "salt", cells: number) => ({
+  operator,
+  name: `antenna-database_${operator}_2026-10-12.xlsx`,
+  state: "2026-10-12",
+  received: "2026-12-04",
+  rows: cells,
+  cells,
+  sha256: "2".repeat(64),
+});
+const cells = (g4: number, g5: number) => [
+  { value: "2G" as const, cells: 0 },
+  { value: "3G" as const, cells: 0 },
+  { value: "4G" as const, cells: g4 },
+  { value: "5G" as const, cells: g5 },
+];
+// Sunrise's file is missing, and two of Salt's cells state no technology.
+const cellCounts: CellCounts = {
+  attribution: "Source: Federal Office of Communications OFCOM",
+  operators: [
+    {
+      operator: "swisscom",
+      file: cellFile("swisscom", 116_412),
+      technologies: cells(73_804, 42_608),
+    },
+    { operator: "sunrise", file: null, technologies: [] },
+    {
+      operator: "salt",
+      file: cellFile("salt", 58_206),
+      technologies: cells(38_000, 20_204),
+    },
+  ],
+};
+
 let api: ReturnType<typeof Bun.serve>;
 let site: Awaited<ReturnType<typeof dev>>;
 let answer: () => Response = () => Response.json(history);
+let cellsAnswer: () => Response = () => Response.json(cellCounts);
 const environment: Record<string, string> = {
   // The browsers' origin, unlike the server's: nothing answers there.
   SWISSCOVERAGE_API_URL: "http://127.0.0.1:8081",
@@ -55,10 +90,11 @@ beforeAll(async () => {
   api = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch: (request) =>
-      new URL(request.url).pathname === "/v1/stations/counts/history"
-        ? answer()
-        : new Response(null, { status: 404 }),
+    routes: {
+      "/v1/stations/counts/history": () => answer(),
+      "/v1/cells/counts": () => cellsAnswer(),
+    },
+    fetch: () => new Response(null, { status: 404 }),
   });
   environment.SWISSCOVERAGE_SERVER_API_URL = api.url.origin;
   for (const [name, value] of Object.entries(environment)) {
@@ -138,6 +174,43 @@ describe("the page of statistics", () => {
     expect(shown.match(/<path[^>]*vector-effect/g)).toHaveLength(5 + 4);
   });
 
+  test("shows the cells of each operator's file, and whose is missing", async () => {
+    const { html } = await page("/en/statistics");
+    const section = chart(html, "cells");
+    expect(section).toContain(
+      "174'618 cells in the antenna files of Swisscom and Salt.",
+    );
+    expect(section).toContain(
+      "Swisscom 116'412 cells 4G 73'804 5G 42'608 From Swisscom's file as of 12 October 2026",
+    );
+    expect(section).toContain(
+      "Sunrise No antenna file yet: its number of cells is unknown.",
+    );
+    expect(section).toContain("5G 20'204 Technology not stated 2 From Salt's");
+    expect(section).toContain("antenna database, obtained under the Freedom");
+    // The bars are drawn to one scale.
+    expect(html.match(/(?<=style="width: )\d+%/g)).toEqual(["100%", "50%"]);
+    expect(html).toContain('href="http://127.0.0.1:8081/v1/cells/counts.csv"');
+  });
+
+  test("shows the charts without the cells, when only they fail", async () => {
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    cellsAnswer = () =>
+      Response.json({ status: 500, detail: "hunter2" }, { status: 500 });
+    try {
+      const { status, html } = await page("/en/statistics");
+      expect(status).toBe(200);
+      expect(chart(html, "cells")).toBe(
+        "Cells per operator The cells cannot be loaded right now.",
+      );
+      expect(chart(html, "operators")).toContain("Swisscom 10'068 +17");
+      expect(html).not.toContain("hunter2");
+    } finally {
+      cellsAnswer = () => Response.json(cellCounts);
+      log.mockRestore();
+    }
+  });
+
   test("limits each chart to what its address says, and keeps both", async () => {
     const { html } = await page("/en/statistics?technology=5G&operator=salt");
     expect(chart(html, "operators")).toContain("5G sites per operator");
@@ -189,6 +262,7 @@ describe("the page of statistics", () => {
       const { status, html } = await page("/de/statistics");
       expect(status).toBe(200);
       expect(html).toContain("Die Daten können zurzeit nicht geladen werden.");
+      expect(chart(html, "cells")).toContain("Swisscom 116'412 Zellen");
       expect(html).not.toContain("hunter2");
     } finally {
       answer = () => Response.json(history);

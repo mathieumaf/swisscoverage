@@ -118,6 +118,10 @@ access.
      ([decision 54](../decisions.md#54-counts-over-time-in-one-response-and-one-table)).
      Their CSV holds times, checksums, counts and the contract's own words,
      no text from the file, so no cell a spreadsheet could run as a formula.
+     Nor does that of the cells' counts, whose file names the archive reader
+     checks. Counting reads every cell of the latest files, about 0.05 s, for
+     an answer of 2 KB
+     ([decision 56](../decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
      A page of 1,000 cells is about 0.9 MB, built in about 0.3 s. A cell has
      at most about 7,000 characters of text (boundary 1: five columns of
      1,000, the code's two parts, a canton, and in a search the station's
@@ -146,17 +150,18 @@ access.
    request is built in full (the full list costs about 0.5 s of database
    time). Cloudflare limits `/v1/` to 30 requests per 10 s per address
    (tested 30 Nov 2026: 429 for about 15 s, the website unaffected). It caches
-   no API response, except the counts over time as CSV and rare stations whose
+   no API response, except the counts as CSV and rare stations whose
    label ends like a file name, for 5 minutes ([decision 32](../decisions.md)). Another Cloudflare customer
    could point a domain at the origin and bypass the limit: accepted
    ([decision 36](../decisions.md)).
    The website's server calls the API inside the cluster, so the limit does
    not count what its pages ask for: the counts of the home page (about 40 ms
    on a laptop), the counts over time of the page of statistics (about 30 ms
-   for 30 snapshots), a station and its cells, and the comparison of two days
-   (about 0.1 s over a month). Each web server asks for two comparisons at a
-   time, 20 more wait, and beyond that the page says that the data cannot be
-   loaded (`web/src/api/turns.ts`).
+   for 30 snapshots) and its counts of cells (about 50 ms), a station and its
+   cells, and the comparison of two days (about 0.1 s over a month). Each web
+   server asks for two comparisons and two counts of cells at a time, 20 more
+   of each wait, and beyond that the page says that the data cannot be loaded
+   (`web/src/api/turns.ts`).
    Before the map loads the cells' tiles, `/v1/cells/tiles/` leaves the rate
    limit, and Cloudflare caches each tile for the 5 minutes it allows
    (decision 49): about 8,000 tiles hold cells, 4,515 of them at zoom 14,

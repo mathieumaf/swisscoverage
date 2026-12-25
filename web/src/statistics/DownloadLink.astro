@@ -1,0 +1,18 @@
+---
+// A link to a table of the API, which the visitor's browser downloads.
+
+interface Props {
+  href: string;
+  label: string;
+}
+
+const { href, label } = Astro.props;
+---
+
+<a
+  class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[0.875rem] font-extrabold text-accent-foreground no-underline"
+  href={href}
+>
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+  {label}
+</a>

@@ -345,6 +345,13 @@ export const it: Messages = {
     "{count} impianti nei dati pubblicati il {date}: {change} dal {first}, primo giorno dell’archivio.",
   "statistics.note":
     "Un impianto conta una volta per ognuna delle sue tecnologie: la loro somma supera quindi il numero di impianti. In alcuni giorni l’UFCOM non pubblica alcun file: un numero vale fino al successivo. Un impianto in più o in meno è entrato nel file o ne è uscito: il file non dice se è stato costruito o smantellato.",
+  "statistics.cells": "Celle per operatore",
+  "statistics.cellsTotal":
+    "{count} celle nei file delle antenne di {operators}.",
+  "statistics.cellsNote":
+    "Una cella è una frequenza di un’antenna, in una direzione: un’antenna che trasmette su più frequenze conta più volte, quindi non è un numero di antenne.",
+  "statistics.cellsNoFile":
+    "Ancora nessun file delle antenne: il numero di celle è sconosciuto.",
   "statistics.operators": "Impianti per operatore",
   "statistics.operatorsWith": "Impianti {technology} per operatore",
   "statistics.technologies": "Impianti per tecnologia",

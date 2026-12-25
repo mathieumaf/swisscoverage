@@ -180,6 +180,9 @@ func TestTheAPIsRoleOnlyReads(t *testing.T) {
 	if files, err := api.CellFilePage(ctx, store.Page{Limit: 10}); err != nil || files.Total != 1 {
 		t.Errorf("files of cells: got %+v and %v, want 1", files, err)
 	}
+	if counts, err := api.CellCounts(ctx); err != nil || len(counts.Technologies) != 1 {
+		t.Errorf("counts of cells: got %+v and %v, want those of 1 operator", counts, err)
+	}
 	// Both layers of the tiles, with the whole country in one.
 	x, y, _, _ := storetest.TileOf(14, found.Cells[0].Position)
 	for _, id := range []store.TileID{{Z: 6, X: 33, Y: 22}, {Z: 14, X: x, Y: y}} {

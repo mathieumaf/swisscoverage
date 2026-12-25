@@ -345,6 +345,13 @@ export const de: Messages = {
     "{count} Standorte in den Daten vom {date}: {change} seit dem {first}, dem ersten Tag des Archivs.",
   "statistics.note":
     "Ein Standort zählt einmal für jede seiner Technologien: Zusammen ergeben sie also mehr als die Zahl der Standorte. An manchen Tagen veröffentlicht das BAKOM keine Datei: Eine Zahl gilt bis zur nächsten. Ein Standort mehr oder weniger ist in der Datei neu oder nicht mehr enthalten: Die Datei sagt nicht, ob er gebaut oder abgebaut wurde.",
+  "statistics.cells": "Zellen pro Betreiber",
+  "statistics.cellsTotal":
+    "{count} Zellen in den Antennendateien von {operators}.",
+  "statistics.cellsNote":
+    "Eine Zelle ist eine Frequenz einer Antenne in einer Richtung: Eine Antenne, die auf mehreren Frequenzen sendet, zählt mehrmals. Das ist also keine Anzahl Antennen.",
+  "statistics.cellsNoFile":
+    "Noch keine Antennendatei: Die Zahl der Zellen ist unbekannt.",
   "statistics.operators": "Standorte pro Betreiber",
   "statistics.operatorsWith": "{technology}-Standorte pro Betreiber",
   "statistics.technologies": "Standorte pro Technologie",

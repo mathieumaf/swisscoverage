@@ -85,7 +85,9 @@ page.
   technology, as JSON and CSV
   ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)),
   and the website draws them, each chart with its file
-  ([decision 55](decisions.md#55-charts-draw-the-change-since-the-first-day)).
+  ([decision 55](decisions.md#55-charts-draw-the-change-since-the-first-day)),
+  after each operator's cells per technology, from its latest file
+  ([decision 56](decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
   Next, in this order: the downloads of the current data, the cantons and
   municipalities.
 

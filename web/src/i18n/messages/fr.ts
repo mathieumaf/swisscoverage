@@ -351,6 +351,13 @@ export const fr: Messages = {
     "{count} sites dans les données publiées le {date} : {change} depuis le {first}, premier jour de l’archive.",
   "statistics.note":
     "Un site compte une fois pour chacune de ses technologies : leur somme dépasse donc le nombre de sites. Certains jours, l’OFCOM ne publie pas de fichier : un nombre vaut jusqu’au suivant. Un site de plus ou de moins est entré dans le fichier ou en est sorti : le fichier ne dit pas s’il a été construit ou démonté.",
+  "statistics.cells": "Cellules par opérateur",
+  "statistics.cellsTotal":
+    "{count} cellules dans les fichiers d’antennes de {operators}.",
+  "statistics.cellsNote":
+    "Une cellule est une fréquence d’une antenne, dans une direction : une antenne qui émet sur plusieurs fréquences compte plusieurs fois, ce n’est donc pas un nombre d’antennes.",
+  "statistics.cellsNoFile":
+    "Pas encore de fichier d’antennes : son nombre de cellules est inconnu.",
   "statistics.operators": "Sites par opérateur",
   "statistics.operatorsWith": "Sites {technology} par opérateur",
   "statistics.technologies": "Sites par technologie",
