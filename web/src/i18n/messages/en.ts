@@ -330,6 +330,30 @@ export const en = {
   "changes.distance": "Moved by {distance} m",
   "changes.page": "The station’s page",
   "changes.pageBefore": "Its history before the move",
+  "nav.statistics": "Statistics",
+  "statistics.title": "Statistics",
+  "statistics.description":
+    "How many mobile network sites each operator has in Switzerland, and with which technologies, day after day, from OFCOM’s open data.",
+  "statistics.summary":
+    "{count} sites in the data published on {date}: {change} since {first}, the first day of the archive.",
+  "statistics.note":
+    "A site counts once for each of its technologies, so theirs do not add up to the number of sites. OFCOM publishes no file on some days: a count holds until the next one. A site more or less is one that entered or left the file: the file does not say whether it was built or taken down.",
+  "statistics.operators": "Sites per operator",
+  "statistics.operatorsWith": "{technology} sites per operator",
+  "statistics.technologies": "Sites per technology",
+  "statistics.technologiesOf": "Sites per technology: {operator}",
+  "statistics.all": "All",
+  "statistics.on": "On {date}",
+  "statistics.axis": "Sites more or fewer than on {date}",
+  "statistics.table": "The numbers as a table",
+  "statistics.published": "Published on",
+  "statistics.tableLatest":
+    "The latest {count} snapshots. The file holds them all.",
+  "statistics.download": "Download the counts (CSV)",
+  "statistics.operatorsInFile":
+    "One file for both charts. This one is the column {value}, one line per snapshot and operator.",
+  "statistics.technologiesInFile":
+    "One file for both charts. This one is the lines whose operator is {value}, one column per technology.",
 } as const;
 
 export type MessageKey = keyof typeof en;

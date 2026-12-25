@@ -20,11 +20,9 @@ describe("isLocale", () => {
 });
 
 describe("formatNumber", () => {
-  // The separator itself comes from the ICU data of the runtime, which differs
-  // between platforms: only its presence is checked.
   test("groups thousands", () => {
     for (const locale of ["fr", "de", "it", "en"] as const) {
-      expect(formatNumber(locale, 22761)).toMatch(/^22\D761$/);
+      expect(formatNumber(locale, 22761)).toBe("22'761");
     }
   });
 });

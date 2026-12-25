@@ -337,4 +337,28 @@ export const it: Messages = {
   "changes.distance": "Spostato di {distance} m",
   "changes.page": "Pagina dell’impianto",
   "changes.pageBefore": "La sua cronologia prima dello spostamento",
+  "nav.statistics": "Statistiche",
+  "statistics.title": "Statistiche",
+  "statistics.description":
+    "Quanti impianti di telefonia mobile ha ogni operatore in Svizzera, e con quali tecnologie, giorno dopo giorno, dai dati aperti dell’UFCOM.",
+  "statistics.summary":
+    "{count} impianti nei dati pubblicati il {date}: {change} dal {first}, primo giorno dell’archivio.",
+  "statistics.note":
+    "Un impianto conta una volta per ognuna delle sue tecnologie: la loro somma supera quindi il numero di impianti. In alcuni giorni l’UFCOM non pubblica alcun file: un numero vale fino al successivo. Un impianto in più o in meno è entrato nel file o ne è uscito: il file non dice se è stato costruito o smantellato.",
+  "statistics.operators": "Impianti per operatore",
+  "statistics.operatorsWith": "Impianti {technology} per operatore",
+  "statistics.technologies": "Impianti per tecnologia",
+  "statistics.technologiesOf": "Impianti per tecnologia: {operator}",
+  "statistics.all": "Tutto",
+  "statistics.on": "Il {date}",
+  "statistics.axis": "Impianti in più o in meno rispetto al {date}",
+  "statistics.table": "Le cifre in una tabella",
+  "statistics.published": "Pubblicato il",
+  "statistics.tableLatest":
+    "Le ultime {count} pubblicazioni. Il file le contiene tutte.",
+  "statistics.download": "Scarica le cifre (CSV)",
+  "statistics.operatorsInFile":
+    "Un solo file per i due grafici. Questo corrisponde alla colonna {value}, con una riga per pubblicazione e per operatore.",
+  "statistics.technologiesInFile":
+    "Un solo file per i due grafici. Questo corrisponde alle righe il cui operatore è {value}, con una colonna per tecnologia.",
 };

@@ -1,0 +1,196 @@
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { dev } from "astro";
+import type { CountHistory } from "./statistics/series";
+
+// The page of statistics, rendered by Astro's dev server against an API that
+// this test serves on this machine with answers written here.
+
+const technologies = (g4: number, g5: number) => [
+  { value: "2G" as const, stations: 0 },
+  { value: "3G" as const, stations: 0 },
+  { value: "4G" as const, stations: g4 },
+  { value: "5G" as const, stations: g5 },
+];
+const day = (
+  publishedAt: string,
+  swisscom: [number, number],
+  salt: [number, number],
+): CountHistory["snapshots"][number] => ({
+  snapshot: {
+    publishedAt,
+    sha256: "1".repeat(64),
+    sites: swisscom[0] + salt[0],
+  },
+  stations: swisscom[0] + salt[0],
+  technologies: technologies(swisscom[0] + salt[0], swisscom[1] + salt[1]),
+  operators: [
+    {
+      value: "swisscom",
+      stations: swisscom[0],
+      technologies: technologies(...swisscom),
+    },
+    { value: "salt", stations: salt[0], technologies: technologies(...salt) },
+  ],
+});
+const history: CountHistory = {
+  attribution: "Source: Federal Office of Communications OFCOM",
+  snapshots: [
+    day("2026-11-23T22:01:35Z", [10_051, 7_237], [6_648, 6_184]),
+    day("2026-12-23T23:30:00Z", [10_068, 7_279], [6_640, 6_285]),
+  ],
+};
+
+let api: ReturnType<typeof Bun.serve>;
+let site: Awaited<ReturnType<typeof dev>>;
+let answer: () => Response = () => Response.json(history);
+const environment: Record<string, string> = {
+  // The browsers' origin, unlike the server's: nothing answers there.
+  SWISSCOVERAGE_API_URL: "http://127.0.0.1:8081",
+  ASTRO_TELEMETRY_DISABLED: "1",
+  ASTRO_DISABLE_UPDATE_CHECK: "true",
+};
+const previous: Record<string, string | undefined> = {};
+
+beforeAll(async () => {
+  api = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: (request) =>
+      new URL(request.url).pathname === "/v1/stations/counts/history"
+        ? answer()
+        : new Response(null, { status: 404 }),
+  });
+  environment.SWISSCOVERAGE_SERVER_API_URL = api.url.origin;
+  for (const [name, value] of Object.entries(environment)) {
+    previous[name] = process.env[name];
+    process.env[name] = value;
+  }
+  // A port chosen once: should the dev server restart, it comes back on it.
+  const free = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: { data() {} },
+  });
+  const port = free.port;
+  free.stop(true);
+  site = await dev({
+    root: new URL("..", import.meta.url).pathname,
+    logLevel: "silent",
+    server: { host: "127.0.0.1", port },
+  });
+  // The first page compiles the site, which can outlast a test's time limit on
+  // a busy machine.
+  await page("/en/statistics");
+}, 60_000);
+
+afterAll(async () => {
+  await site?.stop();
+  api?.stop(true);
+  for (const [name, value] of Object.entries(previous)) {
+    if (value === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = value;
+    }
+  }
+});
+
+async function page(path: string): Promise<{ status: number; html: string }> {
+  const response = await fetch(`http://127.0.0.1:${site.address.port}${path}`, {
+    redirect: "manual",
+  });
+  return {
+    status: response.status,
+    html: (await response.text())
+      .replace(/&#(x27|39);/g, "'")
+      .replace(/&(amp|#38);/g, "&"),
+  };
+}
+
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+// A chart's section, without the copy Astro sends in a template.
+const chart = (html: string, id: string) =>
+  text(
+    html
+      .replace(/<template[\s\S]*?<\/template>/g, "")
+      .match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`))?.[0] ?? "",
+  );
+
+describe("the page of statistics", () => {
+  test("shows both charts and their numbers, without JavaScript", async () => {
+    const { status, html } = await page("/en/statistics");
+    expect(status).toBe(200);
+    // The days are those in Switzerland: 23:30 UTC is the next one.
+    expect(text(html.match(/<p id="summary"[\s\S]*?<\/p>/)?.[0] ?? "")).toBe(
+      "16'708 sites in the data published on 24 December 2026: +9 since 23 November 2026, the first day of the archive.",
+    );
+    const operators = chart(html, "operators");
+    expect(operators).toContain("Swisscom 10'068 +17");
+    expect(operators).toContain("Salt 6'640 -8");
+    expect(operators).toContain("SBB 0 0");
+    expect(chart(html, "technologies")).toContain("5G 13'564 +143");
+    expect(html).toContain("<path");
+  });
+
+  test("limits each chart to what its address says, and keeps both", async () => {
+    const { html } = await page("/en/statistics?technology=5G&operator=salt");
+    expect(chart(html, "operators")).toContain("5G sites per operator");
+    expect(chart(html, "operators")).toContain("Swisscom 7'279 +42");
+    expect(chart(html, "operators")).toContain("the column stations_5g");
+    expect(chart(html, "technologies")).toContain("5G 6'285 +101");
+    expect(html).toContain('href="?technology=4G&operator=salt#operators"');
+    expect(html).toContain('href="?technology=5G#technologies"');
+  });
+
+  test("takes a limit it does not know for none", async () => {
+    const { status, html } = await page(
+      "/en/statistics?technology=%3Cscript%3E&operator=constructor",
+    );
+    expect(status).toBe(200);
+    expect(chart(html, "operators")).toStartWith("Sites per operator");
+    expect(html).not.toContain("operator=constructor");
+  });
+
+  test("offers the file from the browsers' origin, never the server's", async () => {
+    const { html } = await page("/fr/statistics");
+    expect(html).toContain(
+      'href="http://127.0.0.1:8081/v1/stations/counts/history.csv"',
+    );
+    expect(html).not.toContain(api.url.host);
+  });
+
+  test("shows the numbers of an archive of one snapshot", async () => {
+    answer = () =>
+      Response.json({ ...history, snapshots: history.snapshots.slice(0, 1) });
+    try {
+      const { status, html } = await page("/en/statistics");
+      expect(status).toBe(200);
+      expect(chart(html, "operators")).toContain("Swisscom 10'051 0");
+      expect(html).not.toContain("NaN");
+    } finally {
+      answer = () => Response.json(history);
+    }
+  });
+
+  test("still renders when the API fails, without its details", async () => {
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    answer = () =>
+      Response.json(
+        { status: 500, detail: "postgres://reader:hunter2@db.internal" },
+        { status: 500 },
+      );
+    try {
+      const { status, html } = await page("/de/statistics");
+      expect(status).toBe(200);
+      expect(html).toContain("Die Daten können zurzeit nicht geladen werden.");
+      expect(html).not.toContain("hunter2");
+    } finally {
+      answer = () => Response.json(history);
+      log.mockRestore();
+    }
+  });
+});

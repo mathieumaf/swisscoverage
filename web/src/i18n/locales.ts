@@ -20,12 +20,18 @@ const intlTags: Record<Locale, string> = {
   en: "en-CH",
 };
 
+// Thousands are set apart by an apostrophe in every language: for French, the
+// server and some browsers disagree on the character, and a page can show
+// numbers written by both.
 export function formatNumber(
   locale: Locale,
   value: number,
   options?: Intl.NumberFormatOptions,
 ): string {
-  return new Intl.NumberFormat(intlTags[locale], options).format(value);
+  return new Intl.NumberFormat(intlTags[locale], options)
+    .formatToParts(value)
+    .map((part) => (part.type === "group" ? "'" : part.value))
+    .join("");
 }
 
 // A day in few characters, such as "12 Oct 2026", for a line that must

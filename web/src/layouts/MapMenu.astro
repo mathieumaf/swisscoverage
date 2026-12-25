@@ -24,8 +24,11 @@ const group = "grid gap-1 rounded-2xl bg-field p-1";
 <div class="flex flex-col gap-2 px-4 pb-4 text-[0.8125rem] font-bold">
   <nav aria-label={t("nav.pages")}>
     <ul class="grid grid-cols-2 gap-2">
-      <li class="col-span-2">
+      <li>
         <a class={`${item} bg-field`} href={`/${locale}/changes`}>{t("nav.changes")}</a>
+      </li>
+      <li>
+        <a class={`${item} bg-field`} href={`/${locale}/statistics`}>{t("nav.statistics")}</a>
       </li>
       <li>
         <a class={`${item} bg-field`} href={`/${locale}/api`}>{t("nav.api")}</a>

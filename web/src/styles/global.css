@@ -54,6 +54,12 @@
   --danger: #b91c1c;
   /* The inside of what the map draws hollow: cells no public site has. */
   --hollow: #ffffff;
+  /* The technologies on the charts, one hue from the oldest to the newest,
+     apart from the operators' colours. */
+  --generation-2g: #dc6fb6;
+  --generation-3g: #b8408f;
+  --generation-4g: #86256a;
+  --generation-5g: #4f0f3e;
 }
 
 /* The theme follows the system unless the visitor chose one, which the
@@ -79,6 +85,10 @@
     --notice-foreground: #ffd27a;
     --danger: #f87171;
     --hollow: #0f1115;
+    --generation-2g: #a8428a;
+    --generation-3g: #cf66b0;
+    --generation-4g: #ec98d5;
+    --generation-5g: #fdd3f0;
   }
 }
 
@@ -96,6 +106,10 @@
   --notice-foreground: #ffd27a;
   --danger: #f87171;
   --hollow: #0f1115;
+  --generation-2g: #a8428a;
+  --generation-3g: #cf66b0;
+  --generation-4g: #ec98d5;
+  --generation-5g: #fdd3f0;
 }
 
 /* The theme's button shows the visitor's choice: the system's, light or
