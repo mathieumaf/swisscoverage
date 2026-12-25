@@ -249,6 +249,27 @@ FROM station_state st, unnest(st.technologies) AS technology
 WHERE st.valid_to IS NULL
 GROUP BY technology;
 
+-- name: ListStationCountChanges :many
+-- By how much each snapshot changed the number of sites of each operator, in
+-- all (an empty technology) and for each technology. Added up from the first
+-- snapshot on, they give the counts of every one, without reading each
+-- snapshot's sites. A count that a snapshot left as it was has no row.
+SELECT change.published_at::timestamptz AS published_at, s.operator,
+       technology::text AS technology, sum(change.sites)::bigint AS change
+FROM (
+    SELECT station_id, technologies, valid_from AS published_at, 1 AS sites
+    FROM station_state
+    UNION ALL
+    SELECT station_id, technologies, valid_to, -1
+    FROM station_state
+    WHERE valid_to IS NOT NULL
+) change
+JOIN station s ON s.id = change.station_id
+CROSS JOIN LATERAL unnest(change.technologies || ''::text) AS technology
+GROUP BY change.published_at, s.operator, technology
+HAVING sum(change.sites) <> 0
+ORDER BY change.published_at;
+
 -- The cells of OFCOM's antenna database, file by file (decision 46).
 
 -- name: ListCellFiles :many

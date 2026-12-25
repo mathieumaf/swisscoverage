@@ -1027,6 +1027,60 @@ func (q *Queries) ListStationCells(ctx context.Context, arg ListStationCellsPara
 	return items, nil
 }
 
+const listStationCountChanges = `-- name: ListStationCountChanges :many
+SELECT change.published_at::timestamptz AS published_at, s.operator,
+       technology::text AS technology, sum(change.sites)::bigint AS change
+FROM (
+    SELECT station_id, technologies, valid_from AS published_at, 1 AS sites
+    FROM station_state
+    UNION ALL
+    SELECT station_id, technologies, valid_to, -1
+    FROM station_state
+    WHERE valid_to IS NOT NULL
+) change
+JOIN station s ON s.id = change.station_id
+CROSS JOIN LATERAL unnest(change.technologies || ''::text) AS technology
+GROUP BY change.published_at, s.operator, technology
+HAVING sum(change.sites) <> 0
+ORDER BY change.published_at
+`
+
+type ListStationCountChangesRow struct {
+	PublishedAt time.Time
+	Operator    string
+	Technology  string
+	Change      int64
+}
+
+// By how much each snapshot changed the number of sites of each operator, in
+// all (an empty technology) and for each technology. Added up from the first
+// snapshot on, they give the counts of every one, without reading each
+// snapshot's sites. A count that a snapshot left as it was has no row.
+func (q *Queries) ListStationCountChanges(ctx context.Context) ([]ListStationCountChangesRow, error) {
+	rows, err := q.db.Query(ctx, listStationCountChanges)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStationCountChangesRow
+	for rows.Next() {
+		var i ListStationCountChangesRow
+		if err := rows.Scan(
+			&i.PublishedAt,
+			&i.Operator,
+			&i.Technology,
+			&i.Change,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStationStates = `-- name: ListStationStates :many
 SELECT valid_from, valid_to, kind, power_class, technologies, adaptive,
        permit_type, permit_date, installation_limit_value,

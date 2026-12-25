@@ -78,7 +78,7 @@ access.
 | Archive job          | OFCOM's catalogue and file, unattended                                  | In `swisscoverage-data`: address, dates and checksum format checked; SHA-256 verified against the catalogue; values passed to steps through the environment                                                                                                                                                                                                                                                                                                                       |
 | Archive index, files | Fetched by `ingest` over HTTPS                                          | Every value checked, every download bounded, SHA-256 verified; history never rewritten or emptied (boundary 8)                                                                                                                                                                                                                                                                                                                                                                    |
 | Database             | `DATABASE_URL`; rows from `ingest`                                      | Parameterised SQL only; the schema constrains every value; one transaction per snapshot or workbook                                                                                                                                                                                                                                                                                                                                                                               |
-| Public API           | Path, query, headers of anonymous requests                              | Validated against the contract, unknown parameters refused; parameterised SQL; read-only transactions on read-only connections; lists capped at 1,000 (the full station list and the changes are bounded by the dataset); errors without internals (boundary 4)                                                                                                                                                                                                                   |
+| Public API           | Path, query, headers of anonymous requests                              | Validated against the contract, unknown parameters refused; parameterised SQL; read-only transactions on read-only connections; lists capped at 1,000 (the full station list and the changes are bounded by the dataset, the counts over time by the number of snapshots); errors without internals (boundary 4)                                                                                                                                                                  |
 | MCP server           | _Unverified._ Tool arguments chosen by an AI model                      | Must treat them as untrusted, reach data only through the API, and return data as data, never as instructions                                                                                                                                                                                                                                                                                                                                                                     |
 | Website server       | Paths, station ids, `Accept-Language`, API responses                    | Unknown language → 404; station id checked against the contract's pattern, percent-encoded, 404 when unknown; `Accept-Language` only picks among four; a period's days are read as dates and kept within the archive's; calls go only to the configured origin (http/https, no path or credentials) with contract paths; 5 s timeout; failures logged, the page says only that data cannot be loaded; Astro escapes every value (boundary 6)                                      |
 | Website in browser   | API strings, base map, swisstopo answers, shared addresses              | React renders API strings as text; map layers draw positions and colours only. API calls: origin from the server, contract paths, no redirects, 60 s. Base map from the one style address; MapLibre runs nothing it receives. swisstopo: one address, no credentials or redirects, 10 s, results shape-checked, positions inside the map, HTML label reduced to text, five kept. A shared address only selects known values; its station becomes a percent-encoded path parameter |
@@ -113,6 +113,11 @@ access.
      566 bytes each if not one were the same. The archive's first month is
      2 MB, in 0.25 s, half the time of the station list
      ([decision 52](../decisions.md#52-changes-between-two-days-moves-recognised)).
+     The counts over time grow with each snapshot, usually one a day, by about 1.2 KB:
+     35 KB and 0.03 s for the first month
+     ([decision 54](../decisions.md#54-counts-over-time-in-one-response-and-one-table)).
+     Their CSV holds times, checksums, counts and the contract's own words,
+     no text from the file, so no cell a spreadsheet could run as a formula.
      A page of 1,000 cells is about 0.9 MB, built in about 0.3 s. A cell has
      at most about 7,000 characters of text (boundary 1: five columns of
      1,000, the code's two parts, a canton, and in a search the station's
@@ -141,8 +146,8 @@ access.
    request is built in full (the full list costs about 0.5 s of database
    time). Cloudflare limits `/v1/` to 30 requests per 10 s per address
    (tested 30 Nov 2026: 429 for about 15 s, the website unaffected). It caches
-   no API response, except rare stations whose label ends like a file name,
-   for 5 minutes ([decision 32](../decisions.md)). Another Cloudflare customer
+   no API response, except the counts over time as CSV and rare stations whose
+   label ends like a file name, for 5 minutes ([decision 32](../decisions.md)). Another Cloudflare customer
    could point a domain at the origin and bypass the limit: accepted
    ([decision 36](../decisions.md)).
    The website's server calls the API inside the cluster, so the limit does
