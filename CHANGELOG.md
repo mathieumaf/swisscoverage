@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.0](https://github.com/mathieumaf/swisscoverage/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* **api:** serve the counts of every snapshot, as JSON and CSV ([#95](https://github.com/mathieumaf/swisscoverage/issues/95)) ([1ee25a2](https://github.com/mathieumaf/swisscoverage/commit/1ee25a279d6b9dc22c7a91f639f9b4e7a762bc74))
+* count each operator's cells, per technology ([#98](https://github.com/mathieumaf/swisscoverage/issues/98)) ([d62bef7](https://github.com/mathieumaf/swisscoverage/commit/d62bef7a1ce9169b7341df4d528dd9353e610b76))
+* **web:** chart the number of sites over time ([#97](https://github.com/mathieumaf/swisscoverage/issues/97)) ([2f4983f](https://github.com/mathieumaf/swisscoverage/commit/2f4983fb5be4f628a448eec55db1f15b193c158b))
+
 ## [0.7.0](https://github.com/mathieumaf/swisscoverage/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
