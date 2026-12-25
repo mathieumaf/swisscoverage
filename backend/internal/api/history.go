@@ -52,16 +52,9 @@ func registerHistory(humaAPI huma.API, h handlers) {
 			"terms require. Each snapshot has one line per operator, after one whose operator is " +
 			"`" + allOperators + "`, for all of them together. Read the columns by their names: " +
 			"others may be added. " + bound,
-		Tags:   []string{"Stations"},
-		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
-		Responses: map[string]*huma.Response{
-			"200": {
-				Description: "The table.",
-				Content: map[string]*huma.MediaType{
-					"text/csv": {Schema: &huma.Schema{Type: huma.TypeString}},
-				},
-			},
-		},
+		Tags:      []string{"Stations"},
+		Errors:    []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
+		Responses: tableResponses(),
 	}, h.downloadStationCounts)
 }
 
@@ -136,21 +129,12 @@ func technologyCounts(tally store.Tally) []TechnologyCount {
 	return counts
 }
 
-type downloadStationCountsOutput struct {
-	ContentType        string `header:"Content-Type" hidden:"true"`
-	ContentDisposition string `header:"Content-Disposition" hidden:"true"`
-	Body               []byte
-}
-
-func (h handlers) downloadStationCounts(ctx context.Context, _ *struct{}) (*downloadStationCountsOutput, error) {
+func (h handlers) downloadStationCounts(ctx context.Context, _ *struct{}) (*tableOutput, error) {
 	history, err := h.countsHistory(ctx)
 	if err != nil {
 		return nil, err
 	}
-	header := []string{"published_at", "sha256", "operator", "stations"}
-	for _, technology := range ofcom.Technologies() {
-		header = append(header, "stations_"+strings.ToLower(string(technology)))
-	}
+	header := append([]string{"published_at", "sha256", "operator", "stations"}, technologyColumns("stations_")...)
 	rows := [][]string{append(header, "attribution")}
 	for _, counts := range history {
 		row := func(operator string, tally store.Tally) {
@@ -168,15 +152,48 @@ func (h handlers) downloadStationCounts(ctx context.Context, _ *struct{}) (*down
 			row(string(operator), counts.Operators[operator])
 		}
 	}
+	return h.table(ctx, "swisscoverage-station-counts.csv", rows)
+}
+
+// technologyColumns names a table's column of each technology.
+func technologyColumns(prefix string) []string {
+	var columns []string
+	for _, technology := range ofcom.Technologies() {
+		columns = append(columns, prefix+strings.ToLower(string(technology)))
+	}
+	return columns
+}
+
+// tableOutput is a table to download, as CSV.
+type tableOutput struct {
+	ContentType        string `header:"Content-Type" hidden:"true"`
+	ContentDisposition string `header:"Content-Disposition" hidden:"true"`
+	Body               []byte
+}
+
+// table answers rows, the first being the header, as a file of that name.
+func (h handlers) table(ctx context.Context, name string, rows [][]string) (*tableOutput, error) {
 	var body bytes.Buffer
 	writer := csv.NewWriter(&body)
 	writer.UseCRLF = true
 	if err := writer.WriteAll(rows); err != nil {
 		return nil, h.internal(ctx, err)
 	}
-	return &downloadStationCountsOutput{
+	return &tableOutput{
 		ContentType:        csvContentType,
-		ContentDisposition: `attachment; filename="swisscoverage-station-counts.csv"`,
+		ContentDisposition: `attachment; filename="` + name + `"`,
 		Body:               body.Bytes(),
 	}, nil
+}
+
+// tableResponses describes a table in the contract.
+func tableResponses() map[string]*huma.Response {
+	return map[string]*huma.Response{
+		"200": {
+			Description: "The table.",
+			Content: map[string]*huma.MediaType{
+				"text/csv": {Schema: &huma.Schema{Type: huma.TypeString}},
+			},
+		},
+	}
 }

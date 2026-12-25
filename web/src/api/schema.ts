@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/v1/cells/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of cells
+         * @description How many cells the latest file of each operator holds, in all and for each technology. A cell is a row of the file: one frequency of an antenna, in one direction. An antenna that transmits on several frequencies counts once for each, so this is not a number of antennas. A cell whose technology is blank or not recognised counts only in all. The files do not all describe the same day: each operator's says which. GET /v1/cells/counts.csv gives the same as a table.
+         */
+        get: operations["count-cells"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cells/counts.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of cells, as CSV
+         * @description How many cells the latest file of each operator holds, in all and for each technology. A cell is a row of the file: one frequency of an antenna, in one direction. An antenna that transmits on several frequencies counts once for each, so this is not a number of antennas. A cell whose technology is blank or not recognised counts only in all. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `operator`; `file`, `state`, `received` and `sha256`, the file and its days, as GET /v1/cells/files gives them; `cells`, its number of cells; one column per technology, such as `cells_5g`; and `attribution`, the credit for the antenna database. An operator without a file has a line with only its name and the credit. Read the columns by their names: others may be added.
+         */
+        get: operations["download-cell-counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cells/files": {
         parameters: {
             query?: never;
@@ -268,6 +308,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CellCounts: {
+            /** @description The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act. */
+            attribution: string;
+            /** @description Swisscom, Sunrise and Salt, in this order. */
+            operators: components["schemas"]["OperatorCells"][];
+        };
         CellFile: {
             /**
              * Format: int64
@@ -667,6 +713,17 @@ export interface components {
             distance: number;
             /** @description The station's identifier in the earlier snapshot. Its own response holds its history until then. */
             id: string;
+        };
+        OperatorCells: {
+            /** @description The operator's latest file, whose cells are counted: its cells is their number. Null when none is loaded: how many cells the operator has is then unknown. */
+            file: components["schemas"]["LatestCellFile"];
+            /**
+             * @description Swisscom, Sunrise or Salt: the operators whose files of OFCOM's antenna database the project requests.
+             * @enum {string}
+             */
+            operator: "swisscom" | "sunrise" | "salt";
+            /** @description Every technology, with zero when no cell of the file has it. Empty without a file. */
+            technologies: components["schemas"]["TechnologyCells"][];
         };
         OperatorChanges: {
             /** Format: int64 */
@@ -1164,6 +1221,15 @@ export interface components {
             /** @description In generation order. Empty when the file lists none that is recognised. */
             technologies: ("2G" | "3G" | "4G" | "5G")[];
         };
+        TechnologyCells: {
+            /** Format: int64 */
+            cells: number;
+            /**
+             * @description A mobile network generation.
+             * @enum {string}
+             */
+            value: "2G" | "3G" | "4G" | "5G";
+        };
         TechnologyCount: {
             /** Format: int64 */
             stations: number;
@@ -1182,6 +1248,128 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "count-cells": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellCounts"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-cell-counts": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table. */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-cell-files": {
         parameters: {
             query?: {

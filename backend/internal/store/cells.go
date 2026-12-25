@@ -452,6 +452,40 @@ func (s *Store) CellFilePage(ctx context.Context, page Page) (CellFilePage, erro
 	return result, err
 }
 
+// CellCounts says how many cells each operator's latest file holds.
+type CellCounts struct {
+	// Latest is each operator's latest file, which gives its number of cells.
+	Latest LatestCellFiles
+	// Technologies may have no entry for an operator without a file, nor for a
+	// technology without a cell. A cell that states no technology is in none.
+	Technologies map[ofcom.Operator]map[ofcom.Technology]int
+}
+
+// CellCounts returns how many cells each operator's latest file holds, by
+// technology.
+func (s *Store) CellCounts(ctx context.Context) (CellCounts, error) {
+	result := CellCounts{Technologies: map[ofcom.Operator]map[ofcom.Technology]int{}}
+	err := s.read(ctx, func(queries *query.Queries) error {
+		var err error
+		if result.Latest, err = latestCellFiles(ctx, queries); err != nil {
+			return err
+		}
+		rows, err := queries.CountCurrentCells(ctx)
+		if err != nil {
+			return fmt.Errorf("counting the cells of each operator: %w", err)
+		}
+		for _, row := range rows {
+			operator := ofcom.Operator(row.FileOperator)
+			if result.Technologies[operator] == nil {
+				result.Technologies[operator] = map[ofcom.Technology]int{}
+			}
+			result.Technologies[operator][ofcom.Technology(row.Technology)] = int(row.Cells)
+		}
+		return nil
+	})
+	return result, err
+}
+
 func latestCellFiles(ctx context.Context, queries *query.Queries) (LatestCellFiles, error) {
 	rows, err := queries.LatestCellFiles(ctx)
 	if err != nil {

@@ -204,6 +204,42 @@ type CopyIncomingStationsParams struct {
 	InstallationLimitValue pgtype.Float8
 }
 
+const countCurrentCells = `-- name: CountCurrentCells :many
+SELECT file_operator, technology::text AS technology, count(*) AS cells
+FROM current_cell
+WHERE technology IS NOT NULL
+GROUP BY file_operator, technology
+`
+
+type CountCurrentCellsRow struct {
+	FileOperator string
+	Technology   string
+	Cells        int64
+}
+
+// How many cells of each technology each operator's latest file holds. A
+// technology without a cell has no row, and neither have the cells that state
+// none.
+func (q *Queries) CountCurrentCells(ctx context.Context) ([]CountCurrentCellsRow, error) {
+	rows, err := q.db.Query(ctx, countCurrentCells)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCurrentCellsRow
+	for rows.Next() {
+		var i CountCurrentCellsRow
+		if err := rows.Scan(&i.FileOperator, &i.Technology, &i.Cells); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countCurrentStations = `-- name: CountCurrentStations :one
 SELECT count(*) FROM station_state WHERE valid_to IS NULL
 `

@@ -1,0 +1,96 @@
+---
+import { formatList, formatNumber, type Locale } from "../i18n/locales";
+import { translator } from "../i18n/translate";
+import { cellCount, sourceText } from "../map/cells";
+import { operatorColors } from "../map/stations";
+import { type CellCounts, operatorCells } from "./cells";
+import DownloadLink from "./DownloadLink.astro";
+
+// How many cells each operator's latest antenna file holds, a bar per
+// operator divided by technology (decision 56). Every number is written, so
+// it needs no script.
+
+interface Props {
+  locale: Locale;
+  // Both are missing when the API did not answer.
+  counts: CellCounts | undefined;
+  csv: string | undefined;
+}
+
+const { locale, counts, csv } = Astro.props;
+const t = translator(locale);
+const operators = operatorCells(counts);
+const loaded = operators.filter(({ file }) => file !== null);
+const total = loaded.reduce((sum, { cells }) => sum + cells, 0);
+const longest = Math.max(1, ...loaded.map(({ cells }) => cells));
+---
+
+<section id="cells" class="scroll-mt-6 rounded-3xl bg-surface p-8 phone:p-5">
+  <h2 class="text-[1.5rem] leading-tight font-extrabold tracking-[-0.015em]">
+    {t("statistics.cells")}
+  </h2>
+  {counts === undefined || csv === undefined ? (
+    <p class="mt-4 rounded-2xl bg-notice px-5 py-4 font-semibold text-notice-foreground">
+      {t("cells.unavailable")}
+    </p>
+  ) : (
+    <>
+      <p class="mt-3 max-w-[48rem] text-[0.9375rem] leading-relaxed text-muted">
+        {loaded.length > 0 && (
+          <strong class="text-foreground">
+            {t("statistics.cellsTotal", {
+              count: formatNumber(locale, total),
+              operators: formatList(
+                locale,
+                loaded.map(({ operator }) => t(`operator.${operator}`)),
+              ),
+            })}
+          </strong>
+        )}{" "}
+        {t("statistics.cellsNote")}
+      </p>
+      <ul class="mt-6 flex flex-col gap-7">
+        {operators.map(({ operator, file, cells, parts }) => (
+          <li>
+            <div class="flex flex-wrap items-baseline gap-x-3">
+              <h3 class="flex items-center gap-2 font-bold">
+                <span class="size-2.5 flex-none rounded-full" style={`background: ${operatorColors[operator]}`}></span>
+                {t(`operator.${operator}`)}
+              </h3>
+              {file && (
+                <p class="text-[1.375rem] leading-tight font-extrabold tracking-[-0.02em]">
+                  {cellCount(locale, cells)}
+                </p>
+              )}
+            </div>
+            {file ? (
+              <>
+                <div class="mt-2.5 flex h-5 gap-0.5 overflow-hidden rounded-[4px]" style={`width: ${(cells / longest) * 100}%`} aria-hidden="true">
+                  {parts.map((part) => (
+                    <span class="min-w-0.5 basis-0" style={`flex-grow: ${part.cells}; background: ${part.color}`}></span>
+                  ))}
+                </div>
+                <ul class="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[0.875rem]">
+                  {parts.map((part) => (
+                    <li class="flex items-center gap-2">
+                      <span class="size-2.5 flex-none rounded-[3px]" style={`background: ${part.color}`}></span>
+                      <span class="text-muted">{part.technology ?? t("cells.noTechnology")}</span>
+                      <span class="font-bold">{formatNumber(locale, part.cells)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p class="mt-1.5 text-[0.8125rem] text-muted">{sourceText(locale, file)}</p>
+              </>
+            ) : (
+              <p class="mt-1 text-[0.9375rem] text-muted">{t("statistics.cellsNoFile")}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div class="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-5">
+        <DownloadLink href={csv} label={t("statistics.download")} />
+        <p class="min-w-0 flex-1 basis-72 text-[0.8125rem] text-muted">{t("cells.source")}</p>
+      </div>
+    </>
+  )}
+</section>

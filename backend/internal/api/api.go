@@ -87,6 +87,7 @@ type Data interface {
 	StationCells(ctx context.Context, site store.Site, page store.Page) (store.LinkedCells, bool, error)
 	SearchCells(ctx context.Context, search store.CellSearch) (store.LinkedCells, error)
 	CellFilePage(ctx context.Context, page store.Page) (store.CellFilePage, error)
+	CellCounts(ctx context.Context) (store.CellCounts, error)
 	CellTile(ctx context.Context, id store.TileID) (store.CellTile, error)
 }
 
@@ -192,6 +193,7 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 	registerHistory(humaAPI, h)
 	registerChanges(humaAPI, h)
 	registerCells(humaAPI, h)
+	registerCellCounts(humaAPI, h)
 	registerTiles(humaAPI, h)
 
 	describeCaching(humaAPI.OpenAPI())

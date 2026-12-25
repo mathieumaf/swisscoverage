@@ -1,6 +1,6 @@
 ---
 import type { paths } from "../../api/schema";
-import { api, publicApiUrl } from "../../api/server";
+import { api, cellCountTurn, publicApiUrl } from "../../api/server";
 import {
   formatDate,
   formatNumber,
@@ -11,7 +11,10 @@ import { translator } from "../../i18n/translate";
 import Base from "../../layouts/Base.astro";
 import { operators, technologies } from "../../map/filters";
 import { operatorColors } from "../../map/stations";
+import CellCounts from "../../statistics/CellCounts.astro";
 import { type ChartSeries, CountsChart } from "../../statistics/CountsChart";
+import type { CellCounts as Cells } from "../../statistics/cells";
+import DownloadLink from "../../statistics/DownloadLink.astro";
 import {
   type CountHistory,
   operatorSeries,
@@ -21,7 +24,8 @@ import {
 // How the number of sites evolves, per operator and per technology
 // (decision 55), from GET /v1/stations/counts/history. The server renders the
 // charts, so that they show without JavaScript; the browser adds the choice
-// of a day. What each chart is limited to is in the address.
+// of a day. What each chart is limited to is in the address. Above them, how
+// many cells each operator has (decision 56), from GET /v1/cells/counts.
 
 const { lang } = Astro.params;
 if (!isLocale(lang)) {
@@ -30,22 +34,48 @@ if (!isLocale(lang)) {
 const locale = lang;
 const t = translator(locale);
 
-// The same counts as a file, which the visitor's browser downloads.
+// The same counts as files, which the visitor's browser downloads.
 const csvPath: keyof paths = "/v1/stations/counts/history.csv";
+const cellsCsvPath: keyof paths = "/v1/cells/counts.csv";
 // The latest snapshots, which a table lists; the file holds them all.
 const tableLength = 31;
 
-let page: { csv: string; history: CountHistory } | undefined;
-try {
-  const csv = `${publicApiUrl()}${csvPath}`;
-  const { data, response } = await api().GET("/v1/stations/counts/history");
-  if (data === undefined) {
-    throw new Error(`The API answered ${response.status}`);
+async function readHistory(): Promise<
+  { csv: string; history: CountHistory } | undefined
+> {
+  try {
+    const csv = `${publicApiUrl()}${csvPath}`;
+    const { data, response } = await api().GET("/v1/stations/counts/history");
+    if (data === undefined) {
+      throw new Error(`The API answered ${response.status}`);
+    }
+    return { csv, history: data };
+  } catch (cause) {
+    console.error("Reading the counts from the API failed:", cause);
+    return undefined;
   }
-  page = { csv, history: data };
-} catch (cause) {
-  console.error("Reading the counts from the API failed:", cause);
 }
+
+async function readCells(): Promise<
+  { csv: string; counts: Cells } | undefined
+> {
+  try {
+    const csv = `${publicApiUrl()}${cellsCsvPath}`;
+    const { data, response } = await cellCountTurn(() =>
+      api().GET("/v1/cells/counts"),
+    );
+    if (data === undefined) {
+      throw new Error(`The API answered ${response.status}`);
+    }
+    return { csv, counts: data };
+  } catch (cause) {
+    console.error("Reading the counts of cells from the API failed:", cause);
+    return undefined;
+  }
+}
+
+// Each shows without the other.
+const [page, cells] = await Promise.all([readHistory(), readCells()]);
 
 const search = Astro.url.searchParams;
 const technology = technologies.find((one) => one === search.get("technology"));
@@ -180,6 +210,7 @@ const rows = dates
     </header>
 
     <div class="flex flex-col gap-4">
+      <CellCounts locale={locale} counts={cells?.counts} csv={cells?.csv} />
       {page && charts.map((chart) => (
         <section id={chart.id} class="scroll-mt-6 rounded-3xl bg-surface p-8 phone:p-5">
           <h2 class="text-[1.5rem] leading-tight font-extrabold tracking-[-0.015em]">
@@ -248,13 +279,7 @@ const rows = dates
             )}
           </details>
           <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <a
-              class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[0.875rem] font-extrabold text-accent-foreground no-underline"
-              href={page.csv}
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-              {t("statistics.download")}
-            </a>
+            <DownloadLink href={page.csv} label={t("statistics.download")} />
             <p class="min-w-0 flex-1 basis-72 text-[0.8125rem] text-muted">
               {chart.inFile.sentence.split("{value}").map((part, index) => (
                 <Fragment>{index > 0 && <code class="rounded-md bg-field px-1.5 py-0.5 font-mono text-foreground">{chart.inFile.value}</code>}{part}</Fragment>

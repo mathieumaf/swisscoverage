@@ -325,6 +325,15 @@ FROM cell_file
 ORDER BY operator, state_date DESC, received DESC
 LIMIT @row_limit OFFSET @row_offset;
 
+-- name: CountCurrentCells :many
+-- How many cells of each technology each operator's latest file holds. A
+-- technology without a cell has no row, and neither have the cells that state
+-- none.
+SELECT file_operator, technology::text AS technology, count(*) AS cells
+FROM current_cell
+WHERE technology IS NOT NULL
+GROUP BY file_operator, technology;
+
 -- name: ListStationCells :many
 -- The cells whose site is the given one, by row in their file, with their
 -- distance to it on the LV95 grid, in metres, and how many there are in all.

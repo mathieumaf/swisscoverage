@@ -71,6 +71,7 @@ copy.
 | 53  | [What changed has a page of its own](#53-what-changed-has-a-page-of-its-own)                             | Website  |
 | 54  | [Counts over time, in one response and one table](#54-counts-over-time-in-one-response-and-one-table)    | API      |
 | 55  | [Charts draw the change since the first day](#55-charts-draw-the-change-since-the-first-day)             | Website  |
+| 56  | [Cells per operator, from each one's latest file](#56-cells-per-operator-from-each-ones-latest-file)     | API      |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -1124,3 +1125,29 @@ charts, a table and the file to download.
 - **Instead of:** a chart library, for two charts of steps; a chart per
   operator and technology, twenty of them, most of them flat.
 - **Revisit when:** the archive passes a year, and a period must be chosen.
+
+### 56. Cells per operator, from each one's latest file
+
+_25 Dec 2026._ `GET /v1/cells/counts` gives how many cells the latest file of
+Swisscom, Sunrise and Salt holds, in all and per technology, and
+`GET /v1/cells/counts.csv` the same as a table. The page of statistics opens
+with them: a bar per operator, divided by technology.
+
+- **Cells, not antennas:** a row is one frequency in one direction
+  ([decision 40](#40-a-cell-is-its-code-and-frequency-every-row-kept)), and no
+  column says which rows share an antenna. The page says so rather than
+  estimate one.
+- **A day, not a chart over time:** files come every 3 to 6 months, operator by
+  operator ([decision 45](#45-each-operators-files-are-a-series-of-their-own)).
+  Each number stands with its file's day.
+- **Every row counts,** those a file repeats included, as the parser keeps
+  them.
+- **A missing file is unknown, not zero:** the API gives `null` and no
+  technology, the CSV empty values, and the page says it.
+- **The file's operator,** not the row's, as everywhere cells are shown.
+- **Counted when read:** about 0.05 s on a laptop, for 249,228 cells. It needs
+  no migration. Each web server asks for two at a time, as for comparisons.
+- **Instead of:** the totals `GET /v1/cells/files` already gives, without the
+  technologies; numbers stored by the import, a second truth to keep right.
+- **Revisit when:** each operator has several files, or counting takes longer
+  than comparing two days.

@@ -39,3 +39,7 @@ export function api(): ApiClient {
 // Cloudflare sets per address. Two at a time leave the API's connections to
 // the other pages, however many visitors ask.
 export const comparisonTurn = inTurn(2, 20);
+
+// Counting the cells reads every one of them, about 0.05 s on several
+// processors: the same limit, for the same reason.
+export const cellCountTurn = inTurn(2, 20);

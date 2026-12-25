@@ -155,6 +155,7 @@ openapi.json           the API contract, generated and committed
 | `GET /v1/stations/{id}/cells`     | A station's cells, each with its file, row and distance to the station.                                             |
 | `GET /v1/cells/search`            | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
 | `GET /v1/cells/files`             | The antenna files loaded, by operator, latest state first.                                                          |
+| `GET /v1/cells/counts`            | How many cells each operator's latest file holds, per technology; the same as a table with `.csv`.                  |
 | `GET /v1/cells/tiles/{z}/{x}/{y}` | The cells as Mapbox Vector Tiles, zooms 6 to 14: a point per cell from zoom 12, per position below.                 |
 | `GET /v1/openapi.json`            | The contract.                                                                                                       |
 
@@ -176,12 +177,14 @@ openapi.json           the API contract, generated and committed
   total, except every current station at once and the changes between two days,
   which the dataset bounds, and the counts over time, which the number of
   snapshots bounds, usually one a day.
-- **CSV:** the counts over time are also a file to download. Each line carries
-  its snapshot and the attribution, since a saved file loses its headers
+- **CSV:** the counts over time and those of cells are also files to download.
+  Each line carries its snapshot or antenna file, and the attribution, since a
+  saved file loses its headers
   ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
   The website's page of statistics renders the counts on its server and links
-  to that file
-  ([decision 55](decisions.md#55-charts-draw-the-change-since-the-first-day)).
+  to those files
+  ([decisions 55](decisions.md#55-charts-draw-the-change-since-the-first-day)
+  and [56](decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
 - **Days** are days in Switzerland, and stand for the last snapshot published
   that day or before ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
   The website's page of changes renders the period and the totals on its

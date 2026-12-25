@@ -338,6 +338,12 @@ export const en = {
     "{count} sites in the data published on {date}: {change} since {first}, the first day of the archive.",
   "statistics.note":
     "A site counts once for each of its technologies, so theirs do not add up to the number of sites. OFCOM publishes no file on some days: a count holds until the next one. A site more or less is one that entered or left the file: the file does not say whether it was built or taken down.",
+  "statistics.cells": "Cells per operator",
+  "statistics.cellsTotal": "{count} cells in the antenna files of {operators}.",
+  "statistics.cellsNote":
+    "A cell is one frequency of an antenna, in one direction: an antenna that transmits on several frequencies counts several times, so this is not a number of antennas.",
+  "statistics.cellsNoFile":
+    "No antenna file yet: its number of cells is unknown.",
   "statistics.operators": "Sites per operator",
   "statistics.operatorsWith": "{technology} sites per operator",
   "statistics.technologies": "Sites per technology",

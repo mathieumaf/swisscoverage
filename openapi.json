@@ -1,6 +1,27 @@
 {
   "components": {
     "schemas": {
+      "CellCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act.",
+            "type": "string"
+          },
+          "operators": {
+            "description": "Swisscom, Sunrise and Salt, in this order.",
+            "items": {
+              "$ref": "#/components/schemas/OperatorCells"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "attribution",
+          "operators"
+        ],
+        "type": "object"
+      },
       "CellFile": {
         "additionalProperties": false,
         "properties": {
@@ -909,6 +930,37 @@
           "id",
           "coordinates",
           "distance"
+        ],
+        "type": "object"
+      },
+      "OperatorCells": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/LatestCellFile",
+            "description": "The operator's latest file, whose cells are counted: its cells is their number. Null when none is loaded: how many cells the operator has is then unknown."
+          },
+          "operator": {
+            "description": "Swisscom, Sunrise or Salt: the operators whose files of OFCOM's antenna database the project requests.",
+            "enum": [
+              "swisscom",
+              "sunrise",
+              "salt"
+            ],
+            "type": "string"
+          },
+          "technologies": {
+            "description": "Every technology, with zero when no cell of the file has it. Empty without a file.",
+            "items": {
+              "$ref": "#/components/schemas/TechnologyCells"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "operator",
+          "file",
+          "technologies"
         ],
         "type": "object"
       },
@@ -2184,6 +2236,31 @@
         ],
         "type": "object"
       },
+      "TechnologyCells": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "value": {
+            "description": "A mobile network generation.",
+            "enum": [
+              "2G",
+              "3G",
+              "4G",
+              "5G"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "cells"
+        ],
+        "type": "object"
+      },
       "TechnologyCount": {
         "additionalProperties": false,
         "properties": {
@@ -2222,6 +2299,164 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/cells/counts": {
+      "get": {
+        "description": "How many cells the latest file of each operator holds, in all and for each technology. A cell is a row of the file: one frequency of an antenna, in one direction. An antenna that transmits on several frequencies counts once for each, so this is not a number of antennas. A cell whose technology is blank or not recognised counts only in all. The files do not all describe the same day: each operator's says which. GET /v1/cells/counts.csv gives the same as a table.",
+        "operationId": "count-cells",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellCounts"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of cells",
+        "tags": [
+          "Cells"
+        ]
+      }
+    },
+    "/v1/cells/counts.csv": {
+      "get": {
+        "description": "How many cells the latest file of each operator holds, in all and for each technology. A cell is a row of the file: one frequency of an antenna, in one direction. An antenna that transmits on several frequencies counts once for each, so this is not a number of antennas. A cell whose technology is blank or not recognised counts only in all. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `operator`; `file`, `state`, `received` and `sha256`, the file and its days, as GET /v1/cells/files gives them; `cells`, its number of cells; one column per technology, such as `cells_5g`; and `attribution`, the credit for the antenna database. An operator without a file has a line with only its name and the credit. Read the columns by their names: others may be added.",
+        "operationId": "download-cell-counts",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The table.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of cells, as CSV",
+        "tags": [
+          "Cells"
+        ]
+      }
+    },
     "/v1/cells/files": {
       "get": {
         "description": "The files of OFCOM's antenna database that were loaded, one per operator and delivery, by the operator's name, then the latest state first. An operator's cells are those of its latest file: the latest state, then the latest day received.",

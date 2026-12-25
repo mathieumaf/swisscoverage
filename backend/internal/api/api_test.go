@@ -480,6 +480,10 @@ func (brokenData) CellFilePage(context.Context, store.Page) (store.CellFilePage,
 	return store.CellFilePage{}, errBroken
 }
 
+func (brokenData) CellCounts(context.Context) (store.CellCounts, error) {
+	return store.CellCounts{}, errBroken
+}
+
 func (brokenData) CellTile(context.Context, store.TileID) (store.CellTile, error) {
 	return store.CellTile{}, errBroken
 }
@@ -522,6 +526,8 @@ func TestInternalErrors(t *testing.T) {
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO/cells",
 		"/v1/cells/search?lat=46.9&lon=7.4",
 		"/v1/cells/files",
+		"/v1/cells/counts",
+		"/v1/cells/counts.csv",
 		"/v1/cells/tiles/14/8530/5767",
 	} {
 		response, err := http.Get(server.URL + path)
@@ -547,7 +553,7 @@ func TestInternalErrors(t *testing.T) {
 	}
 
 	logged := log.String()
-	if got := strings.Count(logged, "level=ERROR"); got != 13 {
+	if got := strings.Count(logged, "level=ERROR"); got != 15 {
 		t.Errorf("got %d errors logged, want one per request:\n%s", got, logged)
 	}
 	if !strings.Contains(logged, "hunter2@db.internal") {
