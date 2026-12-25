@@ -17,7 +17,7 @@ func registerCellCounts(humaAPI huma.API, h handlers) {
 	const what = "How many cells the latest file of each operator holds, in all and for each " +
 		"technology. A cell is a row of the file: one frequency of an antenna, in one direction. An " +
 		"antenna that transmits on several frequencies counts once for each, so this is not a number " +
-		"of antennas. A cell whose technology the file does not state counts only in all. "
+		"of antennas. A cell whose technology is blank or not recognised counts only in all. "
 
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "count-cells",
@@ -39,8 +39,8 @@ func registerCellCounts(humaAPI huma.API, h handlers) {
 			"`operator`; `file`, `state`, `received` and `sha256`, the file and its days, as " +
 			"GET /v1/cells/files gives them; `cells`, its number of cells; one column per technology, " +
 			"such as `cells_5g`; and `attribution`, the credit for the antenna database. An operator " +
-			"without a file has a line whose other values are empty. Read the columns by their names: " +
-			"others may be added.",
+			"without a file has a line with only its name and the credit. Read the columns by their " +
+			"names: others may be added.",
 		Tags:      []string{"Cells"},
 		Errors:    []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 		Responses: tableResponses(),
