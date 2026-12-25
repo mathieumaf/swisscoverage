@@ -133,7 +133,9 @@ describe("the page of statistics", () => {
     expect(operators).toContain("Salt 6'640 -8");
     expect(operators).toContain("SBB 0 0");
     expect(chart(html, "technologies")).toContain("5G 13'564 +143");
-    expect(html).toContain("<path");
+    // A line per operator, then per technology, outside Astro's hidden copies.
+    const shown = html.replaceAll(/<template[\s\S]*?<\/template>/g, "");
+    expect(shown.match(/<path[^>]*vector-effect/g)).toHaveLength(5 + 4);
   });
 
   test("limits each chart to what its address says, and keeps both", async () => {
