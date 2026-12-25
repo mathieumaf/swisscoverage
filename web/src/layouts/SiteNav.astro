@@ -34,27 +34,25 @@ const {
 } = Astro.props;
 const t = translator(locale);
 const pages = [
-  // Left out on a phone, where four pages do not fit: the site's name, beside
-  // the pill, leads there.
-  { href: `/${locale}/`, label: t("nav.map"), wide: true },
+  { href: `/${locale}/`, label: t("nav.map") },
   { href: `/${locale}/changes`, label: t("nav.changes") },
+  { href: `/${locale}/statistics`, label: t("nav.statistics") },
   { href: `/${locale}/api`, label: t("nav.api") },
   { href: `/${locale}/about`, label: t("nav.about") },
 ].filter((page) => !(hideCurrent && page.href === path));
 const themes: ThemeChoice[] = ["auto", "light", "dark"];
-// On a phone the pill tightens, to stay within the narrowest screens in
-// every language.
 const link =
-  "flex min-h-10 items-center rounded-full px-3.5 phone:px-2 whitespace-nowrap text-muted no-underline hover:text-foreground aria-[current=page]:bg-field aria-[current=page]:text-foreground";
+  "flex min-h-10 items-center rounded-full px-3.5 whitespace-nowrap text-muted no-underline hover:text-foreground aria-[current=page]:bg-field aria-[current=page]:text-foreground";
 ---
 
+{/* At the right even on a row of its own: the menus open towards the left. */}
 <div
-  class="pointer-events-auto flex items-center gap-1 phone:gap-0 rounded-full bg-surface p-1 text-[0.875rem] max-[24.3rem]:text-[0.8125rem] max-[22.4rem]:text-[0.75rem] font-bold shadow-float"
+  class="pointer-events-auto ml-auto flex items-center gap-1 phone:gap-0 rounded-full bg-surface p-1 text-[0.875rem] font-bold shadow-float"
 >
   <nav aria-label={t("nav.pages")}>
-    <ul class="flex gap-1 phone:gap-0">
+    <ul class="flex gap-1 max-[60rem]:hidden">
       {pages.map((page) => (
-        <li class:list={[page.wide && "phone:hidden"]}>
+        <li>
           <a
             class={link}
             href={page.href}
@@ -63,6 +61,26 @@ const link =
         </li>
       ))}
     </ul>
+    {/* Where the pages do not fit side by side, beside the site's name or
+        the map's search. */}
+    <details class="pages-menu relative hidden max-[60rem]:block">
+      <summary
+        class="flex min-h-10 cursor-pointer list-none items-center rounded-full px-2.5 text-foreground [&::-webkit-details-marker]:hidden"
+      >{t("nav.menu")}</summary>
+      <ul
+        class="absolute top-full right-0 z-10 mt-2 min-w-44 rounded-2xl bg-surface p-1.5 shadow-card"
+      >
+        {pages.map((page) => (
+          <li>
+            <a
+              class="flex min-h-11 items-center rounded-xl px-3 text-foreground no-underline hover:bg-field aria-[current=page]:bg-field"
+              href={page.href}
+              aria-current={path === page.href ? "page" : undefined}
+            >{page.label}</a>
+          </li>
+        ))}
+      </ul>
+    </details>
   </nav>
   <details class="theme-menu relative">
     <summary

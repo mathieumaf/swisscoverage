@@ -152,7 +152,8 @@ access.
    ([decision 36](../decisions.md)).
    The website's server calls the API inside the cluster, so the limit does
    not count what its pages ask for: the counts of the home page (about 40 ms
-   on a laptop), a station and its cells, and the comparison of two days
+   on a laptop), the counts over time of the page of statistics (about 30 ms
+   for 30 snapshots), a station and its cells, and the comparison of two days
    (about 0.1 s over a month). Each web server asks for two comparisons at a
    time, 20 more wait, and beyond that the page says that the data cannot be
    loaded (`web/src/api/turns.ts`).

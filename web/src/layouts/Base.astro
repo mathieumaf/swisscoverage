@@ -125,10 +125,10 @@ const linkTo = (other: Locale) =>
     <script>
       import { chooseTheme, type ThemeChoice, themeChoice } from "../theme";
 
-      // The menus of the theme and of the languages close when the visitor
+      // The menus of the pages, the theme and the languages close when the visitor
       // clicks elsewhere or presses Escape, as other menus do.
       const menus = document.querySelectorAll<HTMLDetailsElement>(
-        "details.language-menu, details.theme-menu",
+        "details.pages-menu, details.language-menu, details.theme-menu",
       );
       document.addEventListener("click", (event) => {
         for (const menu of menus) {

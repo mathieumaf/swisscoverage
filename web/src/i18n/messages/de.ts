@@ -337,4 +337,28 @@ export const de: Messages = {
   "changes.distance": "Um {distance} m verschoben",
   "changes.page": "Seite der Anlage",
   "changes.pageBefore": "Ihr Verlauf vor der Verschiebung",
+  "nav.statistics": "Statistik",
+  "statistics.title": "Statistik",
+  "statistics.description":
+    "Wie viele Mobilfunkstandorte jeder Betreiber in der Schweiz hat und mit welchen Technologien, Tag für Tag, aus den offenen Daten des BAKOM.",
+  "statistics.summary":
+    "{count} Standorte in den Daten vom {date}: {change} seit dem {first}, dem ersten Tag des Archivs.",
+  "statistics.note":
+    "Ein Standort zählt einmal für jede seiner Technologien: Zusammen ergeben sie also mehr als die Zahl der Standorte. An manchen Tagen veröffentlicht das BAKOM keine Datei: Eine Zahl gilt bis zur nächsten. Ein Standort mehr oder weniger ist in der Datei neu oder nicht mehr enthalten: Die Datei sagt nicht, ob er gebaut oder abgebaut wurde.",
+  "statistics.operators": "Standorte pro Betreiber",
+  "statistics.operatorsWith": "{technology}-Standorte pro Betreiber",
+  "statistics.technologies": "Standorte pro Technologie",
+  "statistics.technologiesOf": "Standorte pro Technologie: {operator}",
+  "statistics.all": "Alle",
+  "statistics.on": "Am {date}",
+  "statistics.axis": "Standorte mehr oder weniger als am {date}",
+  "statistics.table": "Die Zahlen als Tabelle",
+  "statistics.published": "Veröffentlicht am",
+  "statistics.tableLatest":
+    "Die letzten {count} Veröffentlichungen. Die Datei enthält alle.",
+  "statistics.download": "Zahlen herunterladen (CSV)",
+  "statistics.operatorsInFile":
+    "Eine Datei für beide Diagramme. Dieses entspricht der Spalte {value}, mit einer Zeile pro Veröffentlichung und Betreiber.",
+  "statistics.technologiesInFile":
+    "Eine Datei für beide Diagramme. Dieses entspricht den Zeilen mit dem Betreiber {value}, mit einer Spalte pro Technologie.",
 };

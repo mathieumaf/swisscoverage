@@ -70,6 +70,7 @@ copy.
 | 52  | [Changes between two days, moves recognised](#52-changes-between-two-days-moves-recognised)              | API      |
 | 53  | [What changed has a page of its own](#53-what-changed-has-a-page-of-its-own)                             | Website  |
 | 54  | [Counts over time, in one response and one table](#54-counts-over-time-in-one-response-and-one-table)    | API      |
+| 55  | [Charts draw the change since the first day](#55-charts-draw-the-change-since-the-first-day)             | Website  |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -1091,3 +1092,35 @@ and one column per technology.
   keep right; a line per operator and technology, which a spreadsheet must
   pivot before it draws anything.
 - **Revisit when:** the response takes longer than the list of stations.
+
+### 55. Charts draw the change since the first day
+
+_25 Dec 2026._ `/{lang}/statistics` shows the number of sites per operator and
+per technology over time, from the API's counts
+([decision 54](#54-counts-over-time-in-one-response-and-one-table)): two
+charts, a table and the file to download.
+
+- **The difference, not the total:** in the first month, the totals moved by
+  less than 2 %. Drawn from zero, every line is flat; drawn on a cut axis, a
+  small change looks large. Each line starts at zero on the archive's first
+  day, and the totals stand above it as numbers.
+- **Steps, not slopes:** a number holds until the next snapshot. A slope
+  between two of them would draw values nobody published.
+- **Values above the chart, not in a bubble:** they show the latest day, then
+  the day under the pointer, the finger or the keyboard. Nothing covers the
+  lines, and a phone shows as much as a computer.
+- **Each chart limits itself to one value of the other:** the operators to a
+  technology, the technologies to an operator, in the address
+  (`?technology=5G&operator=salt`).
+- **Rendered on the server:** the numbers, the lines, the limits and the table
+  work without JavaScript, which only adds reading another day.
+- **One file for both charts:** the API's CSV holds every line they can draw;
+  a sentence under each chart names its column and lines. The table shows the
+  latest 31 snapshots.
+- **Technologies have one hue, light to dark:** they are an order, and the
+  operators keep their colours to themselves.
+- **The pages fold into a menu under 60rem wide:** with a fifth link, the
+  navigation wrapped there and covered the base map's credits.
+- **Instead of:** a chart library, for two charts of steps; a chart per
+  operator and technology, twenty of them, most of them flat.
+- **Revisit when:** the archive passes a year, and a period must be chosen.

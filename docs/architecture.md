@@ -53,7 +53,7 @@ If the database is lost, `ingest` rebuilds it from the archive.
 | Store          | `backend/internal/store`               | exists  | Schema, migrations and queries.                                                          |
 | API            | `backend/internal/api`, `openapi.json` | exists  | The public, read-only HTTP API and its contract.                                         |
 | MCP server     | `backend/internal/mcp`                 | planned | Tools for AI assistants. A client of the API, no database access.                        |
-| Website        | `web/`                                 | exists  | Map of stations and cells, station pages, map of what changed, API docs, four languages. |
+| Website        | `web/`                                 | exists  | Map of stations and cells, station pages, changes, statistics, API docs, four languages. |
 | Deployment     | `deploy/`, `.github/workflows/`        | exists  | Compose for local work, images, Helm charts, the public cluster.                         |
 
 The backend is one program, `swisscoverage`, with one command per job:
@@ -179,6 +179,9 @@ openapi.json           the API contract, generated and committed
 - **CSV:** the counts over time are also a file to download. Each line carries
   its snapshot and the attribution, since a saved file loses its headers
   ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
+  The website's page of statistics renders the counts on its server and links
+  to that file
+  ([decision 55](decisions.md#55-charts-draw-the-change-since-the-first-day)).
 - **Days** are days in Switzerland, and stand for the last snapshot published
   that day or before ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
   The website's page of changes renders the period and the totals on its

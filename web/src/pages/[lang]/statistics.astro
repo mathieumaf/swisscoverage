@@ -1,0 +1,274 @@
+---
+import type { paths } from "../../api/schema";
+import { api, publicApiUrl } from "../../api/server";
+import {
+  formatDate,
+  formatNumber,
+  formatShortDate,
+  isLocale,
+} from "../../i18n/locales";
+import { translator } from "../../i18n/translate";
+import Base from "../../layouts/Base.astro";
+import { operators, technologies } from "../../map/filters";
+import { operatorColors } from "../../map/stations";
+import { type ChartSeries, CountsChart } from "../../statistics/CountsChart";
+import {
+  type CountHistory,
+  operatorSeries,
+  technologySeries,
+} from "../../statistics/series";
+
+// How the number of sites evolves, per operator and per technology
+// (decision 55), from GET /v1/stations/counts/history. The server renders the
+// charts, so that they show without JavaScript; the browser adds the choice
+// of a day. What each chart is limited to is in the address.
+
+const { lang } = Astro.params;
+if (!isLocale(lang)) {
+  return Astro.rewrite("/404");
+}
+const locale = lang;
+const t = translator(locale);
+
+// The same counts as a file, which the visitor's browser downloads.
+const csvPath: keyof paths = "/v1/stations/counts/history.csv";
+// The latest snapshots, which a table lists; the file holds them all.
+const tableLength = 31;
+
+let page: { csv: string; history: CountHistory } | undefined;
+try {
+  const csv = `${publicApiUrl()}${csvPath}`;
+  const { data, response } = await api().GET("/v1/stations/counts/history");
+  if (data === undefined) {
+    throw new Error(`The API answered ${response.status}`);
+  }
+  page = { csv, history: data };
+} catch (cause) {
+  console.error("Reading the counts from the API failed:", cause);
+}
+
+const search = Astro.url.searchParams;
+const technology = technologies.find((one) => one === search.get("technology"));
+const operator = operators.find((one) => one === search.get("operator"));
+
+// The address of the page with one of its limits changed, at its chart.
+function limited(name: string, value: string | undefined, id: string): string {
+  const next = new URLSearchParams({
+    ...(technology && { technology }),
+    ...(operator && { operator }),
+  });
+  if (value === undefined) {
+    next.delete(name);
+  } else {
+    next.set(name, value);
+  }
+  return `?${next}#${id}`;
+}
+
+interface Chart {
+  id: string;
+  title: string;
+  filter: {
+    label: string;
+    links: { name: string; href: string; current: boolean }[];
+  };
+  series: ChartSeries[];
+  // Where the chart's numbers are in the file: a sentence, and the name of a
+  // column or an operator to write as code in place of {value}.
+  inFile: { sentence: string; value: string };
+}
+
+const charts: Chart[] = page
+  ? [
+      {
+        id: "operators",
+        title: technology
+          ? t("statistics.operatorsWith", { technology })
+          : t("statistics.operators"),
+        filter: {
+          label: t("filters.technology"),
+          links: [undefined, ...technologies].map((one) => ({
+            name: one ?? t("statistics.all"),
+            href: limited("technology", one, "operators"),
+            current: one === technology,
+          })),
+        },
+        series: operatorSeries(page.history, technology).map((line) => ({
+          ...line,
+          name: t(`operator.${line.key}`),
+          color: operatorColors[line.key],
+        })),
+        inFile: {
+          sentence: t("statistics.operatorsInFile"),
+          value: technology
+            ? `stations_${technology.toLowerCase()}`
+            : "stations",
+        },
+      },
+      {
+        id: "technologies",
+        title: operator
+          ? t("statistics.technologiesOf", {
+              operator: t(`operator.${operator}`),
+            })
+          : t("statistics.technologies"),
+        filter: {
+          label: t("filters.operator"),
+          links: [undefined, ...operators].map((one) => ({
+            name: one ? t(`operator.${one}`) : t("statistics.all"),
+            href: limited("operator", one, "technologies"),
+            current: one === operator,
+          })),
+        },
+        series: technologySeries(page.history, operator).map((line) => ({
+          ...line,
+          name: line.key,
+          color: `var(--generation-${line.key.toLowerCase()})`,
+        })),
+        inFile: {
+          sentence: t("statistics.technologiesInFile"),
+          value: operator ?? "all",
+        },
+      },
+    ]
+  : [];
+
+const first = page?.history.snapshots[0];
+const latest = page?.history.snapshots.at(-1);
+const dates =
+  page?.history.snapshots.map(
+    ({ snapshot }) => new Date(snapshot.publishedAt),
+  ) ?? [];
+const moments = dates.map((date) => date.getTime());
+const rows = dates
+  .map((date, index) => ({ date, index }))
+  .reverse()
+  .slice(0, tableLength);
+---
+
+<Base
+  locale={locale}
+  title={t("statistics.title")}
+  description={t("statistics.description")}
+  keepView
+>
+  <div class="mx-auto max-w-[68rem] px-4">
+    <header class="max-w-[48rem] pt-10 pb-10 phone:pt-4 phone:pb-6">
+      <h1 class="text-[clamp(2.5rem,6vw,4rem)] leading-none font-extrabold tracking-[-0.035em] phone:text-[2.25rem]">
+        {t("statistics.title")}
+      </h1>
+      {first && latest ? (
+        <p id="summary" class="mt-6 text-[1.25rem] leading-relaxed phone:text-[1.125rem]">
+          {t("statistics.summary", {
+            count: formatNumber(locale, latest.stations),
+            date: formatDate(locale, new Date(latest.snapshot.publishedAt)),
+            change: formatNumber(locale, latest.stations - first.stations, {
+              signDisplay: "exceptZero",
+            }),
+            first: formatDate(locale, new Date(first.snapshot.publishedAt)),
+          })}
+        </p>
+      ) : (
+        <p class="mt-6 rounded-2xl bg-notice px-5 py-4 font-semibold text-notice-foreground">
+          {t("home.unavailable")}
+        </p>
+      )}
+      <details class="mt-4 leading-relaxed text-muted">
+        <summary class="cursor-pointer py-1 font-bold">{t("changes.noteTitle")}</summary>
+        <p class="mt-1">{t("statistics.note")}</p>
+      </details>
+    </header>
+
+    <div class="flex flex-col gap-4">
+      {page && charts.map((chart) => (
+        <section id={chart.id} class="scroll-mt-6 rounded-3xl bg-surface p-8 phone:p-5">
+          <h2 class="text-[1.5rem] leading-tight font-extrabold tracking-[-0.015em]">
+            {chart.title}
+          </h2>
+          <nav aria-label={chart.filter.label} class="mt-4 mb-6">
+            <ul class="flex flex-wrap gap-1.5 text-[0.875rem] font-bold">
+              {chart.filter.links.map((link) => (
+                <li>
+                  <a
+                    class="flex min-h-10 items-center rounded-full bg-field px-4 text-foreground no-underline aria-[current=true]:bg-foreground aria-[current=true]:text-surface"
+                    href={link.href}
+                    aria-current={link.current ? "true" : undefined}
+                  >{link.name}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <CountsChart
+            client:only="react"
+            locale={locale}
+            label={chart.title}
+            moments={moments}
+            series={chart.series}
+          >
+            {/* Until the scripts run, or without them. */}
+            <CountsChart
+              slot="fallback"
+              locale={locale}
+              label={chart.title}
+              moments={moments}
+              series={chart.series}
+              still
+            />
+          </CountsChart>
+          <details class="mt-6 border-t border-border pt-4 text-[0.875rem]">
+            <summary class="cursor-pointer py-1 font-bold">{t("statistics.table")}</summary>
+            <div class="mt-2 max-h-96 overflow-auto" tabindex="0" role="region" aria-label={chart.title}>
+              <table class="w-full text-right">
+                <thead class="sticky top-0 bg-surface text-muted">
+                  <tr>
+                    <th scope="col" class="py-2 pr-4 text-left">{t("statistics.published")}</th>
+                    {chart.series.map(({ name }) => (
+                      <th scope="col" class="py-2 pl-4">{name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ date, index }) => (
+                    <tr class="border-t border-border">
+                      <th scope="row" class="py-2 pr-4 text-left font-semibold whitespace-nowrap">
+                        {formatShortDate(locale, date)}
+                      </th>
+                      {chart.series.map(({ values }) => (
+                        <td class="py-2 pl-4">{formatNumber(locale, values[index] ?? 0)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {dates.length > rows.length && (
+              <p class="mt-2 text-muted">
+                {t("statistics.tableLatest", { count: String(rows.length) })}
+              </p>
+            )}
+          </details>
+          <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a
+              class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[0.875rem] font-extrabold text-accent-foreground no-underline"
+              href={page.csv}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              {t("statistics.download")}
+            </a>
+            <p class="min-w-0 flex-1 basis-72 text-[0.8125rem] text-muted">
+              {chart.inFile.sentence.split("{value}").map((part, index) => (
+                <Fragment>{index > 0 && <code class="rounded-md bg-field px-1.5 py-0.5 font-mono text-foreground">{chart.inFile.value}</code>}{part}</Fragment>
+              ))}
+            </p>
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { keepView } from "../../keepView";
+
+  keepView();
+</script>

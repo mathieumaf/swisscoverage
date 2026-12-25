@@ -343,4 +343,28 @@ export const fr: Messages = {
   "changes.distance": "Déplacé de {distance} m",
   "changes.page": "Page de la station",
   "changes.pageBefore": "Son historique avant le déplacement",
+  "nav.statistics": "Statistiques",
+  "statistics.title": "Statistiques",
+  "statistics.description":
+    "Combien de sites de téléphonie mobile chaque opérateur a en Suisse, et avec quelles technologies, jour après jour, d’après les données publiques de l’OFCOM.",
+  "statistics.summary":
+    "{count} sites dans les données publiées le {date} : {change} depuis le {first}, premier jour de l’archive.",
+  "statistics.note":
+    "Un site compte une fois pour chacune de ses technologies : leur somme dépasse donc le nombre de sites. Certains jours, l’OFCOM ne publie pas de fichier : un nombre vaut jusqu’au suivant. Un site de plus ou de moins est entré dans le fichier ou en est sorti : le fichier ne dit pas s’il a été construit ou démonté.",
+  "statistics.operators": "Sites par opérateur",
+  "statistics.operatorsWith": "Sites {technology} par opérateur",
+  "statistics.technologies": "Sites par technologie",
+  "statistics.technologiesOf": "Sites par technologie : {operator}",
+  "statistics.all": "Tout",
+  "statistics.on": "Le {date}",
+  "statistics.axis": "Sites de plus ou de moins que le {date}",
+  "statistics.table": "Les chiffres en tableau",
+  "statistics.published": "Publié le",
+  "statistics.tableLatest":
+    "Les {count} dernières publications. Le fichier les contient toutes.",
+  "statistics.download": "Télécharger les chiffres (CSV)",
+  "statistics.operatorsInFile":
+    "Un seul fichier pour les deux graphiques. Celui-ci correspond à la colonne {value}, avec une ligne par publication et par opérateur.",
+  "statistics.technologiesInFile":
+    "Un seul fichier pour les deux graphiques. Celui-ci correspond aux lignes dont l’opérateur est {value}, avec une colonne par technologie.",
 };

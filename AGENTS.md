@@ -8,7 +8,7 @@ built on OFCOM's open data.
 | Backend  | `backend/` (Go)        | The `swisscoverage` program: `serve`, `openapi`, `parse`, `migrate`, `ingest` |
 | Database | PostgreSQL + PostGIS   | Schema and import in `backend/internal/store`                                 |
 | API      | `backend/internal/api` | Public, read-only; contract in `openapi.json`                                 |
-| Website  | `web/` (Astro, TS)     | Server-rendered; the map, a page per station, a page of what changed          |
+| Website  | `web/` (Astro, TS)     | Server-rendered; the map, a page per station, what changed, statistics        |
 | Images   | `*/Dockerfile`         | Published by CI from `main`                                                   |
 | Deploy   | `deploy/`              | Helm charts; public cluster at Infomaniak, via the workflow Deploy            |
 | MCP      | —                      | Planned                                                                       |
@@ -147,6 +147,7 @@ curl -sS 'http://127.0.0.1:4321/fr/stations/2600640_1199640_Swisscom%20BMAO' | g
 curl -sS 'http://127.0.0.1:4321/fr/stations/2658357_1255984_Salt%20AG_0001A' | grep -o 'Selon le fichier[^<]*'      # Salt's file, from 11 Dec 2026
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4321/fr/stations/1_2_Nothing                         # 404
 curl -sS 'http://127.0.0.1:4321/fr/changes?from=2026-11-23&to=2026-12-21' | grep -o 'Les données publiées le[^<]*' # 23 novembre 2026, comparées à celles publiées le 21 décembre 2026
+curl -sS http://127.0.0.1:4321/en/statistics | grep -o 'id="summary"[^<]*'                                       # the latest number of sites, and the change since 23 November 2026
 curl -sS http://127.0.0.1:4321/fr/api | grep -o 'curl -sS[^<]*' | head -1 | sed "s/&#39;/'/g; s/&amp;/\&/g"   # a request that runs
 ```
 
@@ -207,6 +208,15 @@ it. The address keeps the period, the filters and the position:
 `/en/changes?change=appeared&operator=salt`. A day outside the archive becomes
 its nearest. On a phone the map stands between the totals and the list. With
 the API stopped, the page answers 200 and says the data cannot be loaded.
+`/fr/statistics` shows the number of sites per operator, then per technology,
+as two charts of the difference since 23 November 2026. The numbers above a
+chart are the latest day's, then those of the day under the pointer, a finger
+or the arrow keys. Each chart has buttons that limit it, kept in the address:
+`/en/statistics?technology=5G&operator=salt`. The numbers, the lines and the table
+show without JavaScript, and "Télécharger" saves
+`swisscoverage-station-counts.csv`. With the API stopped, the page answers 200
+and says the data cannot be loaded. Under 960 pixels wide, the pages of the
+navigation fold into a menu.
 The last request above prints the API page's first example: run it, and the
 API answers the stations around a point. With the API
 stopped, the page still answers 200 and says the data cannot be loaded.

@@ -21,8 +21,8 @@ release from the commits
 | **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
 | **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
-- **Now:** [step 9](#step-9-statistics-and-downloads), charts over time and
-  downloads. Step 8 is done: the site and the API show what was added, removed
+- **Now:** [step 9](#step-9-statistics-and-downloads): the charts over time are
+  on the site, the downloads of the current data are next. Step 8 is done: the site and the API show what was added, removed
   or changed between two dates.
 - **Waiting on OFCOM:** columns AB to AG, on which OFCOM has been consulting
   the operators since 11 Dec 2026, when Salt's file and Sunrise's six missing
@@ -83,9 +83,11 @@ page.
   snapshot it comes from.
 - **So far:** the API gives every snapshot's counts per operator and
   technology, as JSON and CSV
-  ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
-  Next, in this order: the charts on the website, the downloads of the current
-  data, the cantons and municipalities.
+  ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)),
+  and the website draws them, each chart with its file
+  ([decision 55](decisions.md#55-charts-draw-the-change-since-the-first-day)).
+  Next, in this order: the downloads of the current data, the cantons and
+  municipalities.
 
 ### Step 7. MCP server
 
