@@ -212,10 +212,10 @@ the API stopped, the page answers 200 and says the data cannot be loaded.
 as two charts of the difference since 23 November 2026. The numbers above a
 chart are the latest day's, then those of the day under the pointer, a finger
 or the arrow keys. Each chart has buttons that limit it, kept in the address:
-`/en/statistics?technology=5G&operator=salt`. The table and the numbers show
-without JavaScript, and "Télécharger" saves
+`/en/statistics?technology=5G&operator=salt`. The numbers, the lines and the table
+show without JavaScript, and "Télécharger" saves
 `swisscoverage-station-counts.csv`. With the API stopped, the page answers 200
-and says the data cannot be loaded. Up to 960 pixels wide, the pages of the
+and says the data cannot be loaded. Under 960 pixels wide, the pages of the
 navigation fold into a menu.
 The last request above prints the API page's first example: run it, and the
 API answers the stations around a point. With the API

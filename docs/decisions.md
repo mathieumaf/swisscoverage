@@ -1112,14 +1112,14 @@ charts, a table and the file to download.
 - **Each chart limits itself to one value of the other:** the operators to a
   technology, the technologies to an operator, in the address
   (`?technology=5G&operator=salt`).
-- **Rendered on the server:** the numbers, the limits and the table work
-  without JavaScript, which only draws the lines and reads a day.
+- **Rendered on the server:** the numbers, the lines, the limits and the table
+  work without JavaScript, which only adds reading another day.
 - **One file for both charts:** the API's CSV holds every line they can draw;
   a sentence under each chart names its column and lines. The table shows the
   latest 31 snapshots.
 - **Technologies have one hue, light to dark:** they are an order, and the
   operators keep their colours to themselves.
-- **The pages fold into a menu up to 60rem wide:** with a fifth link, the
+- **The pages fold into a menu under 60rem wide:** with a fifth link, the
   navigation wrapped there and covered the base map's credits.
 - **Instead of:** a chart library, for two charts of steps; a chart per
   operator and technology, twenty of them, most of them flat.

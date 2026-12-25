@@ -59,6 +59,7 @@ export function CountsChart({
   const named = ends.every(
     (end, place) => place === 0 || end - (ends[place - 1] ?? 0) >= nameHeight,
   );
+  const nameLength = Math.max(...lines.map(({ name }) => name.length));
 
   function point(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -98,7 +99,10 @@ export function CountsChart({
           <figcaption className="text-[0.8125rem] text-muted">
             {t("statistics.axis", { date: day(first) })}
           </figcaption>
-          <div className={`mt-4 ml-11 ${named ? "mr-10" : "mr-2"}`}>
+          <div
+            className="mt-4 mr-2 ml-11"
+            style={named ? { marginRight: `${1 + nameLength / 2}rem` } : {}}
+          >
             <div
               className="relative h-64 touch-pan-y phone:h-52"
               onPointerDown={point}

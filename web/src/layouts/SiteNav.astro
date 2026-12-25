@@ -45,8 +45,9 @@ const link =
   "flex min-h-10 items-center rounded-full px-3.5 whitespace-nowrap text-muted no-underline hover:text-foreground aria-[current=page]:bg-field aria-[current=page]:text-foreground";
 ---
 
+{/* At the right even on a row of its own: the menus open towards the left. */}
 <div
-  class="pointer-events-auto flex items-center gap-1 phone:gap-0 rounded-full bg-surface p-1 text-[0.875rem] font-bold shadow-float"
+  class="pointer-events-auto ml-auto flex items-center gap-1 phone:gap-0 rounded-full bg-surface p-1 text-[0.875rem] font-bold shadow-float"
 >
   <nav aria-label={t("nav.pages")}>
     <ul class="flex gap-1 max-[60rem]:hidden">
