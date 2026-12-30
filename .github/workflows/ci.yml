@@ -180,9 +180,12 @@ jobs:
             exit 1
           fi
 
-      # The database starts while the images build.
+      # The program's compilation, the longest part, starts as early as it
+      # can: Go and the modules come first, alone on the disk. The database
+      # then starts while the images build.
       - name: Build
         run: |
+          docker build --target modules -f backend/Dockerfile .
           docker compose -f deploy/compose.yaml up -d --wait --quiet-pull db &
           docker compose -f deploy/compose.yaml --profile app build
           wait $!
