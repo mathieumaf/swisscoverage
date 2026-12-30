@@ -2,8 +2,12 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mathieumaf/swisscoverage/backend/internal/boundaries"
 	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
@@ -57,6 +61,9 @@ func TestTerritoryCounts(t *testing.T) {
 	wantEqual(t, counts.Territories[1].All.Technologies[ofcom.Technology5G], 2)
 	wantEqual(t, counts.Outside.Operators[ofcom.OperatorOther].Stations, 1)
 	wantEqual(t, len(counts.Outside.All.Technologies), 0)
+	// The canton of Bern has its lake's site too.
+	wantEqual(t, counts.Cantons["BE"].All.Stations, 3)
+	wantEqual(t, counts.Cantons["BE"].Operators[ofcom.OperatorSunrise].Technologies[ofcom.Technology4G], 1)
 
 	// The next snapshot's counts, not those kept. Many ask at once.
 	load(t, database, storetest.Day2, bern, abroad)
@@ -78,6 +85,51 @@ func TestTerritoryCounts(t *testing.T) {
 	counts = territoryCounts(t, database)
 	wantEqual(t, counts.Edition, "2028-01")
 	wantEqual(t, numbers(counts), [4]int{0, 0, 0, 2})
+}
+
+// A client that leaves while the counts are computed does not waste them:
+// clients that all give up too early would otherwise never fill the cache.
+func TestTerritoryCountsOutliveTheirRequest(t *testing.T) {
+	database, address := storetest.Open(t)
+	load(t, database, storetest.Day1, storetest.Station("Swisscom BMAO", 2600640, 1199640))
+	loadBoundaries(t, database, storetest.Boundaries(t, address, "2027-01"), true)
+
+	// Another connection holds the computation up.
+	background := context.Background()
+	other, err := pgx.Connect(background, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close(background)
+	if _, err := other.Exec(background, `BEGIN; LOCK TABLE territory_part, territory`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, leave := context.WithCancel(background)
+	done := make(chan error, 1)
+	go func() {
+		counts, err := database.TerritoryCounts(ctx)
+		if err == nil && counts.Cantons["BE"].All.Stations != 1 {
+			err = fmt.Errorf("got %+v", counts.Cantons)
+		}
+		done <- err
+	}()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		waiting := testdb.Query(t, address, `SELECT count(*) FROM pg_locks
+			WHERE NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`)
+		if waiting[0][0] != "0" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the computation never started")
+		}
+	}
+	leave()
+	if _, err := other.Exec(background, `ROLLBACK`); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Errorf("the client left during the computation: %v", err)
+	}
 }
 
 func loadBoundaries(t *testing.T, database *store.Store, edition boundaries.Edition, want bool) {

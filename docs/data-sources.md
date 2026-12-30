@@ -353,6 +353,8 @@ list, wherever counts per canton or municipality are shown.
   the edition here and in the tests, and check that the totals still add up to
   the snapshot's. The next deployment loads it
   ([decision 59](decisions.md#59-cantons-and-municipalities-from-the-position)).
+  A database keeps the edition it holds: to correct one already deployed, add a
+  migration that empties `boundary_edition`, and `migrate` loads the file again.
 - **Checked against the antenna database** on 30 Dec 2026: of 21,283 sites with
   a cell within 2 m whose column Q names a place, 98.6 % are in the canton it names. The rest are
   mostly labels that cannot be right, such as `GE` for a site in Graubünden.

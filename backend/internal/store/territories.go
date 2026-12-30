@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -75,8 +76,7 @@ type OperatorTallies struct {
 	Operators map[ofcom.Operator]Tally
 }
 
-// Plus returns the sites of both together.
-func (tallies OperatorTallies) Plus(others OperatorTallies) OperatorTallies {
+func (tallies OperatorTallies) plus(others OperatorTallies) OperatorTallies {
 	result := OperatorTallies{All: tallies.All.sum(others.All), Operators: maps.Clone(tallies.Operators)}
 	if result.Operators == nil {
 		result.Operators = map[ofcom.Operator]Tally{}
@@ -115,15 +115,23 @@ type TerritoryCounts struct {
 	Edition string
 	// Territories lists all of them, in order of number.
 	Territories []Territory
+	// Cantons adds up each canton's territories. It may have no entry for a
+	// canton without a site.
+	Cantons map[string]OperatorTallies
 	// Outside is the sites outside Switzerland.
 	Outside OperatorTallies
 }
 
+// countingTimeout bounds the computation of the counts, which outlives the
+// request that started it.
+const countingTimeout = 15 * time.Second
+
 // TerritoryCounts returns how many sites are in each territory. Looking up
 // where each site is takes about a second of the database's time, so the
 // counts are kept until another snapshot or edition is loaded, and only one
-// request computes them while the others wait. The caller must not change
-// them.
+// request computes them while the others wait. It does so to the end even when
+// its client leaves: otherwise clients that give up too early, each in turn,
+// would leave nothing to keep. The caller must not change them.
 func (s *Store) TerritoryCounts(ctx context.Context) (TerritoryCounts, error) {
 	select {
 	case s.counting <- struct{}{}:
@@ -131,6 +139,8 @@ func (s *Store) TerritoryCounts(ctx context.Context) (TerritoryCounts, error) {
 	case <-ctx.Done():
 		return TerritoryCounts{}, ctx.Err()
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), countingTimeout)
+	defer cancel()
 	var result TerritoryCounts
 	err := s.read(ctx, func(queries *query.Queries) error {
 		var err error
@@ -170,7 +180,7 @@ func countByTerritory(ctx context.Context, queries *query.Queries, result *Terri
 	counts := map[int32]OperatorTallies{}
 	for _, row := range rows {
 		one := Tally{}.plus(ofcom.Technology(row.Technology), int(row.Stations))
-		counts[row.Number] = counts[row.Number].Plus(OperatorTallies{
+		counts[row.Number] = counts[row.Number].plus(OperatorTallies{
 			All: one, Operators: map[ofcom.Operator]Tally{ofcom.Operator(row.Operator): one},
 		})
 	}
@@ -178,7 +188,11 @@ func countByTerritory(ctx context.Context, queries *query.Queries, result *Terri
 	if err != nil {
 		return fmt.Errorf("listing the territories: %w", err)
 	}
+	result.Cantons = map[string]OperatorTallies{}
 	for _, row := range territories {
+		if tallies, ok := counts[row.Number]; ok {
+			result.Cantons[row.Canton] = result.Cantons[row.Canton].plus(tallies)
+		}
 		result.Territories = append(result.Territories, Territory{
 			Number: int(row.Number), Canton: row.Canton, Kind: boundaries.Kind(row.Kind), Name: row.Name,
 			OperatorTallies: counts[row.Number],

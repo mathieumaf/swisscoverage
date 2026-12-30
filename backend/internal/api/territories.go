@@ -178,15 +178,6 @@ func (h handlers) territoryCounts(ctx context.Context) (store.TerritoryCounts, e
 	return counts, nil
 }
 
-// byCanton adds up the counts of each canton's territories.
-func byCanton(territories []store.Territory) map[string]store.OperatorTallies {
-	cantons := map[string]store.OperatorTallies{}
-	for _, territory := range territories {
-		cantons[territory.Canton] = cantons[territory.Canton].Plus(territory.OperatorTallies)
-	}
-	return cantons
-}
-
 func placeStations(counts store.OperatorTallies) PlaceStations {
 	result := PlaceStations{Stations: counts.All.Stations, Technologies: technologyCounts(counts.All)}
 	for _, operator := range ofcom.Operators() {
@@ -209,10 +200,9 @@ func (h handlers) countByCanton(ctx context.Context, _ *struct{}) (*countByCanto
 		Boundaries:  Boundaries{Edition: counts.Edition, Attribution: BoundaryAttribution},
 		Outside:     placeStations(counts.Outside),
 	}
-	cantons := byCanton(counts.Territories)
 	for _, canton := range boundaries.Cantons() {
 		result.Cantons = append(result.Cantons, CantonStations{
-			Canton: Canton(canton), PlaceStations: placeStations(cantons[canton]),
+			Canton: Canton(canton), PlaceStations: placeStations(counts.Cantons[canton]),
 		})
 	}
 	return &countByCantonOutput{Body: result}, nil
@@ -247,9 +237,8 @@ func (h handlers) downloadByCanton(ctx context.Context, _ *struct{}) (*tableOutp
 		return nil, err
 	}
 	rows := placeTable(counts, "canton")
-	cantons := byCanton(counts.Territories)
 	for _, canton := range boundaries.Cantons() {
-		rows = append(rows, placeRows(counts, cantons[canton], canton)...)
+		rows = append(rows, placeRows(counts, counts.Cantons[canton], canton)...)
 	}
 	rows = append(rows, placeRows(counts, counts.Outside, outside)...)
 	return table("swisscoverage-canton-counts.csv", rows), nil

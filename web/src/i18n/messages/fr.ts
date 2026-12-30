@@ -383,8 +383,7 @@ export const fr: Messages = {
     "Les sites par canton ne peuvent pas être chargés pour l’instant.",
   "statistics.cantonsDownload": "Télécharger les cantons (CSV)",
   "statistics.outside": "Hors de Suisse",
-  "statistics.boundaries":
-    "Limites communales : {credit}, édition de {edition}",
+  "statistics.boundaries": "Limites communales : {credit}, édition {edition}",
   "statistics.municipalities": "Sites par commune : {canton}",
   "statistics.municipalitiesUnavailable":
     "Les sites par commune ne peuvent pas être chargés pour l’instant.",

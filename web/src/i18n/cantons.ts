@@ -9,7 +9,7 @@ const names: Record<Canton, Record<Locale, string>> = {
   BE: { fr: "Berne", de: "Bern", it: "Berna", en: "Bern" },
   LU: { fr: "Lucerne", de: "Luzern", it: "Lucerna", en: "Lucerne" },
   UR: { fr: "Uri", de: "Uri", it: "Uri", en: "Uri" },
-  SZ: { fr: "Schwytz", de: "Schwyz", it: "Svitto", en: "Schwyz" },
+  SZ: { fr: "Schwyz", de: "Schwyz", it: "Svitto", en: "Schwyz" },
   OW: { fr: "Obwald", de: "Obwalden", it: "Obvaldo", en: "Obwalden" },
   NW: { fr: "Nidwald", de: "Nidwalden", it: "Nidvaldo", en: "Nidwalden" },
   GL: { fr: "Glaris", de: "Glarus", it: "Glarona", en: "Glarus" },
