@@ -72,6 +72,7 @@ copy.
 | 54  | [Counts over time, in one response and one table](#54-counts-over-time-in-one-response-and-one-table)    | API      |
 | 55  | [Charts draw the change since the first day](#55-charts-draw-the-change-since-the-first-day)             | Website  |
 | 56  | [Cells per operator, from each one's latest file](#56-cells-per-operator-from-each-ones-latest-file)     | API      |
+| 57  | [Every station as a table, in one file](#57-every-station-as-a-table-in-one-file)                        | API      |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -1168,10 +1169,12 @@ statistics ends with a link to it.
   lists nothing that is recognised.
 - **Every line carries its snapshot and the credit,** as in the other tables
   ([decision 54](#54-counts-over-time-in-one-response-and-one-table)).
-- **No label runs as a formula:** labels are the first text of the source in a
-  table. One that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an
-  apostrophe before it, and `id` still ends with the label as published. No
-  label did on 23 Dec 2026.
+- **A label that starts like a formula is made text:** labels are the first
+  text of the source in a table. One that starts with `=`, `+`, `-`, `@`, a tab
+  or a line break gets an apostrophe before it, and `id` still ends with the
+  label as published. No label did on 23 Dec 2026. This holds when the file is
+  read with its commas: a program that splits lines on semicolons could still
+  find a formula inside a label.
 - **Built when asked,** like the GeoJSON and at the same cost: 0.23 s on a
   laptop for 22,903 sites, 7.2 MB, 1 MB gzipped.
 - **Instead of:** a file written by the import, which needs a place to store

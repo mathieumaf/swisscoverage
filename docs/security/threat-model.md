@@ -117,7 +117,9 @@ access.
      the GeoJSON list: 368 MB at its peak for eight at once, three times over,
      against 325 MB, and 446 MB for twenty, against 449 MB. Their labels are
      OFCOM's text: one that starts like a formula gets an apostrophe before
-     it, so that a spreadsheet does not run it
+     it, so that a spreadsheet that reads the commas does not run it. One
+     that splits lines on semicolons could still run a formula inside a
+     label, which only OFCOM's file can bring: accepted
      ([decision 57](../decisions.md#57-every-station-as-a-table-in-one-file)).
      The counts over time grow with each snapshot, usually one a day, by about 1.2 KB:
      35 KB and 0.03 s for the first month
