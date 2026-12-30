@@ -157,6 +157,7 @@ openapi.json           the API contract, generated and committed
 | `GET /v1/cells/search`            | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
 | `GET /v1/cells/files`             | The antenna files loaded, by operator, latest state first.                                                          |
 | `GET /v1/cells/counts`            | How many cells each operator's latest file holds, per technology; the same as a table with `.csv`.                  |
+| `GET /v1/cells.csv`               | Every cell of the latest files with its station, as a table to download. Not paginated.                             |
 | `GET /v1/cells/tiles/{z}/{x}/{y}` | The cells as Mapbox Vector Tiles, zooms 6 to 14: a point per cell from zoom 12, per position below.                 |
 | `GET /v1/openapi.json`            | The contract.                                                                                                       |
 
@@ -175,16 +176,20 @@ openapi.json           the API contract, generated and committed
   A list is written once, with commas. Errors are `application/problem+json`
   and reveal nothing internal.
 - **Bounded:** lists take `limit` (at most 1,000) and `offset`, and give the
-  total, except every current station at once and the changes between two days,
-  which the dataset bounds, and the counts over time, which the number of
+  total, except every current station or every cell at once and the changes
+  between two days, which the dataset bounds, and the counts over time, which the number of
   snapshots bounds, usually one a day.
-- **CSV:** every current station, the counts over time and those of cells are
-  also files to download.
+- **CSV:** every current station, every cell of the latest files, the counts
+  over time and those of cells are also files to download.
   Each line carries its snapshot or antenna file, and the attribution, since a
   saved file loses its headers
   ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
-  A label that a spreadsheet would run as a formula gets an apostrophe before
-  it ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
+  A text of OFCOM's that a spreadsheet would run as a formula gets an
+  apostrophe before it
+  ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
+  The cells' file is large: it is made once for each state of the data, and
+  every request shares it
+  ([decision 58](decisions.md#58-every-cell-as-a-table-made-once-and-shared)).
   The website's page of statistics renders the counts on its server and links
   to those files
   ([decisions 55](decisions.md#55-charts-draw-the-change-since-the-first-day)

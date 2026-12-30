@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/v1/cells.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every cell of the latest files, as CSV
+         * @description Every cell of the latest file of Swisscom, Sunrise and Salt, in this order, then by row in the file, with all that the file says of it and its station. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `operator`, `file`, `state` and `received`, the file the cell comes from and its days; `row`, the cell's row in it; `address`, `note`, `code`, `station_code`, `cell_code`, `unit`, `standard` and `technology`; `row_operator`, the operator the row names; `frequency_khz` and `band`; `lat` and `lon`, the cell's position in WGS84; `east` and `north`, the same as delivered, in LV95; `azimuth`, `horizontal_diagram`, `vertical_diagram`, `height`, `altitude`, `canton`, `commissioned`, `adaptive`, `power_lock`, `sub_arrays`, `pci`, `start_of_operation`, `installation_limit_value`, `data_sheet_date`, `data_sheet_exemption` and `kind`; `station_id`, the cell's station, which is the `id` of a line of GET /v1/stations.csv, `distance_to_station`, in metres, and `no_station`, why it has none; `snapshot`, the publication time of the snapshot whose sites the cells were linked to; and `attribution`, the credit for the data. Each value is the one GET /v1/cells/search gives, and is empty where that one is null or empty. One exception: an `address`, a `note`, a code or a diagram that a spreadsheet would run as a formula, because it starts with `=`, `+`, `-`, `@`, a tab or a line break, has an apostrophe before it, such as the cell code `'-C`; GET /v1/cells/search gives it as delivered. An operator without a file has one line, before the cells, with only its name and the credit: how many cells it has is unknown. Read the columns by their names: others may be added. The file is large, about 250,000 lines and over 100 MB: ask for it with `Accept-Encoding: gzip`, which takes a tenth of that. It is complete when it has the length `Content-Length` says. It is made once for each state of the data, which can take several seconds: when a request has waited too long, the answer is 503, and asking again a little later gives the file.
+         */
+        get: operations["download-cells"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cells/counts": {
         parameters: {
             query?: never;
@@ -1268,6 +1288,67 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "download-cells": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table. */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "count-cells": {
         parameters: {
             query?: never;

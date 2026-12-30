@@ -78,7 +78,7 @@ access.
 | Archive job          | OFCOM's catalogue and file, unattended                                  | In `swisscoverage-data`: address, dates and checksum format checked; SHA-256 verified against the catalogue; values passed to steps through the environment                                                                                                                                                                                                                                                                                                                       |
 | Archive index, files | Fetched by `ingest` over HTTPS                                          | Every value checked, every download bounded, SHA-256 verified; history never rewritten or emptied (boundary 8)                                                                                                                                                                                                                                                                                                                                                                    |
 | Database             | `DATABASE_URL`; rows from `ingest`                                      | Parameterised SQL only; the schema constrains every value; one transaction per snapshot or workbook                                                                                                                                                                                                                                                                                                                                                                               |
-| Public API           | Path, query, headers of anonymous requests                              | Validated against the contract, unknown parameters refused; parameterised SQL; read-only transactions on read-only connections; lists capped at 1,000 (the full station list and the changes are bounded by the dataset, the counts over time by the number of snapshots); errors without internals (boundary 4)                                                                                                                                                                  |
+| Public API           | Path, query, headers of anonymous requests                              | Validated against the contract, unknown parameters refused; parameterised SQL; read-only transactions on read-only connections; lists capped at 1,000 (the full station list, the cells' file and the changes are bounded by the dataset, the counts over time by the number of snapshots); errors without internals (boundary 4)                                                                                                                                                 |
 | MCP server           | _Unverified._ Tool arguments chosen by an AI model                      | Must treat them as untrusted, reach data only through the API, and return data as data, never as instructions                                                                                                                                                                                                                                                                                                                                                                     |
 | Website server       | Paths, station ids, `Accept-Language`, API responses                    | Unknown language → 404; station id checked against the contract's pattern, percent-encoded, 404 when unknown; `Accept-Language` only picks among four; a period's days are read as dates and kept within the archive's; calls go only to the configured origin (http/https, no path or credentials) with contract paths; 5 s timeout; failures logged, the page says only that data cannot be loaded; Astro escapes every value (boundary 6)                                      |
 | Website in browser   | API strings, base map, swisstopo answers, shared addresses              | React renders API strings as text; map layers draw positions and colours only. API calls: origin from the server, contract paths, no redirects, 60 s. Base map from the one style address; MapLibre runs nothing it receives. swisstopo: one address, no credentials or redirects, 10 s, results shape-checked, positions inside the map, HTML label reduced to text, five kept. A shared address only selects known values; its station becomes a percent-encoded path parameter |
@@ -121,6 +121,20 @@ access.
      that splits lines on semicolons could still run a formula inside a
      label, which only OFCOM's file can bring: accepted
      ([decision 57](../decisions.md#57-every-station-as-a-table-in-one-file)).
+     Every cell as CSV is 132 MB, 17 MB gzipped, and takes 5 s to make. It is
+     made once for each state of the data, one at a time, apart from the
+     requests, and kept gzipped for all of them: repeating the request, or
+     giving up on it, begins no other. It takes one connection to the database
+     while it is made, and none while it is sent. Memory peaked at 126 MB for
+     twenty downloads at once, and 413 MB with eight of every station after
+     them (`TestDownloadCellsMadeOnce`). That is OFCOM's data: a workbook of
+     texts as long as the parser keeps would make a larger file, and reaches
+     the database only through the archive (boundary 8). What bounds the
+     traffic is Cloudflare's rate limit, 17 MB a request, not its cache, which
+     a query of only `&`, read as no parameter, goes around. Its addresses, notes, codes and
+     diagrams are the operators' text, with the same guard as the labels and
+     the same limit
+     ([decision 58](../decisions.md#58-every-cell-as-a-table-made-once-and-shared)).
      The counts over time grow with each snapshot, usually one a day, by about 1.2 KB:
      35 KB and 0.03 s for the first month
      ([decision 54](../decisions.md#54-counts-over-time-in-one-response-and-one-table)).
@@ -152,7 +166,8 @@ access.
      escaped.
    - Statements stop at 10 s, requests at 20 s. Headers get 10 s and 16 KB.
    - Errors a client cannot act on are logged and answered without details.
-   - Responses are held in memory for their ETag, safe given their bounds.
+   - Responses are held in memory for their ETag, safe given their bounds; the
+     cells' file, the largest, once for every request.
 
    **Not covered:** the API itself has no rate limit, and every uncached
    request is built in full (the full list costs about 0.5 s of database

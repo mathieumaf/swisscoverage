@@ -16,11 +16,6 @@ import (
 // TileContentType is the media type of a Mapbox Vector Tile.
 const TileContentType = "application/vnd.mapbox-vector-tile"
 
-// TileAttribution is the credit for what a tile shows, which its binary body
-// cannot carry: the antenna database for the cells, and the public file for
-// the stations they are linked to. It is sent in the header Attribution.
-const TileAttribution = CellAttribution + "; stations: " + Attribution
-
 const tilePath = "/v1/cells/tiles/{z}/{x}/{y}"
 
 // How many tiles below store.CellTileCellsZoom are made at once. Each groups
@@ -140,7 +135,8 @@ func (h handlers) getCellTile(ctx context.Context, input *getCellTileInput) (*ge
 	}
 	return &getCellTileOutput{
 		ContentType: TileContentType,
-		Attribution: TileAttribution,
+		// Its binary body cannot carry it.
+		Attribution: LinkedCellAttribution,
 		Snapshot:    tile.Snapshot.PublishedAt.UTC().Format(time.RFC3339Nano),
 		Body:        tile.Tile,
 	}, nil

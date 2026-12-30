@@ -372,4 +372,10 @@ export const it: Messages = {
   "statistics.sitesNote":
     "{count} impianti pubblicati il {date}, uno per riga, con posizione, operatore, tipo, classe di potenza, tecnologie, antenne adattive, autorizzazione e valore limite dell’impianto. Per un foglio di calcolo o un software di cartografia.",
   "statistics.sitesDownload": "Scarica gli impianti (CSV)",
+  "statistics.cellsFile": "Tutte le celle in un file",
+  "statistics.cellsFileNote":
+    "{count} celle, una per riga, con operatore, indirizzo, posizione, tecnologia, frequenza, direzione, altezza e stazione, oltre al file delle antenne e alla riga da cui ciascuna proviene. Il file è grande, oltre 100 MB: un foglio di calcolo può impiegare un po’ di tempo ad aprirlo.",
+  "statistics.cellsFileMissing":
+    "Ancora nessun file delle antenne di {operators}: le loro celle non vi figurano.",
+  "statistics.cellsFileDownload": "Scarica le celle (CSV)",
 };

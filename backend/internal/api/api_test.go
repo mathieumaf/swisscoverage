@@ -488,6 +488,14 @@ func (brokenData) CellTile(context.Context, store.TileID) (store.CellTile, error
 	return store.CellTile{}, errBroken
 }
 
+func (brokenData) CellSources(context.Context) (store.CellSources, error) {
+	return store.CellSources{}, errBroken
+}
+
+func (brokenData) EachCell(context.Context, func(store.CellSources) error, func(store.LinkedCell) error) error {
+	return errBroken
+}
+
 // lockedBuffer is a log the handlers write while the test reads it.
 type lockedBuffer struct {
 	mutex  sync.Mutex
@@ -527,6 +535,7 @@ func TestInternalErrors(t *testing.T) {
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO/cells",
 		"/v1/cells/search?lat=46.9&lon=7.4",
 		"/v1/cells/files",
+		"/v1/cells.csv",
 		"/v1/cells/counts",
 		"/v1/cells/counts.csv",
 		"/v1/cells/tiles/14/8530/5767",
@@ -554,7 +563,7 @@ func TestInternalErrors(t *testing.T) {
 	}
 
 	logged := log.String()
-	if got := strings.Count(logged, "level=ERROR"); got != 16 {
+	if got := strings.Count(logged, "level=ERROR"); got != 17 {
 		t.Errorf("got %d errors logged, want one per request:\n%s", got, logged)
 	}
 	if !strings.Contains(logged, "hunter2@db.internal") {
@@ -1191,6 +1200,7 @@ func TestCellsBeforeTheFirstImport(t *testing.T) {
 	linking := []string{
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO/cells",
 		"/v1/cells/search?lat=46.948&lon=7.4474",
+		"/v1/cells.csv",
 	}
 	check := func(when string) {
 		t.Helper()
@@ -1211,7 +1221,7 @@ func TestCellsBeforeTheFirstImport(t *testing.T) {
 	// A snapshot, and no file.
 	g := newAPI(t)
 	g.load(storetest.Day1, bernA)
-	for _, path := range linking {
+	for _, path := range linking[:2] {
 		answer := g.getJSON(path, http.StatusOK)
 		wantEqual(t, path, []any{answer["cells"], answer["total"], latestFiles(answer)}, []any{
 			[]any{}, 0.0,

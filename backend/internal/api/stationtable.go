@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -59,39 +58,19 @@ func (h handlers) downloadStations(ctx context.Context, _ *struct{}) (*tableOutp
 		for _, technology := range state.Technologies {
 			technologies = append(technologies, string(technology))
 		}
-		var adaptive, permitType, permitDate, limitValue string
-		if state.Adaptive != nil {
-			adaptive = strconv.FormatBool(*state.Adaptive)
-		}
+		var permitType, permitDate string
 		if state.Permit != nil {
 			permitType, permitDate = string(state.Permit.Type), state.Permit.Date
-		}
-		if state.InstallationLimitValue != nil {
-			limitValue = decimal(*state.InstallationLimitValue)
 		}
 		rows = append(rows, []string{
 			station.ID, notFormula(station.Name), string(station.Operator), notFormula(station.Code),
 			decimal(station.Position.Latitude), decimal(station.Position.Longitude),
 			decimal(station.LV95.East), decimal(station.LV95.North),
 			string(state.Kind), string(state.PowerClass),
-			strings.Join(technologies, " "), adaptive, permitType, permitDate, limitValue,
+			strings.Join(technologies, " "), trueOrFalse(state.Adaptive), permitType, permitDate,
+			optionalDecimal(state.InstallationLimitValue),
 			station.FirstSeen.Format(time.RFC3339Nano), publishedAt, published.Snapshot.SHA256, Attribution,
 		})
 	}
-	return h.table(ctx, "swisscoverage-stations.csv", rows)
-}
-
-// decimal writes a number in full, without exponent.
-func decimal(value float64) string {
-	return strconv.FormatFloat(value, 'f', -1, 64)
-}
-
-// notFormula returns a text of the source for a table's cell. A spreadsheet
-// runs a cell that starts with one of these characters; an apostrophe before
-// it makes it text.
-func notFormula(text string) string {
-	if text != "" && strings.ContainsRune("=+-@\t\r\n", rune(text[0])) {
-		return "'" + text
-	}
-	return text
+	return table("swisscoverage-stations.csv", rows), nil
 }

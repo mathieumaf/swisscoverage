@@ -334,6 +334,37 @@ FROM current_cell
 WHERE technology IS NOT NULL
 GROUP BY file_operator, technology;
 
+-- name: ListCurrentCells :many
+-- A batch of the cells of an operator's latest file: those after a row, by
+-- row. The file is found first, so that the primary key gives the rows in
+-- their order.
+SELECT sqlc.embed(cc)
+FROM current_cell cc
+WHERE cc.file_id = (SELECT f.id FROM current_cell_file f WHERE f.operator = @operator::text)
+  AND cc.sheet_row > @after::integer
+ORDER BY cc.sheet_row
+LIMIT @row_limit;
+
+-- name: ListCurrentCellSites :many
+-- The site, or why there is none, of each station code and position that the
+-- cells of an operator's latest file have. Cells share them, ten to one, so
+-- cell_site runs a tenth of the times it would for each cell.
+SELECT place.station_code, place.east, place.north,
+       -- As in SearchCellsInBox: when no_site is not empty, the four before
+       -- it mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site
+FROM (
+    SELECT DISTINCT cc.station_code, cc.east, cc.north
+    FROM current_cell cc
+    WHERE cc.file_operator = @operator::text
+) place
+CROSS JOIN LATERAL cell_site(@operator::text, place.station_code, place.east, place.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site);
+
 -- name: ListStationCells :many
 -- The cells whose site is the given one, by row in their file, with their
 -- distance to it on the LV95 grid, in metres, and how many there are in all.

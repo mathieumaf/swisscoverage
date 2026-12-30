@@ -378,4 +378,10 @@ export const fr: Messages = {
   "statistics.sitesNote":
     "{count} sites publiés le {date}, un par ligne, avec leur position, leur opérateur, leur type, leur classe de puissance, leurs technologies, leurs antennes adaptatives, leur autorisation et leur valeur limite de l’installation. Pour un tableur ou un logiciel de cartographie.",
   "statistics.sitesDownload": "Télécharger les sites (CSV)",
+  "statistics.cellsFile": "Toutes les cellules en un fichier",
+  "statistics.cellsFileNote":
+    "{count} cellules, une par ligne, avec leur opérateur, leur adresse, leur position, leur technologie, leur fréquence, leur direction, leur hauteur et leur station, ainsi que le fichier d’antennes et la ligne dont chacune provient. Le fichier est volumineux, plus de 100 Mo : un tableur peut mettre du temps à l’ouvrir.",
+  "statistics.cellsFileMissing":
+    "Pas encore de fichier d’antennes de {operators} : leurs cellules n’y figurent pas.",
+  "statistics.cellsFileDownload": "Télécharger les cellules (CSV)",
 };

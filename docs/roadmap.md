@@ -22,7 +22,8 @@ release from the commits
 | **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
 - **Now:** [step 9](#step-9-statistics-and-downloads): the charts over time and
-  the file of every station are on the site, the download of the cells is next.
+  the files of every station and every cell are on the site, the cantons and
+  municipalities are next.
   Step 8 is done: the site and the API show what was added, removed or changed
   between two dates.
 - **Waiting on OFCOM:** columns AB to AG, on which OFCOM has been consulting
@@ -91,8 +92,9 @@ page.
   ([decision 56](decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
   Every current station is a file to download, with its snapshot on each line
   ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
-  Next, in this order: the download of the cells, the cantons and
-  municipalities.
+  So is every cell of the latest antenna files, with its file on each line
+  ([decision 58](decisions.md#58-every-cell-as-a-table-made-once-and-shared)).
+  Next: the cantons and municipalities.
 
 ### Step 7. MCP server
 

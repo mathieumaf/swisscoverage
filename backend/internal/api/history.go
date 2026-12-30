@@ -1,9 +1,7 @@
 package api
 
 import (
-	"bytes"
 	"context"
-	"encoding/csv"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,9 +15,6 @@ import (
 
 // How many sites each snapshot shows, for charts and spreadsheets
 // (decision 54).
-
-// csvContentType is the media type of the tables to download.
-const csvContentType = "text/csv; charset=utf-8"
 
 // allOperators is what a table writes for the operators together.
 const allOperators = "all"
@@ -152,7 +147,7 @@ func (h handlers) downloadStationCounts(ctx context.Context, _ *struct{}) (*tabl
 			row(string(operator), counts.Operators[operator])
 		}
 	}
-	return h.table(ctx, "swisscoverage-station-counts.csv", rows)
+	return table("swisscoverage-station-counts.csv", rows), nil
 }
 
 // technologyColumns names a table's column of each technology.
@@ -172,18 +167,12 @@ type tableOutput struct {
 }
 
 // table answers rows, the first being the header, as a file of that name.
-func (h handlers) table(ctx context.Context, name string, rows [][]string) (*tableOutput, error) {
-	var body bytes.Buffer
-	writer := csv.NewWriter(&body)
-	writer.UseCRLF = true
-	if err := writer.WriteAll(rows); err != nil {
-		return nil, h.internal(ctx, err)
+func table(name string, rows [][]string) *tableOutput {
+	var body []byte
+	for _, row := range rows {
+		body = appendRecord(body, row)
 	}
-	return &tableOutput{
-		ContentType:        csvContentType,
-		ContentDisposition: `attachment; filename="` + name + `"`,
-		Body:               body.Bytes(),
-	}, nil
+	return &tableOutput{ContentType: csvContentType, ContentDisposition: attachment(name), Body: body}
 }
 
 // tableResponses describes a table in the contract.
