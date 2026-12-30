@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.8.0](https://github.com/mathieumaf/swisscoverage/compare/v0.7.0...v0.8.0) (2026-12-30)
+
+
+### Features
+
+* **api:** serve the counts of every snapshot, as JSON and CSV ([#95](https://github.com/mathieumaf/swisscoverage/issues/95)) ([1ee25a2](https://github.com/mathieumaf/swisscoverage/commit/1ee25a279d6b9dc22c7a91f639f9b4e7a762bc74))
+* count each operator's cells, per technology ([#98](https://github.com/mathieumaf/swisscoverage/issues/98)) ([d62bef7](https://github.com/mathieumaf/swisscoverage/commit/d62bef7a1ce9169b7341df4d528dd9353e610b76))
+* count the sites of each canton and municipality ([#107](https://github.com/mathieumaf/swisscoverage/issues/107)) ([4ea632c](https://github.com/mathieumaf/swisscoverage/commit/4ea632cc1b93e7544bc40aa05c7ea2dc87fd9a88))
+* download every cell as a CSV file ([#106](https://github.com/mathieumaf/swisscoverage/issues/106)) ([7a53bd2](https://github.com/mathieumaf/swisscoverage/commit/7a53bd2251b9fcadf7aa6efd3c9f551c66d1782f))
+* download every station as a CSV file ([#104](https://github.com/mathieumaf/swisscoverage/issues/104)) ([67b2fe9](https://github.com/mathieumaf/swisscoverage/commit/67b2fe95ad8f5d30f5651ecff7fb4488303f8d04))
+* **web:** chart the number of sites over time ([#97](https://github.com/mathieumaf/swisscoverage/issues/97)) ([2f4983f](https://github.com/mathieumaf/swisscoverage/commit/2f4983fb5be4f628a448eec55db1f15b193c158b))
+
+
+### Bug Fixes
+
+* **deps:** Bump @fontsource-variable/manrope from 5.3.2 to 6.0.0 in /web ([#103](https://github.com/mathieumaf/swisscoverage/issues/103)) ([86a4c9f](https://github.com/mathieumaf/swisscoverage/commit/86a4c9f72f67cc5238a479110d7534b985f93177))
+* **deps:** Bump github.com/jackc/pgx/v5 ([#100](https://github.com/mathieumaf/swisscoverage/issues/100)) ([9c17ed8](https://github.com/mathieumaf/swisscoverage/commit/9c17ed81e986948b4d480777927913fbae5db62f))
+* **deps:** Bump the web-production-dependencies group ([#102](https://github.com/mathieumaf/swisscoverage/issues/102)) ([92b8220](https://github.com/mathieumaf/swisscoverage/commit/92b8220837b0e828e35c9c74806cc19423394890))
+
 ## [0.7.0](https://github.com/mathieumaf/swisscoverage/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
