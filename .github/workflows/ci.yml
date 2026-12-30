@@ -78,10 +78,16 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # The database of deploy/compose.yaml, the one used locally.
+      # The database of deploy/compose.yaml, the one used locally. Here it is
+      # thrown away with the runner: it does not wait for the disk, at each
+      # database a test creates.
       - name: Start the database
         working-directory: .
-        run: docker compose -f deploy/compose.yaml up -d --wait
+        run: |
+          docker compose -f deploy/compose.yaml up -d --wait
+          docker compose -f deploy/compose.yaml exec -T db psql -q -U swisscoverage -d swisscoverage \
+            -c 'ALTER SYSTEM SET fsync = off' -c 'ALTER SYSTEM SET synchronous_commit = off' \
+            -c 'ALTER SYSTEM SET full_page_writes = off' -c 'SELECT pg_reload_conf()'
 
       # GitHub sets CI, which makes a test fail, instead of being skipped,
       # when it cannot reach the database.
@@ -326,7 +332,8 @@ jobs:
     name: check
     if: ${{ always() }}
     needs: [backend, docs, web, images, charts]
-    runs-on: ubuntu-latest
+    # One processor is enough to read five results.
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: Every job passed
