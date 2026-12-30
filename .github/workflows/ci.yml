@@ -39,6 +39,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # In the background, while the steps before the one that needs it run.
+      - name: Pull the database's image
+        working-directory: .
+        run: nohup docker compose -f deploy/compose.yaml pull --quiet db >/dev/null 2>&1 &
+
       # Reads the version from the `go` line of go.mod.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -175,8 +180,15 @@ jobs:
             exit 1
           fi
 
-      - name: Build and start
-        run: docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+      # The database's image is pulled while the two others build.
+      - name: Build
+        run: |
+          docker compose -f deploy/compose.yaml pull --quiet db &
+          docker compose -f deploy/compose.yaml --profile app build
+          wait $!
+
+      - name: Start
+        run: docker compose -f deploy/compose.yaml --profile app up -d --no-build --wait
 
       - name: The API and the website answer
         run: |
@@ -231,7 +243,10 @@ jobs:
 
   # The charts of deploy/charts, installed with the operators they need in a
   # throwaway cluster, with the images of this commit, then checked:
-  # deploy/kind/up.sh and deploy/kind/check.sh, as locally.
+  # deploy/kind/up.sh and deploy/kind/check.sh, as locally. It takes minutes
+  # where the other jobs take one: a pull request runs it when it changes
+  # what only this job tries, and main always does, before `publish`. So no
+  # image is published, nor deployed, that did not pass it.
   charts:
     name: charts
     runs-on: ubuntu-latest
@@ -239,32 +254,54 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The merge commit of a pull request, and the base it is compared to.
+          fetch-depth: 2
           persist-credentials: false
 
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.2
 
-      # The kind whose node image deploy/kind/cluster.yaml names.
-      - name: Install kind
-        run: |
-          curl -sSfLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
-          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
-          sudo install kind /usr/local/bin/kind
-
       - name: Lint the charts
         run: |
           helm lint --strict deploy/charts/database -f deploy/kind/database.yaml
           helm lint --strict deploy/charts/swisscoverage -f deploy/kind/swisscoverage.yaml
 
+      # A release's pull request changes the charts' versions alone, in
+      # Chart.yaml, which the lint above reads.
+      - name: Whether the cluster is needed
+        id: cluster
+        shell: bash
+        run: |
+          needed=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+            echo "$changed"
+            grep -vE '(\.md|/Chart\.yaml)$' <<<"$changed" |
+              grep -E '^(deploy/(charts|cluster|kind)/|deploy/operators\.sh$|backend/Dockerfile$|web/Dockerfile$|\.dockerignore$|web/server\.ts$|backend/internal/store/migrations/|\.github/workflows/ci\.yml$)' ||
+              needed=false
+          fi
+          echo "The throwaway cluster is needed: $needed"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+      # The kind whose node image deploy/kind/cluster.yaml names.
+      - name: Install kind
+        if: ${{ steps.cluster.outputs.needed == 'true' }}
+        run: |
+          curl -sSfLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
+          sudo install kind /usr/local/bin/kind
+
       - name: Install in a throwaway cluster
+        if: ${{ steps.cluster.outputs.needed == 'true' }}
         run: deploy/kind/up.sh
 
       - name: Check
+        if: ${{ steps.cluster.outputs.needed == 'true' }}
         run: deploy/kind/check.sh
 
       - name: State of the cluster
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.cluster.outputs.needed == 'true' }}
         run: |
           # Every command, even after one that fails.
           set +e

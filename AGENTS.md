@@ -297,7 +297,8 @@ primary replaced once deleted, after which the API still answers; and a
 deploy with `deploy/cluster/deploy.sh`, API first, then a return to the
 earlier images, website first. It
 reaches the Gateway through `kubectl port-forward`, on `127.0.0.1` only. CI
-runs both in the `charts` job.
+runs both in the `charts` job: on `main` always, before `publish`, and on a
+pull request that changes what only this job tries, by the list in `ci.yml`.
 
 ### The public cluster
 
