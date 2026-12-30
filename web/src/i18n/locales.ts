@@ -60,6 +60,15 @@ export function formatDate(locale: Locale, value: Date): string {
   }).format(value);
 }
 
+// A month written as "2027-01", such as "January 2027".
+export function formatMonth(locale: Locale, value: string): string {
+  return new Intl.DateTimeFormat(intlTags[locale], {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}-01T00:00:00Z`));
+}
+
 // The same address in another language: the first segment of the path is the
 // language.
 export function localizedPath(pathname: string, locale: Locale): string {

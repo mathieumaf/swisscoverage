@@ -78,11 +78,13 @@ wait_for() {
 [[ "$(jsonpath cluster/database .status.readyInstances)" == 2 ]] || fail "the database does not run two instances"
 pass "two instances, the primary $(primary)"
 
-[[ "$(superuser swisscoverage 'SELECT max(version) FROM schema_migration')" == 6 ]] ||
-  fail "the schema is not at version 6"
+[[ "$(superuser swisscoverage 'SELECT max(version) FROM schema_migration')" == 7 ]] ||
+  fail "the schema is not at version 7"
 [[ "$(superuser swisscoverage "SELECT extversion FROM pg_extension WHERE extname = 'postgis'")" == 3.7.* ]] ||
   fail "PostGIS 3.7 is not installed"
-pass "the migrations brought the schema to version 6, with PostGIS"
+[[ "$(as database-api verify-full 'SELECT count(*) FROM territory')" == 2111 ]] ||
+  fail "the migrations did not load the boundaries, or the API's role cannot read them"
+pass "the migrations brought the schema to version 7, with PostGIS, and loaded the boundaries"
 
 [[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" =~ ^[0-9]+$ ]] || fail "the API's role cannot read"
 refused database-api "INSERT INTO snapshot (published_at, sha256, sites) VALUES (now(), repeat('0', 64), 0)"
