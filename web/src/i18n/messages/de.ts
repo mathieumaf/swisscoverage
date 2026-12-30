@@ -368,4 +368,8 @@ export const de: Messages = {
     "Eine Datei für beide Diagramme. Dieses entspricht der Spalte {value}, mit einer Zeile pro Veröffentlichung und Betreiber.",
   "statistics.technologiesInFile":
     "Eine Datei für beide Diagramme. Dieses entspricht den Zeilen mit dem Betreiber {value}, mit einer Spalte pro Technologie.",
+  "statistics.sites": "Alle Standorte in einer Datei",
+  "statistics.sitesNote":
+    "{count} Standorte, veröffentlicht am {date}, einer pro Zeile, mit Position, Betreiber, Typ, Leistungsklasse, Technologien, adaptiven Antennen, Bewilligung und Anlagegrenzwert. Für eine Tabellenkalkulation oder ein Kartenprogramm.",
+  "statistics.sitesDownload": "Standorte herunterladen (CSV)",
 };

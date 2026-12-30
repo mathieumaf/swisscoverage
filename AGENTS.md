@@ -107,6 +107,7 @@ again. In another terminal:
 
 ```sh
 curl -sS -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8080/v1/stations   # about 200 5600000
+curl -sS http://127.0.0.1:8080/v1/stations.csv | head -2                                       # the columns, then the first station; about 23,000 lines, 7 MB
 curl -sS 'http://127.0.0.1:8080/v1/stations/search?lat=46.948&lon=7.4474&radius=300&limit=2'
 curl -sS 'http://127.0.0.1:8080/v1/stations/2683328_1247916_Sunrise%20ZE416-1'
 curl -sS http://127.0.0.1:8080/v1/stations/counts
@@ -218,7 +219,8 @@ or the arrow keys. Each chart has buttons that limit it, kept in the address:
 `/en/statistics?technology=5G&operator=salt`. The numbers, the lines and the table
 show without JavaScript, and "Télécharger" saves
 `swisscoverage-cell-counts.csv` under the cells, `swisscoverage-station-counts.csv`
-under a chart. With the API stopped, the page answers 200
+under a chart. The page ends with every site of the latest snapshot as a file,
+`swisscoverage-stations.csv`. With the API stopped, the page answers 200
 and says the data cannot be loaded. Under 960 pixels wide, the pages of the
 navigation fold into a menu.
 The last request above prints the API page's first example: run it, and the

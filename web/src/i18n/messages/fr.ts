@@ -374,4 +374,8 @@ export const fr: Messages = {
     "Un seul fichier pour les deux graphiques. Celui-ci correspond à la colonne {value}, avec une ligne par publication et par opérateur.",
   "statistics.technologiesInFile":
     "Un seul fichier pour les deux graphiques. Celui-ci correspond aux lignes dont l’opérateur est {value}, avec une colonne par technologie.",
+  "statistics.sites": "Tous les sites en un fichier",
+  "statistics.sitesNote":
+    "{count} sites publiés le {date}, un par ligne, avec leur position, leur opérateur, leur type, leur classe de puissance, leurs technologies, leurs antennes adaptatives, leur autorisation et leur valeur limite de l’installation. Pour un tableur ou un logiciel de cartographie.",
+  "statistics.sitesDownload": "Télécharger les sites (CSV)",
 };

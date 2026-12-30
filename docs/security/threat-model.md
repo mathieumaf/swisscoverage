@@ -113,6 +113,14 @@ access.
      566 bytes each if not one were the same. The archive's first month is
      2 MB, in 0.25 s, half the time of the station list
      ([decision 52](../decisions.md#52-changes-between-two-days-moves-recognised)).
+     The same stations as CSV are 7.2 MB, in 0.23 s, for about the memory of
+     the GeoJSON list: 368 MB at its peak for eight at once, three times over,
+     against 325 MB, and 446 MB for twenty, against 449 MB. Their labels are
+     OFCOM's text: one that starts like a formula gets an apostrophe before
+     it, so that a spreadsheet that reads the commas does not run it. One
+     that splits lines on semicolons could still run a formula inside a
+     label, which only OFCOM's file can bring: accepted
+     ([decision 57](../decisions.md#57-every-station-as-a-table-in-one-file)).
      The counts over time grow with each snapshot, usually one a day, by about 1.2 KB:
      35 KB and 0.03 s for the first month
      ([decision 54](../decisions.md#54-counts-over-time-in-one-response-and-one-table)).
@@ -150,7 +158,7 @@ access.
    request is built in full (the full list costs about 0.5 s of database
    time). Cloudflare limits `/v1/` to 30 requests per 10 s per address
    (tested 30 Nov 2026: 429 for about 15 s, the website unaffected). It caches
-   no API response, except the counts as CSV and rare stations whose
+   no API response, except the CSV files and rare stations whose
    label ends like a file name, for 5 minutes ([decision 32](../decisions.md)). Another Cloudflare customer
    could point a domain at the origin and bypass the limit: accepted
    ([decision 36](../decisions.md)).

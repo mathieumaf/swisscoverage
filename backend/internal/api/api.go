@@ -136,7 +136,8 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 		Summary:     "Every station published today",
 		Description: "Every site of the latest snapshot, as one GeoJSON FeatureCollection, " +
 			"which is what the map loads. It is not paginated: the dataset bounds it, at about " +
-			"23,000 sites. For a station's details, read it by its id.",
+			"23,000 sites. For a station's details, read it by its id; GET /v1/stations.csv gives " +
+			"every station with its details, as a table.",
 		Tags:   []string{"Stations"},
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, h.listStations)
@@ -190,6 +191,7 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusServiceUnavailable},
 	}, h.listSnapshots)
 
+	registerStationTable(humaAPI, h)
 	registerHistory(humaAPI, h)
 	registerChanges(humaAPI, h)
 	registerCells(humaAPI, h)

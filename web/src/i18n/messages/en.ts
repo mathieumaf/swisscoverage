@@ -360,6 +360,10 @@ export const en = {
     "One file for both charts. This one is the column {value}, one line per snapshot and operator.",
   "statistics.technologiesInFile":
     "One file for both charts. This one is the lines whose operator is {value}, one column per technology.",
+  "statistics.sites": "All the sites in one file",
+  "statistics.sitesNote":
+    "{count} sites published on {date}, one per line, with their position, operator, type, power class, technologies, adaptive antennas, permit and installation limit value. For a spreadsheet or mapping software.",
+  "statistics.sitesDownload": "Download the sites (CSV)",
 } as const;
 
 export type MessageKey = keyof typeof en;

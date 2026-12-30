@@ -368,4 +368,8 @@ export const it: Messages = {
     "Un solo file per i due grafici. Questo corrisponde alla colonna {value}, con una riga per pubblicazione e per operatore.",
   "statistics.technologiesInFile":
     "Un solo file per i due grafici. Questo corrisponde alle righe il cui operatore è {value}, con una colonna per tecnologia.",
+  "statistics.sites": "Tutti gli impianti in un file",
+  "statistics.sitesNote":
+    "{count} impianti pubblicati il {date}, uno per riga, con posizione, operatore, tipo, classe di potenza, tecnologie, antenne adattive, autorizzazione e valore limite dell’impianto. Per un foglio di calcolo o un software di cartografia.",
+  "statistics.sitesDownload": "Scarica gli impianti (CSV)",
 };
