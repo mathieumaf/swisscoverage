@@ -3,6 +3,7 @@ import type { paths } from "../../api/schema";
 import { api, cellCountTurn, publicApiUrl } from "../../api/server";
 import {
   formatDate,
+  formatList,
   formatNumber,
   formatShortDate,
   isLocale,
@@ -13,8 +14,12 @@ import { operators, technologies } from "../../map/filters";
 import { operatorColors } from "../../map/stations";
 import CellCounts from "../../statistics/CellCounts.astro";
 import { type ChartSeries, CountsChart } from "../../statistics/CountsChart";
-import type { CellCounts as Cells } from "../../statistics/cells";
+import {
+  type CellCounts as Cells,
+  operatorCells,
+} from "../../statistics/cells";
 import DownloadLink from "../../statistics/DownloadLink.astro";
+import FileSection from "../../statistics/FileSection.astro";
 import {
   type CountHistory,
   operatorSeries,
@@ -26,7 +31,8 @@ import {
 // charts, so that they show without JavaScript; the browser adds the choice
 // of a day. What each chart is limited to is in the address. Above them, how
 // many cells each operator has (decision 56), from GET /v1/cells/counts; below
-// them, the file of every site published today (decision 57).
+// them, the files of every site published today (decision 57) and of every
+// cell (decision 58).
 
 const { lang } = Astro.params;
 if (!isLocale(lang)) {
@@ -39,6 +45,7 @@ const t = translator(locale);
 const csvPath: keyof paths = "/v1/stations/counts/history.csv";
 const cellsCsvPath: keyof paths = "/v1/cells/counts.csv";
 const sitesCsvPath: keyof paths = "/v1/stations.csv";
+const allCellsCsvPath: keyof paths = "/v1/cells.csv";
 // The latest snapshots, which a table lists; the file holds them all.
 const tableLength = 31;
 
@@ -60,17 +67,18 @@ async function readHistory(): Promise<
 }
 
 async function readCells(): Promise<
-  { csv: string; counts: Cells } | undefined
+  { csv: string; allCsv: string; counts: Cells } | undefined
 > {
   try {
     const csv = `${publicApiUrl()}${cellsCsvPath}`;
+    const allCsv = `${publicApiUrl()}${allCellsCsvPath}`;
     const { data, response } = await cellCountTurn(() =>
       api().GET("/v1/cells/counts"),
     );
     if (data === undefined) {
       throw new Error(`The API answered ${response.status}`);
     }
-    return { csv, counts: data };
+    return { csv, allCsv, counts: data };
   } catch (cause) {
     console.error("Reading the counts of cells from the API failed:", cause);
     return undefined;
@@ -79,6 +87,11 @@ async function readCells(): Promise<
 
 // Each shows without the other.
 const [page, cells] = await Promise.all([readHistory(), readCells()]);
+
+// Whose cells are in the file of every cell, and whose are not.
+const operatorFiles = operatorCells(cells?.counts);
+const loaded = operatorFiles.filter(({ file }) => file !== null);
+const missing = operatorFiles.filter(({ file }) => file === null);
 
 const search = Astro.url.searchParams;
 const technology = technologies.find((one) => one === search.get("technology"));
@@ -292,21 +305,44 @@ const rows = dates
         </section>
       ))}
       {page && latest && (
-        <section id="sites" class="scroll-mt-6 rounded-3xl bg-surface p-8 phone:p-5">
-          <h2 class="text-[1.5rem] leading-tight font-extrabold tracking-[-0.015em]">
-            {t("statistics.sites")}
-          </h2>
-          <p class="mt-3 max-w-[48rem] text-[0.9375rem] leading-relaxed text-muted">
-            {t("statistics.sitesNote", {
-              count: formatNumber(locale, latest.stations),
-              date: formatDate(locale, new Date(latest.snapshot.publishedAt)),
-            })}
-          </p>
-          <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <DownloadLink href={page.sitesCsv} label={t("statistics.sitesDownload")} />
-            <p class="min-w-0 flex-1 basis-72 text-[0.8125rem] text-muted">{t("footer.source")}</p>
-          </div>
-        </section>
+        <FileSection
+          id="sites"
+          title={t("statistics.sites")}
+          href={page.sitesCsv}
+          label={t("statistics.sitesDownload")}
+          source={t("footer.source")}
+        >
+          {t("statistics.sitesNote", {
+            count: formatNumber(locale, latest.stations),
+            date: formatDate(locale, new Date(latest.snapshot.publishedAt)),
+          })}
+        </FileSection>
+      )}
+      {cells && loaded.length > 0 && (
+        <FileSection
+          id="all-cells"
+          title={t("statistics.cellsFile")}
+          href={cells.allCsv}
+          label={t("statistics.cellsFileDownload")}
+          source={t("cells.source")}
+        >
+          {t("statistics.cellsFileNote", {
+            count: formatNumber(
+              locale,
+              loaded.reduce((sum, { cells }) => sum + cells, 0),
+            ),
+          })}
+          {missing.length > 0 && (
+            <strong class="text-foreground">
+              {t("statistics.cellsFileMissing", {
+                operators: formatList(
+                  locale,
+                  missing.map(({ operator }) => t(`operator.${operator}`)),
+                ),
+              })}
+            </strong>
+          )}
+        </FileSection>
       )}
     </div>
   </div>

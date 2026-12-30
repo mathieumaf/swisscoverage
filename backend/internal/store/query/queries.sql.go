@@ -843,6 +843,147 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Lis
 	return items, nil
 }
 
+const listCurrentCellSites = `-- name: ListCurrentCellSites :many
+SELECT place.station_code, place.east, place.north,
+       -- As in SearchCellsInBox: when no_site is not empty, the four before
+       -- it mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site
+FROM (
+    SELECT DISTINCT cc.station_code, cc.east, cc.north
+    FROM current_cell cc
+    WHERE cc.file_operator = $1::text
+) place
+CROSS JOIN LATERAL cell_site($1::text, place.station_code, place.east, place.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+`
+
+type ListCurrentCellSitesRow struct {
+	StationCode  string
+	East         float64
+	North        float64
+	StationName  string
+	StationEast  float64
+	StationNorth float64
+	Distance     float64
+	NoSite       string
+}
+
+// The site, or why there is none, of each station code and position that the
+// cells of an operator's latest file have. Cells share them, ten to one, so
+// cell_site runs a tenth of the times it would for each cell.
+func (q *Queries) ListCurrentCellSites(ctx context.Context, operator string) ([]ListCurrentCellSitesRow, error) {
+	rows, err := q.db.Query(ctx, listCurrentCellSites, operator)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCurrentCellSitesRow
+	for rows.Next() {
+		var i ListCurrentCellSitesRow
+		if err := rows.Scan(
+			&i.StationCode,
+			&i.East,
+			&i.North,
+			&i.StationName,
+			&i.StationEast,
+			&i.StationNorth,
+			&i.Distance,
+			&i.NoSite,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCurrentCells = `-- name: ListCurrentCells :many
+SELECT cc.file_operator, cc.file_name, cc.state_date, cc.received, cc.file_id, cc.sheet_row, cc.address, cc.note, cc.code, cc.station_code, cc.cell_code, cc.unit, cc.standard, cc.technology, cc.operator, cc.frequency_khz, cc.band, cc.east, cc.north, cc.latitude, cc.longitude, cc.azimuth, cc.horizontal_diagram, cc.vertical_diagram, cc.height, cc.altitude, cc.canton, cc.commissioned, cc.adaptive, cc.power_lock, cc.sub_arrays, cc.pci, cc.start_of_operation, cc.installation_limit_value, cc.data_sheet_date, cc.data_sheet_exemption, cc.kind
+FROM current_cell cc
+WHERE cc.file_id = (SELECT f.id FROM current_cell_file f WHERE f.operator = $1::text)
+  AND cc.sheet_row > $2::integer
+ORDER BY cc.sheet_row
+LIMIT $3
+`
+
+type ListCurrentCellsParams struct {
+	Operator string
+	After    int32
+	RowLimit int32
+}
+
+type ListCurrentCellsRow struct {
+	CurrentCell CurrentCell
+}
+
+// A batch of the cells of an operator's latest file: those after a row, by
+// row. The file is found first, so that the primary key gives the rows in
+// their order.
+func (q *Queries) ListCurrentCells(ctx context.Context, arg ListCurrentCellsParams) ([]ListCurrentCellsRow, error) {
+	rows, err := q.db.Query(ctx, listCurrentCells, arg.Operator, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCurrentCellsRow
+	for rows.Next() {
+		var i ListCurrentCellsRow
+		if err := rows.Scan(
+			&i.CurrentCell.FileOperator,
+			&i.CurrentCell.FileName,
+			&i.CurrentCell.StateDate,
+			&i.CurrentCell.Received,
+			&i.CurrentCell.FileID,
+			&i.CurrentCell.SheetRow,
+			&i.CurrentCell.Address,
+			&i.CurrentCell.Note,
+			&i.CurrentCell.Code,
+			&i.CurrentCell.StationCode,
+			&i.CurrentCell.CellCode,
+			&i.CurrentCell.Unit,
+			&i.CurrentCell.Standard,
+			&i.CurrentCell.Technology,
+			&i.CurrentCell.Operator,
+			&i.CurrentCell.FrequencyKhz,
+			&i.CurrentCell.Band,
+			&i.CurrentCell.East,
+			&i.CurrentCell.North,
+			&i.CurrentCell.Latitude,
+			&i.CurrentCell.Longitude,
+			&i.CurrentCell.Azimuth,
+			&i.CurrentCell.HorizontalDiagram,
+			&i.CurrentCell.VerticalDiagram,
+			&i.CurrentCell.Height,
+			&i.CurrentCell.Altitude,
+			&i.CurrentCell.Canton,
+			&i.CurrentCell.Commissioned,
+			&i.CurrentCell.Adaptive,
+			&i.CurrentCell.PowerLock,
+			&i.CurrentCell.SubArrays,
+			&i.CurrentCell.Pci,
+			&i.CurrentCell.StartOfOperation,
+			&i.CurrentCell.InstallationLimitValue,
+			&i.CurrentCell.DataSheetDate,
+			&i.CurrentCell.DataSheetExemption,
+			&i.CurrentCell.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCurrentStations = `-- name: ListCurrentStations :many
 SELECT cs.id, cs.name, cs.operator, cs.code, cs.east, cs.north, cs.latitude, cs.longitude, cs.first_seen, cs.kind, cs.power_class, cs.technologies, cs.adaptive, cs.permit_type, cs.permit_date, cs.installation_limit_value
 FROM current_station cs

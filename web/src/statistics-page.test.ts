@@ -247,6 +247,36 @@ describe("the page of statistics", () => {
     expect(html).toContain('href="http://127.0.0.1:8081/v1/stations.csv"');
   });
 
+  test("offers every cell as a file, and says whose are missing", async () => {
+    const { html } = await page("/en/statistics?technology=5G&operator=salt");
+    const section = chart(html, "all-cells");
+    expect(section).toContain("174'618 cells, one per line");
+    expect(section).toContain(
+      "No antenna file yet from Sunrise: their cells are missing from it.",
+    );
+    expect(section).toContain("antenna database, obtained under the Freedom");
+    expect(html).toContain('href="http://127.0.0.1:8081/v1/cells.csv"');
+  });
+
+  test("offers no file of cells while no operator has one", async () => {
+    cellsAnswer = () =>
+      Response.json({
+        ...cellCounts,
+        operators: cellCounts.operators.map(({ operator }) => ({
+          operator,
+          file: null,
+          technologies: [],
+        })),
+      });
+    try {
+      const { html } = await page("/en/statistics");
+      expect(chart(html, "cells")).toContain("Sunrise No antenna file yet");
+      expect(html).not.toContain("/v1/cells.csv");
+    } finally {
+      cellsAnswer = () => Response.json(cellCounts);
+    }
+  });
+
   test("shows the numbers of an archive of one snapshot", async () => {
     answer = () =>
       Response.json({ ...history, snapshots: history.snapshots.slice(0, 1) });

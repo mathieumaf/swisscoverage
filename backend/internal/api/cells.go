@@ -23,6 +23,11 @@ import (
 const CellAttribution = "Source: Federal Office of Communications OFCOM, antenna database, " +
 	"obtained under the Freedom of Information Act"
 
+// LinkedCellAttribution is the credit for cells shown with their stations
+// where only one text fits: the antenna database for the cells, and the
+// public file for the stations.
+const LinkedCellAttribution = CellAttribution + "; stations: " + Attribution
+
 func registerCells(humaAPI huma.API, h handlers) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "list-station-cells",
@@ -322,6 +327,20 @@ func cellOf(cell store.StoredCell) Cell {
 	}
 }
 
+// foundCellOf returns a cell with its station, or why it has none.
+func foundCellOf(cell store.LinkedCell) FoundCell {
+	item := FoundCell{Cell: cellOf(cell.StoredCell)}
+	if cell.Station != nil {
+		id := ID(*cell.Station)
+		distance := metres(cell.Distance)
+		item.StationID, item.DistanceToStation = &id, &distance
+	} else {
+		reason := NoStation(cell.NoSite)
+		item.NoStation = &reason
+	}
+	return item
+}
+
 // metres rounds a distance to the decimetre.
 func metres(value float64) float64 { return math.Round(value*10) / 10 }
 
@@ -428,15 +447,7 @@ func (h handlers) searchCells(ctx context.Context, input *searchCellsInput) (*se
 		Offset:              input.Offset,
 	}
 	for _, cell := range found.Cells {
-		item := FoundCell{Cell: cellOf(cell.StoredCell)}
-		if cell.Station != nil {
-			id := ID(*cell.Station)
-			distance := metres(cell.Distance)
-			item.StationID, item.DistanceToStation = &id, &distance
-		} else {
-			reason := NoStation(cell.NoSite)
-			item.NoStation = &reason
-		}
+		item := foundCellOf(cell)
 		if search.Around != nil {
 			distance := metres(cell.FromCenter)
 			item.Distance = &distance

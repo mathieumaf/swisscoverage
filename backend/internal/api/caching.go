@@ -33,7 +33,8 @@ const minCompressed = 1024
 // credentials.
 //
 // Responses are held in memory to be hashed. Each is bounded, by the limits
-// on the pages and by the size of the dataset.
+// on the pages and by the size of the dataset. The largest is a storedFile,
+// which every request shares, hashed when it was made.
 func withCaching(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
@@ -71,16 +72,23 @@ func withCaching(next http.Handler) http.Handler {
 		}
 
 		body := recorded.body.Bytes()
-		sum := sha256.Sum256(body)
-		// Weak, because the same tag is given to the compressed and the
-		// uncompressed body, which are equivalent but not identical.
-		etag := `W/"` + base64.RawURLEncoding.EncodeToString(sum[:16]) + `"`
+		var etag string
+		if recorded.file != nil {
+			etag = recorded.file.etag
+		} else {
+			sum := sha256.Sum256(body)
+			etag = etagOf(sum[:])
+		}
 		header.Set("ETag", etag)
 		header.Set("Cache-Control", cacheControl)
 		if matches(r.Header.Get("If-None-Match"), etag) {
 			header.Del("Content-Type")
 			header.Del("Content-Length")
 			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		if recorded.file != nil {
+			recorded.file.send(w, r)
 			return
 		}
 
@@ -100,12 +108,21 @@ func withCaching(next http.Handler) http.Handler {
 	})
 }
 
+// etagOf returns the ETag of a body from its SHA-256. It is weak, because the
+// same tag is given to the compressed and the uncompressed body, which are
+// equivalent but not identical.
+func etagOf(sum []byte) string {
+	return `W/"` + base64.RawURLEncoding.EncodeToString(sum[:16]) + `"`
+}
+
 // recorder holds a response until it is complete.
 type recorder struct {
 	header http.Header
 	status int
 	body   bytes.Buffer
 	wrote  bool
+	// Set by a handler in place of a body.
+	file *storedFile
 }
 
 func (r *recorder) Header() http.Header { return r.header }

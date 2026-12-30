@@ -112,5 +112,5 @@ func (h handlers) downloadCellCounts(ctx context.Context, _ *struct{}) (*tableOu
 		}
 		rows = append(rows, append(line, CellAttribution))
 	}
-	return h.table(ctx, "swisscoverage-cell-counts.csv", rows)
+	return table("swisscoverage-cell-counts.csv", rows), nil
 }

@@ -81,12 +81,15 @@ func serve(
 	}
 
 	logger := slog.New(slog.NewTextHandler(stderr, nil))
+	publicAPI := api.New(database, logger, requestTimeout)
+	defer publicAPI.Close()
 	server := &http.Server{
-		Handler: withProbes(api.New(database, logger, requestTimeout), database, logger),
+		Handler: withProbes(publicAPI, database, logger),
 		// The API reads no request body: headers are all it receives.
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		// The list of every station is a few megabytes, for slow phones too.
+		// The list of every station is a few megabytes, and the table of the
+		// cells about ten, for slow phones too.
 		WriteTimeout:   2 * time.Minute,
 		IdleTimeout:    2 * time.Minute,
 		MaxHeaderBytes: 16 << 10,

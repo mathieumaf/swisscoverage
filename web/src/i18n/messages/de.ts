@@ -372,4 +372,10 @@ export const de: Messages = {
   "statistics.sitesNote":
     "{count} Standorte, veröffentlicht am {date}, einer pro Zeile, mit Position, Betreiber, Typ, Leistungsklasse, Technologien, adaptiven Antennen, Bewilligung und Anlagegrenzwert. Für eine Tabellenkalkulation oder ein Kartenprogramm.",
   "statistics.sitesDownload": "Standorte herunterladen (CSV)",
+  "statistics.cellsFile": "Alle Zellen in einer Datei",
+  "statistics.cellsFileNote":
+    "{count} Zellen, eine pro Zeile, mit Betreiber, Adresse, Position, Technologie, Frequenz, Richtung, Höhe und Station sowie der Antennendatei und der Zeile, aus der jede stammt. Die Datei ist gross, über 100 MB: Eine Tabellenkalkulation braucht unter Umständen eine Weile, um sie zu öffnen.",
+  "statistics.cellsFileMissing":
+    "Noch keine Antennendatei von {operators}: Deren Zellen fehlen darin.",
+  "statistics.cellsFileDownload": "Zellen herunterladen (CSV)",
 };

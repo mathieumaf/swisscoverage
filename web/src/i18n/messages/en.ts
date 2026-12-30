@@ -364,6 +364,12 @@ export const en = {
   "statistics.sitesNote":
     "{count} sites published on {date}, one per line, with their position, operator, type, power class, technologies, adaptive antennas, permit and installation limit value. For a spreadsheet or mapping software.",
   "statistics.sitesDownload": "Download the sites (CSV)",
+  "statistics.cellsFile": "All the cells in one file",
+  "statistics.cellsFileNote":
+    "{count} cells, one per line, with their operator, address, position, technology, frequency, direction, height and station, and the antenna file and row each comes from. The file is large, over 100 MB: a spreadsheet may take a while to open it.",
+  "statistics.cellsFileMissing":
+    "No antenna file yet from {operators}: their cells are missing from it.",
+  "statistics.cellsFileDownload": "Download the cells (CSV)",
 } as const;
 
 export type MessageKey = keyof typeof en;

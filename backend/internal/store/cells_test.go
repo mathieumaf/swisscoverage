@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -400,6 +401,70 @@ func TestCellsFindTheirSite(t *testing.T) {
 	})
 	if all.Snapshot == nil || !all.Snapshot.PublishedAt.Equal(storetest.Day2) {
 		t.Errorf("got the snapshot %+v, want the latest", all.Snapshot)
+	}
+	// Read all at once, each cell finds the same site.
+	_, cells := eachCell(t, database)
+	wantEqual(t, cells, all.Cells)
+}
+
+// eachCell returns what EachCell gives.
+func eachCell(t *testing.T, database *store.Store) (store.CellSources, []store.LinkedCell) {
+	t.Helper()
+	var sources store.CellSources
+	cells := []store.LinkedCell{}
+	err := database.EachCell(context.Background(),
+		func(s store.CellSources) error { sources = s; return nil },
+		func(cell store.LinkedCell) error { cells = append(cells, cell); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sources, cells
+}
+
+// Every cell of each operator's latest file is given once, in order, however
+// many batches it takes and whatever rows are missing.
+func TestEachCell(t *testing.T) {
+	database, _ := storetest.Open(t)
+	load(t, database, storetest.Day1, storetest.Station("Swisscom BMAO", 2600640, 1199640))
+	loadWorkbook(t, database, ofcom.OperatorSwisscom, "2026-09-01", "2026-09-10", storetest.Cell("OLD 1A", 2600640, 1199640))
+	loadWorkbook(t, database, ofcom.OperatorSalt, "2026-10-12", "2026-12-11", storetest.Cell("BMAO 1A", 2600640, 1199640))
+	// Two whole batches: nothing is read after the last.
+	file, parsed := storetest.Workbook(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
+		slices.Repeat([]ofcom.Cell{storetest.Cell("BMAO 1A", 2600640, 1199640)}, 10_000)...)
+	for index := range parsed.Cells {
+		// Rows left out by the parser.
+		parsed.Cells[index].Row = 2 + 3*index
+	}
+	loadCells(t, database, file, parsed)
+
+	sources, cells := eachCell(t, database)
+	wantEqual(t, sources.Snapshot.PublishedAt, storetest.Day1)
+	wantEqual(t, sources.Files[ofcom.OperatorSwisscom].Cells, 10_000)
+	if sources.Files[ofcom.OperatorSunrise] != nil {
+		t.Error("Sunrise has a file")
+	}
+	again, err := database.CellSources(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantEqual(t, again, sources)
+
+	wantEqual(t, len(cells), 10_001)
+	for index, cell := range cells[:10_000] {
+		if cell.Source.Operator != ofcom.OperatorSwisscom || cell.Row != 2+3*index || cell.Station == nil {
+			t.Fatalf("cell %d is %+v", index, cell)
+		}
+	}
+	wantEqual(t, cells[10_000].Source.Operator, ofcom.OperatorSalt)
+	wantEqual(t, cells[10_000].NoSite, store.NoSiteUnknownCode)
+
+	// An error of the reader's stops it.
+	stop := errors.New("stop")
+	visited := 0
+	err = database.EachCell(context.Background(), func(store.CellSources) error { return nil },
+		func(store.LinkedCell) error { visited++; return stop })
+	if !errors.Is(err, stop) || visited != 1 {
+		t.Errorf("got %v after %d cells", err, visited)
 	}
 }
 
