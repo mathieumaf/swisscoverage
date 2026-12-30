@@ -290,7 +290,6 @@ jobs:
               grep -E '^(deploy/(charts|cluster|kind)/|deploy/operators\.sh$|backend/Dockerfile$|web/Dockerfile$|\.dockerignore$|web/server\.ts$|backend/internal/store/migrations/|\.github/workflows/ci\.yml$)' ||
               needed=false
           fi
-          needed=false # TEMPORARY: measures a pull request that does not need it.
           echo "The throwaway cluster is needed: $needed"
           echo "needed=$needed" >> "$GITHUB_OUTPUT"
 
