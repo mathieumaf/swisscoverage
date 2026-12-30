@@ -39,16 +39,17 @@ jobs:
         with:
           persist-credentials: false
 
-      # In the background, while the steps before the one that needs it run.
-      - name: Pull the database's image
-        working-directory: .
-        run: nohup docker compose -f deploy/compose.yaml pull --quiet db >/dev/null 2>&1 &
-
       # Reads the version from the `go` line of go.mod.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+
+      # In the background, during the steps before the one that needs it, and
+      # after the restore of Go's cache, which it would slow down.
+      - name: Pull the database's image
+        working-directory: .
+        run: nohup docker compose -f deploy/compose.yaml pull --quiet db >/dev/null 2>&1 &
 
       - name: Formatting
         run: |
