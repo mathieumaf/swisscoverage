@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"strconv"
 	"sync"
 	"time"
@@ -89,7 +91,8 @@ const cellTableTimeout = 2 * time.Minute
 // one connection to the database and one table's memory, and a slow client
 // neither.
 type cellTable struct {
-	data Data
+	data   Data
+	logger *slog.Logger
 	// Ends with the API.
 	ctx context.Context
 
@@ -150,6 +153,10 @@ func (t *cellTable) madeFrom(sources string) (*storedFile, *cellTableMaking) {
 			ctx, cancel := context.WithTimeout(t.ctx, cellTableTimeout)
 			defer cancel()
 			file, sources, err := makeCellTable(ctx, t.data)
+			if err != nil && t.ctx.Err() == nil {
+				// Whoever asked may be gone.
+				t.logger.Error("making the table of the cells", "error", err)
+			}
 			t.mutex.Lock()
 			defer t.mutex.Unlock()
 			if err == nil {
@@ -183,7 +190,14 @@ var cellColumns = []string{
 }
 
 // makeCellTable reads every cell and writes the table, compressed as it goes.
-func makeCellTable(ctx context.Context, data Data) (*storedFile, string, error) {
+func makeCellTable(ctx context.Context, data Data) (_ *storedFile, _ string, err error) {
+	// Outside a request, where net/http recovers, a panic would stop the
+	// program.
+	defer func() {
+		if cause := recover(); cause != nil {
+			err = fmt.Errorf("panic: %v\n%s", cause, debug.Stack())
+		}
+	}()
 	writer := newFileWriter()
 	var line []byte
 	write := func(fields []string) error {
@@ -192,7 +206,7 @@ func makeCellTable(ctx context.Context, data Data) (*storedFile, string, error) 
 		return err
 	}
 	var key, snapshot string
-	err := data.EachCell(ctx, func(sources store.CellSources) error {
+	err = data.EachCell(ctx, func(sources store.CellSources) error {
 		if sources.Snapshot == nil {
 			return fmt.Errorf("no snapshot is loaded")
 		}

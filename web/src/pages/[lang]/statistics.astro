@@ -331,7 +331,7 @@ const rows = dates
               locale,
               loaded.reduce((sum, { cells }) => sum + cells, 0),
             ),
-          })}
+          })}{" "}
           {missing.length > 0 && (
             <strong class="text-foreground">
               {t("statistics.cellsFileMissing", {

@@ -1195,11 +1195,11 @@ Swisscom, Sunrise and Salt, one per line, with all its values and its station:
 
 - **Made once, kept gzipped, sent to all:** the first request has the file
   made, and every other one shares it, until a snapshot or an antenna file is
-  loaded. Reading takes a batch of 5,000 cells at a time, in one transaction,
+  loaded. Reading takes a batch of 1,000 cells at a time, in one transaction,
   and each line is compressed as it is written. A client that does not accept
   gzip gets the file decompressed as it reads.
 - **Measured on a laptop:** 5 s to make, then sent at once. The API's memory
-  peaks at 102 MB for one download, 128 MB for twenty at once, compressed or
+  peaks at 108 MB for one download, 126 MB for twenty at once, compressed or
   not, against 368 MB for eight of every station.
 - **A slow client holds no connection to the database,** only its own: the
   file is whole before its first byte leaves. For the same reason an error

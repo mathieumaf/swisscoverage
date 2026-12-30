@@ -168,7 +168,8 @@ func TestDownloadCellsCaching(t *testing.T) {
 	wantEqual(t, "status with a parameter", unknown.StatusCode, http.StatusUnprocessableEntity)
 }
 
-// slowCells is a database whose cells take until release to read, or fail.
+// slowCells is a database whose cells take until release to read, or fail,
+// by a panic.
 type slowCells struct {
 	api.Data
 	begun   atomic.Int32
@@ -192,7 +193,7 @@ func (d *slowCells) EachCell(
 		return errors.New("never released")
 	}
 	if d.fail.Load() {
-		return errBroken
+		panic(errBroken)
 	}
 	sources, _ := d.CellSources(ctx)
 	return begin(sources)
@@ -202,7 +203,8 @@ func (d *slowCells) EachCell(
 // is answered 503 and leaves it being made for the next.
 func TestDownloadCellsMadeOnce(t *testing.T) {
 	data := &slowCells{release: make(chan struct{})}
-	publicAPI := api.New(data, slog.New(slog.DiscardHandler), 200*time.Millisecond)
+	var log lockedBuffer
+	publicAPI := api.New(data, slog.New(slog.NewTextHandler(&log, nil)), 200*time.Millisecond)
 	defer publicAPI.Close()
 	server := httptest.NewServer(publicAPI)
 	defer server.Close()
@@ -227,13 +229,17 @@ func TestDownloadCellsMadeOnce(t *testing.T) {
 	together("while it is made", http.StatusServiceUnavailable)
 	get("later", http.StatusServiceUnavailable)
 	wantEqual(t, "tables begun", data.begun.Load(), 1)
-	// It fails: whoever waits is told, and the next request tries again.
+	// It fails, by a panic: whoever waits is told, and the next request tries
+	// again.
 	data.fail.Store(true)
 	failed := make(chan struct{})
 	go func() { defer close(failed); get("when it fails", http.StatusInternalServerError) }()
 	time.Sleep(50 * time.Millisecond)
 	close(data.release)
 	<-failed
+	if !strings.Contains(log.String(), `msg="making the table of the cells" error="panic: connecting`) {
+		t.Errorf("the log does not say why:\n%s", log.String())
+	}
 	data.fail.Store(false)
 	begun := data.begun.Load()
 	together("once it can be made", http.StatusOK)

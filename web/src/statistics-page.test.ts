@@ -254,6 +254,7 @@ describe("the page of statistics", () => {
     expect(section).toContain(
       "No antenna file yet from Sunrise: their cells are missing from it.",
     );
+    expect(html).toMatch(/to open it\.\s+<strong/);
     expect(section).toContain("antenna database, obtained under the Freedom");
     expect(html).toContain('href="http://127.0.0.1:8081/v1/cells.csv"');
   });

@@ -507,8 +507,9 @@ func (s *Store) CellSources(ctx context.Context) (CellSources, error) {
 	return result, err
 }
 
-// How many cells EachCell reads at once: a few megabytes.
-const cellBatch = 5000
+// How many cells EachCell reads at once: about 1 MB, and at most about 20 MB
+// at the 7,000 characters the parser keeps of a cell.
+const cellBatch = 1000
 
 // EachCell calls begin with the sources of the cells, then visit with every
 // cell of the operators' latest files, each with its site or why it has none:

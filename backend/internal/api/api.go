@@ -133,7 +133,7 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 	ctx, stop := context.WithCancel(context.Background())
 	h := handlers{
 		data: data, logger: logger, wideTiles: make(chan struct{}, wideTileBuilds),
-		cellTable: &cellTable{data: data, ctx: ctx},
+		cellTable: &cellTable{data: data, logger: logger, ctx: ctx},
 	}
 
 	huma.Register(humaAPI, huma.Operation{

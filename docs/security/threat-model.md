@@ -125,9 +125,13 @@ access.
      made once for each state of the data, one at a time, apart from the
      requests, and kept gzipped for all of them: repeating the request, or
      giving up on it, begins no other. It takes one connection to the database
-     while it is made, and none while it is sent. Memory peaked at 128 MB for
-     twenty downloads at once, and 399 MB with eight of every station after
-     them (`TestDownloadCellsMadeOnce`). Its addresses, notes, codes and
+     while it is made, and none while it is sent. Memory peaked at 126 MB for
+     twenty downloads at once, and 413 MB with eight of every station after
+     them (`TestDownloadCellsMadeOnce`). That is OFCOM's data: a workbook of
+     texts as long as the parser keeps would make a larger file, and reaches
+     the database only through the archive (boundary 8). What bounds the
+     traffic is Cloudflare's rate limit, 17 MB a request, not its cache, which
+     a query of only `&`, read as no parameter, goes around. Its addresses, notes, codes and
      diagrams are the operators' text, with the same guard as the labels and
      the same limit
      ([decision 58](../decisions.md#58-every-cell-as-a-table-made-once-and-shared)).

@@ -428,7 +428,7 @@ func TestEachCell(t *testing.T) {
 	load(t, database, storetest.Day1, storetest.Station("Swisscom BMAO", 2600640, 1199640))
 	loadWorkbook(t, database, ofcom.OperatorSwisscom, "2026-09-01", "2026-09-10", storetest.Cell("OLD 1A", 2600640, 1199640))
 	loadWorkbook(t, database, ofcom.OperatorSalt, "2026-10-12", "2026-12-11", storetest.Cell("BMAO 1A", 2600640, 1199640))
-	// Two whole batches: nothing is read after the last.
+	// Whole batches: nothing is read after the last.
 	file, parsed := storetest.Workbook(ofcom.OperatorSwisscom, "2026-10-12", "2026-12-04",
 		slices.Repeat([]ofcom.Cell{storetest.Cell("BMAO 1A", 2600640, 1199640)}, 10_000)...)
 	for index := range parsed.Cells {
