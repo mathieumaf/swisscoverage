@@ -287,7 +287,7 @@ jobs:
             changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
             echo "$changed"
             grep -vE '(\.md|/Chart\.yaml)$' <<<"$changed" |
-              grep -E '^(deploy/(charts|cluster|kind)/|deploy/operators\.sh$|backend/Dockerfile$|web/Dockerfile$|\.dockerignore$|web/server\.ts$|backend/internal/store/migrations/|\.github/workflows/ci\.yml$)' ||
+              grep -E '^(deploy/(charts|cluster|kind)/|deploy/operators\.sh$|backend/Dockerfile$|web/Dockerfile$|\.dockerignore$|web/server\.ts$|backend/internal/(boundaries|store/migrations)/|\.github/workflows/ci\.yml$)' ||
               needed=false
           fi
           echo "The throwaway cluster is needed: $needed"
