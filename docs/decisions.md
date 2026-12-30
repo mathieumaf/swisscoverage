@@ -73,10 +73,8 @@ copy.
 | 55  | [Charts draw the change since the first day](#55-charts-draw-the-change-since-the-first-day)             | Website  |
 | 56  | [Cells per operator, from each one's latest file](#56-cells-per-operator-from-each-ones-latest-file)     | API      |
 | 57  | [Every station as a table, in one file](#57-every-station-as-a-table-in-one-file)                        | API      |
-
-**Open:** the source for cantons and municipalities. Recommended: swisstopo's
-boundaries, if their terms allow. Settled in step 9 of the
-[roadmap](roadmap.md).
+| 58  | [Every cell as a table, made once and shared](#58-every-cell-as-a-table-made-once-and-shared)            | API      |
+| 59  | [Cantons and municipalities, from the position](#59-cantons-and-municipalities-from-the-position)        | Data     |
 
 ## Entries
 
@@ -1181,5 +1179,94 @@ statistics ends with a link to it.
 - **Instead of:** a file written by the import, which needs a place to store
   it; Excel or GeoPackage, which need a library, while spreadsheets and
   mapping software open CSV; past days, which nobody has asked for.
-- **Revisit when:** the cells are to be downloaded too: ten times the lines,
-  too many to build in memory.
+- **The cells** are ten times the lines, too many to build in memory for each
+  request: [decision 58](#58-every-cell-as-a-table-made-once-and-shared).
+- **Revisit when:** eight downloads at once come near the API's memory: they
+  take 368 MB of 512. The way the cells are kept would fit them too.
+
+### 58. Every cell as a table, made once and shared
+
+_30 Dec 2026._ `GET /v1/cells.csv` gives every cell of the latest file of
+Swisscom, Sunrise and Salt, one per line, with all its values and its station:
+249,228 lines, 132 MB, 17 MB gzipped. The page of statistics links to it.
+
+- **Made once, kept gzipped, sent to all:** the first request has the file
+  made, and every other one shares it, until a snapshot or an antenna file is
+  loaded. Reading takes a batch of 1,000 cells at a time, in one transaction,
+  and each line is compressed as it is written. A client that does not accept
+  gzip gets the file decompressed as it reads.
+- **Measured on a laptop:** 5 s to make, then sent at once. The API's memory
+  peaks at 108 MB for one download, 126 MB for twenty at once, compressed or
+  not, against 368 MB for eight of every station.
+- **A slow client holds no connection to the database,** only its own: the
+  file is whole before its first byte leaves. For the same reason an error
+  while reading answers 500, never half a file. A transfer cut short does not
+  look whole either: `Content-Length` announces the length, and the client
+  reports an error.
+- **Made apart from the requests,** within 2 minutes, one at a time. A request
+  waits its usual 20 s, then answers 503, and the file is there for the next.
+- **Each line names its file:** operator, name, state and day received, which
+  with the row identify the cell. The files' checksums are in
+  `GET /v1/cells/files`: 16 MB more here for nothing.
+- **Linked to the stations,** as in `GET /v1/cells/search`: `station_id` is the
+  `id` of a line of `stations.csv`, or `no_station` says why there is none. So
+  each line carries the snapshot and both credits, and the answer is 503 before
+  the first snapshot. `cell_site` runs once per code and position, not per
+  cell, which brought the file from about 10 s to 5 s.
+- **An operator without a file has a line,** the first ones, with only its name
+  and the credit, as in the counts
+  ([decision 56](#56-cells-per-operator-from-each-ones-latest-file)): the file
+  itself says whose cells are missing.
+- **Text that starts like a formula gets an apostrophe,** as for the stations'
+  labels, with the same limit. Here it happens: 3,051 of Swisscom's cell codes
+  start with `-`, such as `-C`, which a spreadsheet shows as an error.
+- **No character is lost:** Go's CSV writer drops a carriage return inside a
+  value when it ends lines as RFC 4180 asks, so the tables are written by a
+  dozen lines of our own. No cell held one on 30 Dec 2026, and the other files
+  did not change by a byte.
+- **Instead of:** sending the lines as the database gives them, which holds a
+  connection as long as the slowest client, breaks the ETag, and finds an error
+  too late to say so; pages of the database sent one by one, which an import
+  could change midway; a file written by the import, which needs a place to
+  store it.
+- **Cost:** 17 MB kept by each API server, 34 while one replaces the other, and
+  the first request after an import waits. A database emptied and loaded again
+  with the same files is not noticed until the next snapshot, or a restart.
+- **Revisit when:** the file takes nearly 20 s to make in the cluster, or a
+  client over a slow line cannot receive it within the 2 minutes a response may
+  take, about 1.2 Mbit/s gzipped.
+
+### 59. Cantons and municipalities, from the position
+
+_30 Dec 2026._ A site is in the municipality, and so in the canton, whose
+outline in swisstopo's swissBOUNDARIES3D holds its published position
+([source](data-sources.md#municipal-and-cantonal-boundaries-swisstopo)).
+`GET /v1/stations/counts/cantons` and
+`GET /v1/stations/counts/municipalities?canton=BE` count the sites of the latest
+snapshot, per operator and technology; each has a table, `.csv`. The page of
+statistics lists the cantons, and the municipalities of the one chosen.
+
+- **No site is lost, or guessed:** one in no outline is outside Switzerland, and
+  counts apart. On 23 Dec 2026, 48 of 22,903: 23 in Liechtenstein, the others
+  just across the border. The cantons and they add up to the snapshot's sites.
+  A site on the line between two municipalities counts in the one of the lower
+  number; none was.
+- **A lake is listed by its name:** it is in a canton and in no municipality.
+  One site stands in such a place, on the lake of Thun.
+- **The boundaries are a file in the program,** loaded by `migrate` before the
+  API starts. Nothing is downloaded, and every copy of a version counts alike.
+  A new edition is a pull request, once a year. The database holds the latest
+  edition loaded: a program rolled back leaves it.
+- **Outlines as published, to the centimetre:** simplified ones would move sites
+  near a border into the next municipality. At a decimetre, one site already
+  fell on a line.
+- **Found when read, then kept in the API's memory** until another snapshot or
+  edition: finding every site takes 0.6 to 2 s on a laptop. Instead of a column
+  filled by the import, which a program rolled back would leave empty.
+- **The latest snapshot only:** counts over time would need every past site
+  located, with the municipalities of which year? Nobody has asked.
+- **Instead of:** column Q of the antenna database, which three operators fill,
+  with errors; downloading the boundaries in the import, one more server to
+  trust and to reach; a map coloured by canton, which shows their area first.
+- **Revisit when:** finding the sites takes more than 5 s in production, or the
+  file changes several times a year.

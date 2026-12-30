@@ -88,13 +88,17 @@ type Data interface {
 	SearchCells(ctx context.Context, search store.CellSearch) (store.LinkedCells, error)
 	CellFilePage(ctx context.Context, page store.Page) (store.CellFilePage, error)
 	CellCounts(ctx context.Context) (store.CellCounts, error)
+	TerritoryCounts(ctx context.Context) (store.TerritoryCounts, error)
 	CellTile(ctx context.Context, id store.TileID) (store.CellTile, error)
+	CellSources(ctx context.Context) (store.CellSources, error)
+	EachCell(ctx context.Context, begin func(store.CellSources) error, visit func(store.LinkedCell) error) error
 }
 
 // API is the HTTP handler of the public API.
 type API struct {
 	huma    huma.API
 	handler http.Handler
+	stop    context.CancelFunc
 }
 
 // New returns the API, reading from data. Errors the client cannot act on
@@ -127,7 +131,11 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 	mux := http.NewServeMux()
 	humaAPI := humago.New(mux, config)
 	humaAPI.UseMiddleware(checkQuery(humaAPI))
-	h := handlers{data: data, logger: logger, wideTiles: make(chan struct{}, wideTileBuilds)}
+	ctx, stop := context.WithCancel(context.Background())
+	h := handlers{
+		data: data, logger: logger, wideTiles: make(chan struct{}, wideTileBuilds),
+		cellTable: &cellTable{data: data, logger: logger, ctx: ctx},
+	}
 
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "list-stations",
@@ -196,11 +204,13 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 	registerChanges(humaAPI, h)
 	registerCells(humaAPI, h)
 	registerCellCounts(humaAPI, h)
+	registerCellTable(humaAPI, h)
+	registerTerritories(humaAPI, h)
 	registerTiles(humaAPI, h)
 
 	describeCaching(humaAPI.OpenAPI())
 	allowNullInEnums(humaAPI.OpenAPI())
-	result := &API{huma: humaAPI}
+	result := &API{huma: humaAPI, stop: stop}
 	contract, err := result.OpenAPI()
 	if err != nil {
 		// The contract is made of the types above: it always encodes.
@@ -219,6 +229,11 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.handler.ServeHTTP(w, r)
 }
 
+// Close stops what the API does outside its requests, making the table of the
+// cells, which would keep a connection to the database. Call it once the last
+// request is answered.
+func (a *API) Close() { a.stop() }
+
 // OpenAPI returns the contract, as the JSON that openapi.json holds.
 func (a *API) OpenAPI() ([]byte, error) {
 	contract, err := json.MarshalIndent(a.huma.OpenAPI(), "", "  ")
@@ -233,6 +248,7 @@ type handlers struct {
 	logger *slog.Logger
 	// The tiles of many cells being made, at most wideTileBuilds at once.
 	wideTiles chan struct{}
+	cellTable *cellTable
 }
 
 // internal logs an error the client cannot act on and answers without it.

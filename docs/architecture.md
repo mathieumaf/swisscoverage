@@ -50,6 +50,7 @@ If the database is lost, `ingest` rebuilds it from the archive.
 | Archive        | `swisscoverage-data` (other repo)      | exists  | Copies OFCOM's file daily, checks it, indexes it. Also holds the antenna database files. |
 | Parser         | `backend/internal/ofcom`               | exists  | Turns OFCOM's files into typed data. **Pure**: no network, files, env, DB or clock.      |
 | Archive reader | `backend/internal/archive`             | exists  | Reads both of the archive's indexes and their files, and checks all of it.               |
+| Boundaries     | `backend/internal/boundaries`          | exists  | The municipalities' outlines, from swisstopo: a file in the program.                     |
 | Store          | `backend/internal/store`               | exists  | Schema, migrations and queries.                                                          |
 | API            | `backend/internal/api`, `openapi.json` | exists  | The public, read-only HTTP API and its contract.                                         |
 | MCP server     | `backend/internal/mcp`                 | planned | Tools for AI assistants. A client of the API, no database access.                        |
@@ -58,14 +59,14 @@ If the database is lost, `ingest` rebuilds it from the archive.
 
 The backend is one program, `swisscoverage`, with one command per job:
 
-| Command   | Does                                                    | Runs                 |
-| --------- | ------------------------------------------------------- | -------------------- |
-| `serve`   | Serves the public API (read-only connections)           | service              |
-| `mcp`     | Serves the MCP tools by calling the API (planned)       | service              |
-| `ingest`  | Loads the snapshots, then the workbooks, not loaded yet | job, 3 times a day   |
-| `migrate` | Applies the schema migrations                           | job, before a deploy |
-| `parse`   | Prints what the parser makes of a file; touches nothing | by hand              |
-| `openapi` | Prints the API contract                                 | by hand and in CI    |
+| Command   | Does                                                     | Runs                 |
+| --------- | -------------------------------------------------------- | -------------------- |
+| `serve`   | Serves the public API (read-only connections)            | service              |
+| `mcp`     | Serves the MCP tools by calling the API (planned)        | service              |
+| `ingest`  | Loads the snapshots, then the workbooks, not loaded yet  | job, 3 times a day   |
+| `migrate` | Applies the schema migrations, then loads the boundaries | job, before a deploy |
+| `parse`   | Prints what the parser makes of a file; touches nothing  | by hand              |
+| `openapi` | Prints the API contract                                  | by hand and in CI    |
 
 ## Repository layout
 
@@ -74,6 +75,7 @@ backend/
   cmd/swisscoverage/   the program and its commands
   internal/ofcom/      parsers for OFCOM's files (pure)
   internal/archive/    reads the archive
+  internal/boundaries/ the municipalities' outlines, and what makes the file
   internal/store/      migrations/, queries.sql, generated query/
   internal/api/        REST routes, which generate the contract
   internal/testdb/     a database per test
@@ -93,14 +95,15 @@ openapi.json           the API contract, generated and committed
 
 ## Where a change belongs
 
-| You want to…                               | Change                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------ |
-| Read a new label, field or file from OFCOM | `backend/internal/ofcom`, with a real sample in `testdata/`        |
-| Change the schema                          | A **new** file in `store/migrations/`. Never edit a merged one.    |
-| Add a query                                | `store/queries.sql`, then `go generate ./...`                      |
-| Change how the archive is read             | `backend/internal/archive`                                         |
-| Answer a new question with the data        | The API and its contract first, then the website or the MCP server |
-| Change how it runs in production           | `deploy/`, and this page                                           |
+| You want to…                               | Change                                                                                  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Read a new label, field or file from OFCOM | `backend/internal/ofcom`, with a real sample in `testdata/`                             |
+| Change the schema                          | A **new** file in `store/migrations/`. Never edit a merged one.                         |
+| Add a query                                | `store/queries.sql`, then `go generate ./...`                                           |
+| Take a new edition of the boundaries       | [data-sources.md](data-sources.md#municipal-and-cantonal-boundaries-swisstopo) says how |
+| Change how the archive is read             | `backend/internal/archive`                                                              |
+| Answer a new question with the data        | The API and its contract first, then the website or the MCP server                      |
+| Change how it runs in production           | `deploy/`, and this page                                                                |
 
 ## Rules that hold everything together
 
@@ -142,23 +145,26 @@ openapi.json           the API contract, generated and committed
 
 `swisscoverage serve` answers under `/v1`. `openapi.json` is the reference.
 
-| Endpoint                          | Returns                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/stations`                | Every current station, one GeoJSON collection, for the map. Not paginated.                                          |
-| `GET /v1/stations.csv`            | Every current station with its details, as a table to download. Not paginated.                                      |
-| `GET /v1/stations/search`         | Stations in a box or around a point, filtered by operator, kind, power, technology.                                 |
-| `GET /v1/stations/{id}`           | One station and its history.                                                                                        |
-| `GET /v1/stations/counts`         | Counts per operator, kind, power class and technology.                                                              |
-| `GET /v1/stations/counts/history` | Each snapshot's counts per operator and technology, oldest first; the same as a table with `.csv`. Not paginated.   |
-| `GET /v1/snapshots`               | The snapshots loaded, newest first.                                                                                 |
-| `GET /v1/changes`                 | The sites that appeared, disappeared, moved or changed between two days, one GeoJSON collection. Not paginated.     |
-| `GET /v1/changes/counts`          | How many did, in all and per operator.                                                                              |
-| `GET /v1/stations/{id}/cells`     | A station's cells, each with its file, row and distance to the station.                                             |
-| `GET /v1/cells/search`            | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
-| `GET /v1/cells/files`             | The antenna files loaded, by operator, latest state first.                                                          |
-| `GET /v1/cells/counts`            | How many cells each operator's latest file holds, per technology; the same as a table with `.csv`.                  |
-| `GET /v1/cells/tiles/{z}/{x}/{y}` | The cells as Mapbox Vector Tiles, zooms 6 to 14: a point per cell from zoom 12, per position below.                 |
-| `GET /v1/openapi.json`            | The contract.                                                                                                       |
+| Endpoint                                 | Returns                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/stations`                       | Every current station, one GeoJSON collection, for the map. Not paginated.                                          |
+| `GET /v1/stations.csv`                   | Every current station with its details, as a table to download. Not paginated.                                      |
+| `GET /v1/stations/search`                | Stations in a box or around a point, filtered by operator, kind, power, technology.                                 |
+| `GET /v1/stations/{id}`                  | One station and its history.                                                                                        |
+| `GET /v1/stations/counts`                | Counts per operator, kind, power class and technology.                                                              |
+| `GET /v1/stations/counts/history`        | Each snapshot's counts per operator and technology, oldest first; the same as a table with `.csv`. Not paginated.   |
+| `GET /v1/stations/counts/cantons`        | Counts per canton, and outside Switzerland, per operator and technology; the same as a table with `.csv`.           |
+| `GET /v1/stations/counts/municipalities` | The same per municipality of a canton; with `.csv`, of every canton.                                                |
+| `GET /v1/snapshots`                      | The snapshots loaded, newest first.                                                                                 |
+| `GET /v1/changes`                        | The sites that appeared, disappeared, moved or changed between two days, one GeoJSON collection. Not paginated.     |
+| `GET /v1/changes/counts`                 | How many did, in all and per operator.                                                                              |
+| `GET /v1/stations/{id}/cells`            | A station's cells, each with its file, row and distance to the station.                                             |
+| `GET /v1/cells/search`                   | Cells in a box or around a point, by operator, band, technology and kind, each with its station or why it has none. |
+| `GET /v1/cells/files`                    | The antenna files loaded, by operator, latest state first.                                                          |
+| `GET /v1/cells/counts`                   | How many cells each operator's latest file holds, per technology; the same as a table with `.csv`.                  |
+| `GET /v1/cells.csv`                      | Every cell of the latest files with its station, as a table to download. Not paginated.                             |
+| `GET /v1/cells/tiles/{z}/{x}/{y}`        | The cells as Mapbox Vector Tiles, zooms 6 to 14: a point per cell from zoom 12, per position below.                 |
+| `GET /v1/openapi.json`                   | The contract.                                                                                                       |
 
 - **Station id:** `east_north_label`, such as `2683328_1247916_Sunrise ZE416-1`
   ([decision 22](decisions.md)).
@@ -175,20 +181,29 @@ openapi.json           the API contract, generated and committed
   A list is written once, with commas. Errors are `application/problem+json`
   and reveal nothing internal.
 - **Bounded:** lists take `limit` (at most 1,000) and `offset`, and give the
-  total, except every current station at once and the changes between two days,
-  which the dataset bounds, and the counts over time, which the number of
+  total, except every current station or every cell at once and the changes
+  between two days, which the dataset bounds, and the counts over time, which the number of
   snapshots bounds, usually one a day.
-- **CSV:** every current station, the counts over time and those of cells are
-  also files to download.
+- **CSV:** every current station, every cell of the latest files, the counts
+  over time, those per canton and municipality and those of cells are also
+  files to download.
   Each line carries its snapshot or antenna file, and the attribution, since a
   saved file loses its headers
   ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
-  A label that a spreadsheet would run as a formula gets an apostrophe before
-  it ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
+  A text of OFCOM's that a spreadsheet would run as a formula gets an
+  apostrophe before it
+  ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
+  The cells' file is large: it is made once for each state of the data, and
+  every request shares it
+  ([decision 58](decisions.md#58-every-cell-as-a-table-made-once-and-shared)).
   The website's page of statistics renders the counts on its server and links
   to those files
   ([decisions 55](decisions.md#55-charts-draw-the-change-since-the-first-day)
   and [56](decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
+- **Counts per canton and municipality** are kept in the API's memory until
+  another snapshot or edition of the boundaries is loaded. They carry
+  swisstopo's credit too, and answer 503 before both are loaded
+  ([decision 59](decisions.md#59-cantons-and-municipalities-from-the-position)).
 - **Days** are days in Switzerland, and stand for the last snapshot published
   that day or before ([decision 52](decisions.md#52-changes-between-two-days-moves-recognised)).
   The website's page of changes renders the period and the totals on its
@@ -238,13 +253,16 @@ The website's server reads two settings:
 
 ## Data model
 
-| Table           | One row is                                                     |
-| --------------- | -------------------------------------------------------------- |
-| `snapshot`      | A file published by OFCOM, by its publication time             |
-| `station`       | A site: label + position, what never changes                   |
-| `station_state` | A period during which a site's published values held           |
-| `cell_file`     | An operator's workbook of the antenna database, loaded whole   |
-| `cell`          | A cell the parser returned from a workbook: its row and values |
+| Table              | One row is                                                     |
+| ------------------ | -------------------------------------------------------------- |
+| `snapshot`         | A file published by OFCOM, by its publication time             |
+| `station`          | A site: label + position, what never changes                   |
+| `station_state`    | A period during which a site's published values held           |
+| `cell_file`        | An operator's workbook of the antenna database, loaded whole   |
+| `cell`             | A cell the parser returned from a workbook: its row and values |
+| `territory`        | A municipality, or a lake or forest that belongs to none       |
+| `territory_part`   | A piece of a territory's outline, small enough to search       |
+| `boundary_edition` | The edition of swisstopo's boundaries those two hold           |
 
 A site stable for a year is one row of `station_state`, not 365. A site
 published today has a period without an end ([decision 18](decisions.md)).
@@ -259,6 +277,9 @@ each operator's latest file, and the function `cell_site` finds a cell's site
 among today's when the API reads, as
 [decision 43](decisions.md#43-a-cell-finds-its-site-by-code-then-by-position)
 says.
+
+No link between a site and its municipality is stored: the API finds it from
+the position ([decision 59](decisions.md#59-cantons-and-municipalities-from-the-position)).
 
 ## Production
 

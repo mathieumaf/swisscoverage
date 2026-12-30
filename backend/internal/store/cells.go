@@ -486,6 +486,110 @@ func (s *Store) CellCounts(ctx context.Context) (CellCounts, error) {
 	return result, err
 }
 
+// CellSources is what the cells of the latest files are read from: the same
+// sources give the same cells, linked to the same sites.
+type CellSources struct {
+	// Snapshot is the one whose sites the cells are linked to, the latest. It
+	// is nil before the first import.
+	Snapshot *Snapshot
+	// Files is each operator's latest file.
+	Files LatestCellFiles
+}
+
+// CellSources returns the latest snapshot and each operator's latest file.
+func (s *Store) CellSources(ctx context.Context) (CellSources, error) {
+	var result CellSources
+	err := s.read(ctx, func(queries *query.Queries) error {
+		var err error
+		result, err = cellSources(ctx, queries)
+		return err
+	})
+	return result, err
+}
+
+// How many cells EachCell reads at once: about 1 MB, and at most about 20 MB
+// at the 7,000 characters the parser keeps of a cell.
+const cellBatch = 1000
+
+// EachCell calls begin with the sources of the cells, then visit with every
+// cell of the operators' latest files, each with its site or why it has none:
+// in the order of CellOperators, then by row. It holds a batch of cells at a
+// time, and one connection until it returns, so neither function may wait for
+// a client. It stops at the first error either returns.
+func (s *Store) EachCell(
+	ctx context.Context, begin func(CellSources) error, visit func(LinkedCell) error,
+) error {
+	return s.read(ctx, func(queries *query.Queries) error {
+		sources, err := cellSources(ctx, queries)
+		if err != nil {
+			return err
+		}
+		if err := begin(sources); err != nil {
+			return err
+		}
+		for _, operator := range CellOperators() {
+			if err := eachCellOf(ctx, queries, operator, visit); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// eachCellOf calls visit with every cell of an operator's latest file.
+func eachCellOf(
+	ctx context.Context, queries *query.Queries, operator ofcom.Operator, visit func(LinkedCell) error,
+) error {
+	type place struct {
+		code        string
+		east, north float64
+	}
+	found, err := queries.ListCurrentCellSites(ctx, string(operator))
+	if err != nil {
+		return fmt.Errorf("finding the sites of the cells of %s: %w", operator, err)
+	}
+	sites := make(map[place]query.ListCurrentCellSitesRow, len(found))
+	for _, site := range found {
+		sites[place{site.StationCode, site.East, site.North}] = site
+	}
+	// The header is row 1.
+	after := int32(1)
+	for {
+		rows, err := queries.ListCurrentCells(ctx, query.ListCurrentCellsParams{
+			Operator: string(operator), After: after, RowLimit: cellBatch,
+		})
+		if err != nil {
+			return fmt.Errorf("reading the cells of %s after row %d: %w", operator, after, err)
+		}
+		for _, row := range rows {
+			cell := row.CurrentCell
+			after = cell.SheetRow
+			// Read in the same transaction as the cells: each has its own.
+			site, ok := sites[place{cell.StationCode, cell.East, cell.North}]
+			if !ok {
+				return fmt.Errorf("%s: no answer for the site of row %d", cell.FileName, cell.SheetRow)
+			}
+			if err := visit(linkedCell(cell,
+				site.StationName, site.StationEast, site.StationNorth, site.Distance, site.NoSite)); err != nil {
+				return err
+			}
+		}
+		if len(rows) < cellBatch {
+			return nil
+		}
+	}
+}
+
+func cellSources(ctx context.Context, queries *query.Queries) (CellSources, error) {
+	var sources CellSources
+	var err error
+	if sources.Snapshot, err = latestSnapshot(ctx, queries); err != nil {
+		return CellSources{}, err
+	}
+	sources.Files, err = latestCellFiles(ctx, queries)
+	return sources, err
+}
+
 func latestCellFiles(ctx context.Context, queries *query.Queries) (LatestCellFiles, error) {
 	rows, err := queries.LatestCellFiles(ctx)
 	if err != nil {

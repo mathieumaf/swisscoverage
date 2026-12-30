@@ -57,19 +57,20 @@ A change is good when each command exits 0 and prints what is expected:
 
 ### Try a change against real data
 
-| Change to              | Run                                                                  | Expected                                                                                                                                                                                  |
-| ---------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Parser, public file    | [parse today's file](#parser)                                        | about `23000 stations, 0 warnings`, then counts per operator, kind, technology                                                                                                            |
-| Parser, workbooks      | [parse a workbook](#parser)                                          | Swisscom `116412 cells, 0 warnings`; Sunrise `60454 cells, 0 warnings`; Salt `72362 cells, 0 warnings`; then counts per operator, technology, band, kind, and the rows that repeat a cell |
-| Parser, no side effect | `swisscoverage parse -json <file>` before and after, diff            | no difference                                                                                                                                                                             |
-| Parser golden files    | `go test ./internal/ofcom -update` in `backend/`                     | its diff is part of the change: read it                                                                                                                                                   |
-| API contract           | `go run ./cmd/swisscoverage openapi > ../openapi.json` in `backend/` | its diff is the public change: may add, never remove or change                                                                                                                            |
-| Schema or import       | [migrate and ingest](#database-and-api)                              | one line per snapshot, then per workbook; run again: `Nothing to load`, for both                                                                                                          |
-| API                    | [serve](#database-and-api)                                           | each endpoint answers 200                                                                                                                                                                 |
-| Website                | [bun run dev](#website)                                              | see below                                                                                                                                                                                 |
-| Images                 | [compose `app` profile](#images)                                     | same answers as above, from the images                                                                                                                                                    |
-| Releases               | [release-please dry run](#releases)                                  | `Would open 1 pull requests`                                                                                                                                                              |
-| Helm charts            | [kind](#helm-charts)                                                 | `Every check passed.`                                                                                                                                                                     |
+| Change to              | Run                                                                                    | Expected                                                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parser, public file    | [parse today's file](#parser)                                                          | about `23000 stations, 0 warnings`, then counts per operator, kind, technology                                                                                                            |
+| Parser, workbooks      | [parse a workbook](#parser)                                                            | Swisscom `116412 cells, 0 warnings`; Sunrise `60454 cells, 0 warnings`; Salt `72362 cells, 0 warnings`; then counts per operator, technology, band, kind, and the rows that repeat a cell |
+| Parser, no side effect | `swisscoverage parse -json <file>` before and after, diff                              | no difference                                                                                                                                                                             |
+| Parser golden files    | `go test ./internal/ofcom -update` in `backend/`                                       | its diff is part of the change: read it                                                                                                                                                   |
+| API contract           | `go run ./cmd/swisscoverage openapi > ../openapi.json` in `backend/`                   | its diff is the public change: may add, never remove or change                                                                                                                            |
+| Schema or import       | [migrate and ingest](#database-and-api)                                                | one line per snapshot, then per workbook; run again: `Nothing to load`, for both                                                                                                          |
+| Boundaries             | [take a new edition](docs/data-sources.md#municipal-and-cantonal-boundaries-swisstopo) | the edition and `2111 territories` from `pack.ts`, then the same from `migrate`; the cantons and `outside` add up to the snapshot's sites                                                 |
+| API                    | [serve](#database-and-api)                                                             | each endpoint answers 200                                                                                                                                                                 |
+| Website                | [bun run dev](#website)                                                                | see below                                                                                                                                                                                 |
+| Images                 | [compose `app` profile](#images)                                                       | same answers as above, from the images                                                                                                                                                    |
+| Releases               | [release-please dry run](#releases)                                                    | `Would open 1 pull requests`                                                                                                                                                              |
+| Helm charts            | [kind](#helm-charts)                                                                   | `Every check passed.`                                                                                                                                                                     |
 
 #### Parser
 
@@ -113,6 +114,10 @@ curl -sS 'http://127.0.0.1:8080/v1/stations/2683328_1247916_Sunrise%20ZE416-1'
 curl -sS http://127.0.0.1:8080/v1/stations/counts
 curl -sS http://127.0.0.1:8080/v1/stations/counts/history                                      # each snapshot's counts, the oldest first
 curl -sS http://127.0.0.1:8080/v1/stations/counts/history.csv | head -2                        # the columns, then 23 Nov 2026: all,22777,1225,6236,21378,17545
+curl -sS http://127.0.0.1:8080/v1/stations/counts/cantons                                      # the 26 cantons, then outside: together, the snapshot's sites
+curl -sS http://127.0.0.1:8080/v1/stations/counts/cantons.csv | grep -c .                       # 163: the columns, then 6 lines per canton and outside
+curl -sS 'http://127.0.0.1:8080/v1/stations/counts/municipalities?canton=BE'
+curl -sS http://127.0.0.1:8080/v1/stations/counts/municipalities.csv | grep -c .                # 12673
 curl -sS http://127.0.0.1:8080/v1/snapshots
 curl -sS 'http://127.0.0.1:8080/v1/changes/counts?from=2026-11-23&to=2026-12-21'               # 277 appeared, 166 disappeared, 2756 moved (122 changed too), 411 changed
 curl -sS 'http://127.0.0.1:8080/v1/changes?from=2026-12-18&to=2026-12-21'                      # each site, before and after
@@ -120,6 +125,7 @@ curl -sS http://127.0.0.1:8080/v1/cells/files                                   
 curl -sS 'http://127.0.0.1:8080/v1/stations/2600640_1199640_Swisscom%20BMAO/cells?limit=2'     # its cells, each with its file, date and row
 curl -sS 'http://127.0.0.1:8080/v1/cells/search?lat=46.948&lon=7.4474&radius=300&band=3600&limit=2'
 curl -sS http://127.0.0.1:8080/v1/cells/counts.csv | cut -d, -f1,6-10                          # swisscom,116412,0,0,73804,42608; sunrise,60454,0,231,44012,16211; salt,72362,0,10843,38083,23436
+curl -sS --compressed http://127.0.0.1:8080/v1/cells.csv | wc -lc                              # 249229 131649363 with the snapshot of 23 Dec 2026: the columns, then every cell; the first request takes about 5 s
 curl -sS -o /dev/null -w '%{http_code} %{size_download} %{content_type}\n' http://127.0.0.1:8080/v1/cells/tiles/14/8530/5767   # 200 7259 application/vnd.mapbox-vector-tile
 curl -sS http://127.0.0.1:8080/livez    # ok
 curl -sS http://127.0.0.1:8080/readyz   # ok, or 503 when the database is down
@@ -129,7 +135,7 @@ A wrong or unknown parameter answers 422, as does a tile outside zooms 6 to
 14 or its grid, and changes from a day before the first snapshot. `serve`
 only reads: its connections refuse every write. Before `ingest` loads an
 antenna file, the cells' answers are empty lists, with every operator's file `null`,
-and the tiles are empty.
+the tiles are empty, and `cells.csv` holds a line per operator without a file.
 
 #### Website
 
@@ -219,8 +225,14 @@ or the arrow keys. Each chart has buttons that limit it, kept in the address:
 `/en/statistics?technology=5G&operator=salt`. The numbers, the lines and the table
 show without JavaScript, and "Télécharger" saves
 `swisscoverage-cell-counts.csv` under the cells, `swisscoverage-station-counts.csv`
-under a chart. The page ends with every site of the latest snapshot as a file,
-`swisscoverage-stations.csv`. With the API stopped, the page answers 200
+under a chart. Under the charts, "Sites par canton" lists the 26 cantons, the
+most sites first, then those outside Switzerland; buttons keep one operator,
+one technology, or both, as in the charts. A canton chosen shows its
+municipalities (`/fr/statistics?canton=BE`). Two files hold them all,
+`swisscoverage-canton-counts.csv` and `swisscoverage-municipality-counts.csv`.
+The page ends with every site of the latest snapshot as a file,
+`swisscoverage-stations.csv`, then every cell of the latest antenna files,
+`swisscoverage-cells.csv`. With the API stopped, the page answers 200
 and says the data cannot be loaded. Under 960 pixels wide, the pages of the
 navigation fold into a menu.
 The last request above prints the API page's first example: run it, and the
@@ -277,7 +289,7 @@ A throwaway cluster in Docker, with kind 0.33, Helm 4, kubectl and about 4 GB
 of memory for Docker. From the root:
 
 ```sh
-deploy/kind/up.sh      # its migrations log: The schema is now at version 6.  (again: The schema is up to date (version 6).)
+deploy/kind/up.sh      # its migrations log: The schema is now at version 7.  Loaded the boundaries 2027-01: 2111 territories.  (again: The schema is up to date (version 7).)
 deploy/kind/check.sh   # one ok: line per check, then: Every check passed.
 kind delete cluster --name swisscoverage
 ```
@@ -347,8 +359,9 @@ database and the throwaway cluster.
 
 - **Other data.** Fetching from any map, website or app not listed in
   `docs/data-sources.md`, even for a fixture or a comparison.
-- **Loops on sources.** Downloading OFCOM's file in a loop or in tests (tests
-  read `testdata/`; import tests serve their own archive). Calling swisstopo's
+- **Loops on sources.** Downloading OFCOM's file, or swisstopo's boundaries, in
+  a loop or in tests (tests read `testdata/` and the boundaries in the program;
+  import tests serve their own archive). Calling swisstopo's
   search from a script, a loop or a test (40 requests a minute; website tests
   use written answers).
 - **Another database.** Setting `DATABASE_URL` or
@@ -397,12 +410,15 @@ Flag a change when:
 - **It invents meaning.** The parser guesses what the file does not state (an
   operator for a bare code, a technology, a default power class), or treats a
   station label as unique. Label plus position is the smallest safe identity.
+- **It loses or misplaces a site's canton.** The cantons and "outside" no longer
+  add up to the snapshot's sites, or `boundaries.ndjson.gz` changes without its
+  edition and SHA-256 in `docs/data-sources.md`, or by anything but `pack.ts`.
 - **It misplaces sites.** Coordinates read without checking EPSG:2056, east and
   north swapped, or LV95 converted by approximate formulas instead of PostGIS.
 - **It brings in data we may not use.** A fixture or file not from a source in
   `docs/data-sources.md`, anything scraped, or a dropped attribution: OFCOM;
   OpenFreeMap, OpenMapTiles and OpenStreetMap for the base map; swisstopo for
-  the search.
+  the search and the boundaries.
 - **It breaks the parser's boundary.** `backend/internal/ofcom` reads the
   network, files, the environment, a database or the clock. Reading files is
   the job of the command and the tests.
@@ -502,6 +518,7 @@ When paths overlap, the higher tier wins.
   review and shipping.
 - `docs/data-sources.md`: adding a source there is what allows its data in.
 - `LICENSE`: the terms of the whole project.
+- `backend/internal/boundaries/**`: which canton every site is in.
 - `backend/internal/store/**`: the schema, its migrations, every query that
   writes.
 - `openapi.json`, `backend/internal/api/**`: the public contract, and what

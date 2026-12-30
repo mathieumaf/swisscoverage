@@ -11,8 +11,9 @@ on OFCOM's open data.
 > **Early development.** The map and the API are online, with cells and
 > bands from OFCOM's antenna database for the operators whose files are in.
 > The site shows what changed between any two days since 23 November 2026, the
-> number of sites over time and each operator's cells, per technology.
-> Now: the download of the cells. See the [roadmap](docs/roadmap.md).
+> number of sites over time, per canton and per municipality, and each
+> operator's cells, per technology.
+> Now: statistics and downloads. See the [roadmap](docs/roadmap.md).
 
 ## Why
 

@@ -270,6 +270,66 @@ GROUP BY change.published_at, s.operator, technology
 HAVING sum(change.sites) <> 0
 ORDER BY change.published_at;
 
+-- The boundaries of the municipalities (decision 59).
+
+-- name: LockBoundaries :exec
+-- One load at a time. The lock is released when the transaction ends.
+SELECT pg_advisory_xact_lock(7765190043);
+
+-- name: GetBoundaryEdition :one
+SELECT edition, source, sha256 FROM boundary_edition ORDER BY edition DESC LIMIT 1;
+
+-- name: ClearTerritoryParts :exec
+DELETE FROM territory_part;
+
+-- name: ClearTerritories :exec
+DELETE FROM territory;
+
+-- name: ClearBoundaryEditions :exec
+DELETE FROM boundary_edition;
+
+-- name: InsertBoundaryEdition :exec
+INSERT INTO boundary_edition (edition, source, sha256) VALUES (@edition, @source, @sha256);
+
+-- name: InsertTerritory :batchexec
+-- The outline is a multipolygon as TWKB, in LV95.
+WITH added AS (
+    INSERT INTO territory (number, canton, kind, name)
+    VALUES (@number, @canton, @kind, @name)
+    RETURNING number
+)
+INSERT INTO territory_part (number, outline)
+SELECT added.number, ST_Subdivide(ST_SetSRID(ST_GeomFromTWKB(@outline::bytea), 2056), 128)
+FROM added;
+
+-- name: ListTerritories :many
+SELECT number, canton, kind, name FROM territory ORDER BY number;
+
+-- name: DisableJIT :exec
+-- Until the transaction ends. Compiling the next query takes 0.3 s and saves
+-- none: its time goes into looking up the index.
+SELECT set_config('jit', 'off', true);
+
+-- name: CountCurrentStationsByTerritory :many
+-- How many sites of each operator the latest snapshot shows in each
+-- territory, in all (an empty technology) and for each technology. A site
+-- outside Switzerland counts under number 0, which no territory has. On the
+-- line between two territories, a site is in the one of the lower number, so
+-- that it counts once.
+SELECT coalesce(place.number, 0)::integer AS number, s.operator,
+       technology::text AS technology, count(*) AS stations
+FROM station s
+JOIN station_state st ON st.station_id = s.id AND st.valid_to IS NULL
+LEFT JOIN LATERAL (
+    SELECT p.number
+    FROM territory_part p
+    WHERE ST_Intersects(p.outline, ST_SetSRID(ST_MakePoint(s.east, s.north), 2056))
+    ORDER BY p.number
+    LIMIT 1
+) place ON true
+CROSS JOIN LATERAL unnest(st.technologies || ''::text) AS technology
+GROUP BY 1, 2, 3;
+
 -- The cells of OFCOM's antenna database, file by file (decision 46).
 
 -- name: ListCellFiles :many
@@ -333,6 +393,37 @@ SELECT file_operator, technology::text AS technology, count(*) AS cells
 FROM current_cell
 WHERE technology IS NOT NULL
 GROUP BY file_operator, technology;
+
+-- name: ListCurrentCells :many
+-- A batch of the cells of an operator's latest file: those after a row, by
+-- row. The file is found first, so that the primary key gives the rows in
+-- their order.
+SELECT sqlc.embed(cc)
+FROM current_cell cc
+WHERE cc.file_id = (SELECT f.id FROM current_cell_file f WHERE f.operator = @operator::text)
+  AND cc.sheet_row > @after::integer
+ORDER BY cc.sheet_row
+LIMIT @row_limit;
+
+-- name: ListCurrentCellSites :many
+-- The site, or why there is none, of each station code and position that the
+-- cells of an operator's latest file have. Cells share them, ten to one, so
+-- cell_site runs a tenth of the times it would for each cell.
+SELECT place.station_code, place.east, place.north,
+       -- As in SearchCellsInBox: when no_site is not empty, the four before
+       -- it mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site
+FROM (
+    SELECT DISTINCT cc.station_code, cc.east, cc.north
+    FROM current_cell cc
+    WHERE cc.file_operator = @operator::text
+) place
+CROSS JOIN LATERAL cell_site(@operator::text, place.station_code, place.east, place.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site);
 
 -- name: ListStationCells :many
 -- The cells whose site is the given one, by row in their file, with their

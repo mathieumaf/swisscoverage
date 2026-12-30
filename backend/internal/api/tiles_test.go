@@ -125,7 +125,7 @@ func TestCellTiles(t *testing.T) {
 	response, _ = f.get(path)
 	wantEqual(t, "Attribution", response.Header.Get("Attribution"),
 		cellAttribution+"; stations: "+api.Attribution)
-	wantEqual(t, "api.TileAttribution", api.TileAttribution, response.Header.Get("Attribution"))
+	wantEqual(t, "api.LinkedCellAttribution", api.LinkedCellAttribution, response.Header.Get("Attribution"))
 	wantEqual(t, "Snapshot", response.Header.Get("Snapshot"), "2026-11-23T22:01:35.611529Z")
 	wantEqual(t, "exposed to browsers", response.Header.Get("Access-Control-Expose-Headers"),
 		"ETag, Attribution, Snapshot")

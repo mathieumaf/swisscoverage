@@ -21,8 +21,9 @@ release from the commits
 | **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
 | **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
-- **Now:** [step 9](#step-9-statistics-and-downloads): the charts over time and
-  the file of every station are on the site, the download of the cells is next.
+- **Now:** [step 9](#step-9-statistics-and-downloads): the charts over time,
+  the files of every station and every cell, and the counts per canton and
+  municipality are on the site.
   Step 8 is done: the site and the API show what was added, removed or changed
   between two dates.
 - **Waiting on OFCOM:** columns AB to AG, on which OFCOM has been consulting
@@ -78,8 +79,8 @@ page.
 
 - **Adds:** charts per operator and technology over time; downloads of the
   current data and of each chart's series, in open formats.
-- **Decides:** the source of cantons and municipalities. It goes into
-  [data-sources.md](data-sources.md) before any code uses it.
+- **Decided:** cantons and municipalities come from
+  [swisstopo's boundaries](data-sources.md#municipal-and-cantonal-boundaries-swisstopo).
 - **Done when:** each chart's series can be downloaded, every value with the
   snapshot it comes from.
 - **So far:** the API gives every snapshot's counts per operator and
@@ -91,8 +92,11 @@ page.
   ([decision 56](decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
   Every current station is a file to download, with its snapshot on each line
   ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
-  Next, in this order: the download of the cells, the cantons and
-  municipalities.
+  So is every cell of the latest antenna files, with its file on each line
+  ([decision 58](decisions.md#58-every-cell-as-a-table-made-once-and-shared)).
+  The API and the website count the sites of each canton and municipality,
+  with a table of each
+  ([decision 59](decisions.md#59-cantons-and-municipalities-from-the-position)).
 
 ### Step 7. MCP server
 

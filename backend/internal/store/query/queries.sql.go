@@ -118,12 +118,39 @@ func (q *Queries) CellTile(ctx context.Context, arg CellTileParams) ([]byte, err
 	return tile, err
 }
 
+const clearBoundaryEditions = `-- name: ClearBoundaryEditions :exec
+DELETE FROM boundary_edition
+`
+
+func (q *Queries) ClearBoundaryEditions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearBoundaryEditions)
+	return err
+}
+
 const clearIncomingStations = `-- name: ClearIncomingStations :exec
 TRUNCATE incoming_station
 `
 
 func (q *Queries) ClearIncomingStations(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, clearIncomingStations)
+	return err
+}
+
+const clearTerritories = `-- name: ClearTerritories :exec
+DELETE FROM territory
+`
+
+func (q *Queries) ClearTerritories(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearTerritories)
+	return err
+}
+
+const clearTerritoryParts = `-- name: ClearTerritoryParts :exec
+DELETE FROM territory_part
+`
+
+func (q *Queries) ClearTerritoryParts(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearTerritoryParts)
 	return err
 }
 
@@ -303,6 +330,70 @@ func (q *Queries) CountCurrentStationsBy(ctx context.Context) ([]CountCurrentSta
 	return items, nil
 }
 
+const countCurrentStationsByTerritory = `-- name: CountCurrentStationsByTerritory :many
+SELECT coalesce(place.number, 0)::integer AS number, s.operator,
+       technology::text AS technology, count(*) AS stations
+FROM station s
+JOIN station_state st ON st.station_id = s.id AND st.valid_to IS NULL
+LEFT JOIN LATERAL (
+    SELECT p.number
+    FROM territory_part p
+    WHERE ST_Intersects(p.outline, ST_SetSRID(ST_MakePoint(s.east, s.north), 2056))
+    ORDER BY p.number
+    LIMIT 1
+) place ON true
+CROSS JOIN LATERAL unnest(st.technologies || ''::text) AS technology
+GROUP BY 1, 2, 3
+`
+
+type CountCurrentStationsByTerritoryRow struct {
+	Number     int32
+	Operator   string
+	Technology string
+	Stations   int64
+}
+
+// How many sites of each operator the latest snapshot shows in each
+// territory, in all (an empty technology) and for each technology. A site
+// outside Switzerland counts under number 0, which no territory has. On the
+// line between two territories, a site is in the one of the lower number, so
+// that it counts once.
+func (q *Queries) CountCurrentStationsByTerritory(ctx context.Context) ([]CountCurrentStationsByTerritoryRow, error) {
+	rows, err := q.db.Query(ctx, countCurrentStationsByTerritory)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountCurrentStationsByTerritoryRow
+	for rows.Next() {
+		var i CountCurrentStationsByTerritoryRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.Operator,
+			&i.Technology,
+			&i.Stations,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const disableJIT = `-- name: DisableJIT :exec
+SELECT set_config('jit', 'off', true)
+`
+
+// Until the transaction ends. Compiling the next query takes 0.3 s and saves
+// none: its time goes into looking up the index.
+func (q *Queries) DisableJIT(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, disableJIT)
+	return err
+}
+
 const findCellFiles = `-- name: FindCellFiles :many
 SELECT operator, state_date, received, name, sha256, original_sha256
 FROM cell_file
@@ -393,6 +484,23 @@ func (q *Queries) FirstSnapshotDay(ctx context.Context) ([]pgtype.Date, error) {
 	return items, nil
 }
 
+const getBoundaryEdition = `-- name: GetBoundaryEdition :one
+SELECT edition, source, sha256 FROM boundary_edition ORDER BY edition DESC LIMIT 1
+`
+
+type GetBoundaryEditionRow struct {
+	Edition string
+	Source  string
+	Sha256  string
+}
+
+func (q *Queries) GetBoundaryEdition(ctx context.Context) (GetBoundaryEditionRow, error) {
+	row := q.db.QueryRow(ctx, getBoundaryEdition)
+	var i GetBoundaryEditionRow
+	err := row.Scan(&i.Edition, &i.Source, &i.Sha256)
+	return i, err
+}
+
 const getStation = `-- name: GetStation :many
 SELECT s.id, s.name, s.operator, s.code, s.east, s.north,
        ST_Y(s.position)::float8 AS latitude, ST_X(s.position)::float8 AS longitude,
@@ -453,6 +561,21 @@ func (q *Queries) GetStation(ctx context.Context, arg GetStationParams) ([]GetSt
 		return nil, err
 	}
 	return items, nil
+}
+
+const insertBoundaryEdition = `-- name: InsertBoundaryEdition :exec
+INSERT INTO boundary_edition (edition, source, sha256) VALUES ($1, $2, $3)
+`
+
+type InsertBoundaryEditionParams struct {
+	Edition string
+	Source  string
+	Sha256  string
+}
+
+func (q *Queries) InsertBoundaryEdition(ctx context.Context, arg InsertBoundaryEditionParams) error {
+	_, err := q.db.Exec(ctx, insertBoundaryEdition, arg.Edition, arg.Source, arg.Sha256)
+	return err
 }
 
 const insertCellFile = `-- name: InsertCellFile :one
@@ -843,6 +966,147 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Lis
 	return items, nil
 }
 
+const listCurrentCellSites = `-- name: ListCurrentCellSites :many
+SELECT place.station_code, place.east, place.north,
+       -- As in SearchCellsInBox: when no_site is not empty, the four before
+       -- it mean nothing.
+       coalesce(site.station_name::text, '')::text AS station_name,
+       coalesce(site.station_east::float8, 0)::float8 AS station_east,
+       coalesce(site.station_north::float8, 0)::float8 AS station_north,
+       coalesce(site.distance::float8, 0)::float8 AS distance,
+       coalesce(site.no_site::text, '')::text AS no_site
+FROM (
+    SELECT DISTINCT cc.station_code, cc.east, cc.north
+    FROM current_cell cc
+    WHERE cc.file_operator = $1::text
+) place
+CROSS JOIN LATERAL cell_site($1::text, place.station_code, place.east, place.north)
+    AS site (station_id, station_name, station_east, station_north, distance, no_site)
+`
+
+type ListCurrentCellSitesRow struct {
+	StationCode  string
+	East         float64
+	North        float64
+	StationName  string
+	StationEast  float64
+	StationNorth float64
+	Distance     float64
+	NoSite       string
+}
+
+// The site, or why there is none, of each station code and position that the
+// cells of an operator's latest file have. Cells share them, ten to one, so
+// cell_site runs a tenth of the times it would for each cell.
+func (q *Queries) ListCurrentCellSites(ctx context.Context, operator string) ([]ListCurrentCellSitesRow, error) {
+	rows, err := q.db.Query(ctx, listCurrentCellSites, operator)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCurrentCellSitesRow
+	for rows.Next() {
+		var i ListCurrentCellSitesRow
+		if err := rows.Scan(
+			&i.StationCode,
+			&i.East,
+			&i.North,
+			&i.StationName,
+			&i.StationEast,
+			&i.StationNorth,
+			&i.Distance,
+			&i.NoSite,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCurrentCells = `-- name: ListCurrentCells :many
+SELECT cc.file_operator, cc.file_name, cc.state_date, cc.received, cc.file_id, cc.sheet_row, cc.address, cc.note, cc.code, cc.station_code, cc.cell_code, cc.unit, cc.standard, cc.technology, cc.operator, cc.frequency_khz, cc.band, cc.east, cc.north, cc.latitude, cc.longitude, cc.azimuth, cc.horizontal_diagram, cc.vertical_diagram, cc.height, cc.altitude, cc.canton, cc.commissioned, cc.adaptive, cc.power_lock, cc.sub_arrays, cc.pci, cc.start_of_operation, cc.installation_limit_value, cc.data_sheet_date, cc.data_sheet_exemption, cc.kind
+FROM current_cell cc
+WHERE cc.file_id = (SELECT f.id FROM current_cell_file f WHERE f.operator = $1::text)
+  AND cc.sheet_row > $2::integer
+ORDER BY cc.sheet_row
+LIMIT $3
+`
+
+type ListCurrentCellsParams struct {
+	Operator string
+	After    int32
+	RowLimit int32
+}
+
+type ListCurrentCellsRow struct {
+	CurrentCell CurrentCell
+}
+
+// A batch of the cells of an operator's latest file: those after a row, by
+// row. The file is found first, so that the primary key gives the rows in
+// their order.
+func (q *Queries) ListCurrentCells(ctx context.Context, arg ListCurrentCellsParams) ([]ListCurrentCellsRow, error) {
+	rows, err := q.db.Query(ctx, listCurrentCells, arg.Operator, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCurrentCellsRow
+	for rows.Next() {
+		var i ListCurrentCellsRow
+		if err := rows.Scan(
+			&i.CurrentCell.FileOperator,
+			&i.CurrentCell.FileName,
+			&i.CurrentCell.StateDate,
+			&i.CurrentCell.Received,
+			&i.CurrentCell.FileID,
+			&i.CurrentCell.SheetRow,
+			&i.CurrentCell.Address,
+			&i.CurrentCell.Note,
+			&i.CurrentCell.Code,
+			&i.CurrentCell.StationCode,
+			&i.CurrentCell.CellCode,
+			&i.CurrentCell.Unit,
+			&i.CurrentCell.Standard,
+			&i.CurrentCell.Technology,
+			&i.CurrentCell.Operator,
+			&i.CurrentCell.FrequencyKhz,
+			&i.CurrentCell.Band,
+			&i.CurrentCell.East,
+			&i.CurrentCell.North,
+			&i.CurrentCell.Latitude,
+			&i.CurrentCell.Longitude,
+			&i.CurrentCell.Azimuth,
+			&i.CurrentCell.HorizontalDiagram,
+			&i.CurrentCell.VerticalDiagram,
+			&i.CurrentCell.Height,
+			&i.CurrentCell.Altitude,
+			&i.CurrentCell.Canton,
+			&i.CurrentCell.Commissioned,
+			&i.CurrentCell.Adaptive,
+			&i.CurrentCell.PowerLock,
+			&i.CurrentCell.SubArrays,
+			&i.CurrentCell.Pci,
+			&i.CurrentCell.StartOfOperation,
+			&i.CurrentCell.InstallationLimitValue,
+			&i.CurrentCell.DataSheetDate,
+			&i.CurrentCell.DataSheetExemption,
+			&i.CurrentCell.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCurrentStations = `-- name: ListCurrentStations :many
 SELECT cs.id, cs.name, cs.operator, cs.code, cs.east, cs.north, cs.latitude, cs.longitude, cs.first_seen, cs.kind, cs.power_class, cs.technologies, cs.adaptive, cs.permit_type, cs.permit_date, cs.installation_limit_value
 FROM current_station cs
@@ -1177,6 +1441,47 @@ func (q *Queries) ListStationStates(ctx context.Context, arg ListStationStatesPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const listTerritories = `-- name: ListTerritories :many
+SELECT number, canton, kind, name FROM territory ORDER BY number
+`
+
+func (q *Queries) ListTerritories(ctx context.Context) ([]Territory, error) {
+	rows, err := q.db.Query(ctx, listTerritories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Territory
+	for rows.Next() {
+		var i Territory
+		if err := rows.Scan(
+			&i.Number,
+			&i.Canton,
+			&i.Kind,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBoundaries = `-- name: LockBoundaries :exec
+
+SELECT pg_advisory_xact_lock(7765190043)
+`
+
+// The boundaries of the municipalities (decision 59).
+// One load at a time. The lock is released when the transaction ends.
+func (q *Queries) LockBoundaries(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockBoundaries)
+	return err
 }
 
 const lockImport = `-- name: LockImport :exec

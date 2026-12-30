@@ -128,6 +128,8 @@ export const de: Messages = {
   "about.sourceMapDarkNotice": "Lizenz und Urheber von Dark Matter",
   "about.sourceSearch":
     "Suche nach Adressen, Postleitzahlen und Gemeinden: Bundesamt für Landestopografie swisstopo.",
+  "about.sourceBoundaries":
+    "Grenzen der Gemeinden und Kantone, auf der Seite der Statistik: swissBOUNDARIES3D, © swisstopo.",
   "about.privacyTitle": "Was Ihr Browser sendet",
   "about.privacy1":
     "Diese Website setzt keine Cookies und zählt ihre Besucherinnen und Besucher nicht. Ein gewähltes Design wird in Ihrem Browser gespeichert; die Karten fragen OpenFreeMap dann nach dem hellen oder dunklen Stil.",
@@ -368,8 +370,29 @@ export const de: Messages = {
     "Eine Datei für beide Diagramme. Dieses entspricht der Spalte {value}, mit einer Zeile pro Veröffentlichung und Betreiber.",
   "statistics.technologiesInFile":
     "Eine Datei für beide Diagramme. Dieses entspricht den Zeilen mit dem Betreiber {value}, mit einer Spalte pro Technologie.",
+  "statistics.cantons": "Standorte pro Kanton",
+  "statistics.cantonsNote":
+    "Der Kanton ergibt sich aus der Position jedes Standorts. Wählen Sie einen, um seine Gemeinden zu sehen.",
+  "statistics.cantonsUnavailable":
+    "Die Standorte pro Kanton können zurzeit nicht geladen werden.",
+  "statistics.cantonsDownload": "Kantone herunterladen (CSV)",
+  "statistics.outside": "Ausserhalb der Schweiz",
+  "statistics.boundaries": "Gemeindegrenzen: {credit}, Ausgabe {edition}",
+  "statistics.municipalities": "Standorte pro Gemeinde: {canton}",
+  "statistics.municipalitiesUnavailable":
+    "Die Standorte pro Gemeinde können zurzeit nicht geladen werden.",
+  "statistics.municipalitiesDownload": "Gemeinden herunterladen (CSV)",
+  "statistics.municipality": "Gemeinde",
+  "statistics.sitesColumn": "Standorte",
+  "statistics.noMunicipality": "gehört zu keiner Gemeinde",
   "statistics.sites": "Alle Standorte in einer Datei",
   "statistics.sitesNote":
     "{count} Standorte, veröffentlicht am {date}, einer pro Zeile, mit Position, Betreiber, Typ, Leistungsklasse, Technologien, adaptiven Antennen, Bewilligung und Anlagegrenzwert. Für eine Tabellenkalkulation oder ein Kartenprogramm.",
   "statistics.sitesDownload": "Standorte herunterladen (CSV)",
+  "statistics.cellsFile": "Alle Zellen in einer Datei",
+  "statistics.cellsFileNote":
+    "{count} Zellen, eine pro Zeile, mit Betreiber, Adresse, Position, Technologie, Frequenz, Richtung, Höhe und Station sowie der Antennendatei und der Zeile, aus der jede stammt. Die Datei ist gross, über 100 MB: Eine Tabellenkalkulation braucht unter Umständen eine Weile, um sie zu öffnen.",
+  "statistics.cellsFileMissing":
+    "Noch keine Antennendatei von {operators}: Deren Zellen fehlen darin.",
+  "statistics.cellsFileDownload": "Zellen herunterladen (CSV)",
 };

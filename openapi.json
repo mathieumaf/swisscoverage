@@ -1,6 +1,125 @@
 {
   "components": {
     "schemas": {
+      "Boundaries": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credit swisstopo's terms require.",
+            "type": "string"
+          },
+          "edition": {
+            "description": "The edition of swissBOUNDARIES3D: the year and month the municipalities are those of.",
+            "examples": [
+              "2027-01"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edition",
+          "attribution"
+        ],
+        "type": "object"
+      },
+      "CantonCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credit OFCOM's terms require. That of the boundaries is with them.",
+            "type": "string"
+          },
+          "boundaries": {
+            "$ref": "#/components/schemas/Boundaries"
+          },
+          "cantons": {
+            "description": "All 26, in the federal order.",
+            "items": {
+              "$ref": "#/components/schemas/CantonStations"
+            },
+            "type": "array"
+          },
+          "outside": {
+            "$ref": "#/components/schemas/PlaceStations",
+            "description": "The sites outside Switzerland."
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot",
+            "description": "The snapshot whose sites are counted."
+          }
+        },
+        "required": [
+          "attribution",
+          "snapshot",
+          "boundaries",
+          "cantons",
+          "outside"
+        ],
+        "type": "object"
+      },
+      "CantonStations": {
+        "additionalProperties": false,
+        "properties": {
+          "canton": {
+            "description": "The two letters of a canton.",
+            "enum": [
+              "ZH",
+              "BE",
+              "LU",
+              "UR",
+              "SZ",
+              "OW",
+              "NW",
+              "GL",
+              "ZG",
+              "FR",
+              "SO",
+              "BS",
+              "BL",
+              "SH",
+              "AR",
+              "AI",
+              "SG",
+              "GR",
+              "AG",
+              "TG",
+              "TI",
+              "VD",
+              "VS",
+              "NE",
+              "GE",
+              "JU"
+            ],
+            "type": "string"
+          },
+          "operators": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorStations"
+            },
+            "type": "array"
+          },
+          "stations": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "technologies": {
+            "description": "Every operator's together.",
+            "items": {
+              "$ref": "#/components/schemas/TechnologyCount"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "canton",
+          "stations",
+          "technologies",
+          "operators"
+        ],
+        "type": "object"
+      },
       "CellCounts": {
         "additionalProperties": false,
         "properties": {
@@ -933,6 +1052,119 @@
         ],
         "type": "object"
       },
+      "MunicipalityCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credit OFCOM's terms require. That of the boundaries is with them.",
+            "type": "string"
+          },
+          "boundaries": {
+            "$ref": "#/components/schemas/Boundaries"
+          },
+          "canton": {
+            "description": "The two letters of a canton.",
+            "enum": [
+              "ZH",
+              "BE",
+              "LU",
+              "UR",
+              "SZ",
+              "OW",
+              "NW",
+              "GL",
+              "ZG",
+              "FR",
+              "SO",
+              "BS",
+              "BL",
+              "SH",
+              "AR",
+              "AI",
+              "SG",
+              "GR",
+              "AG",
+              "TG",
+              "TI",
+              "VD",
+              "VS",
+              "NE",
+              "GE",
+              "JU"
+            ],
+            "type": "string"
+          },
+          "municipalities": {
+            "description": "Those of the canton, and its territories that belong to none, by number.",
+            "items": {
+              "$ref": "#/components/schemas/MunicipalityStations"
+            },
+            "type": "array"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot",
+            "description": "The snapshot whose sites are counted."
+          }
+        },
+        "required": [
+          "attribution",
+          "snapshot",
+          "boundaries",
+          "canton",
+          "municipalities"
+        ],
+        "type": "object"
+      },
+      "MunicipalityStations": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "`municipality`, or a territory that belongs to none: `cantonal`, a part of a canton such as a lake, or `common`, what several municipalities own together.",
+            "enum": [
+              "municipality",
+              "cantonal",
+              "common"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "description": "The federal number of the municipality, or of the territory.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "operators": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorStations"
+            },
+            "type": "array"
+          },
+          "stations": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "technologies": {
+            "description": "Every operator's together.",
+            "items": {
+              "$ref": "#/components/schemas/TechnologyCount"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "kind",
+          "stations",
+          "technologies",
+          "operators"
+        ],
+        "type": "object"
+      },
       "OperatorCells": {
         "additionalProperties": false,
         "properties": {
@@ -1208,6 +1440,35 @@
           "object",
           "null"
         ]
+      },
+      "PlaceStations": {
+        "additionalProperties": false,
+        "properties": {
+          "operators": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorStations"
+            },
+            "type": "array"
+          },
+          "stations": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "technologies": {
+            "description": "Every operator's together.",
+            "items": {
+              "$ref": "#/components/schemas/TechnologyCount"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "stations",
+          "technologies",
+          "operators"
+        ],
+        "type": "object"
       },
       "PointGeometry": {
         "additionalProperties": false,
@@ -2299,6 +2560,85 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/cells.csv": {
+      "get": {
+        "description": "Every cell of the latest file of Swisscom, Sunrise and Salt, in this order, then by row in the file, with all that the file says of it and its station. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `operator`, `file`, `state` and `received`, the file the cell comes from and its days; `row`, the cell's row in it; `address`, `note`, `code`, `station_code`, `cell_code`, `unit`, `standard` and `technology`; `row_operator`, the operator the row names; `frequency_khz` and `band`; `lat` and `lon`, the cell's position in WGS84; `east` and `north`, the same as delivered, in LV95; `azimuth`, `horizontal_diagram`, `vertical_diagram`, `height`, `altitude`, `canton`, `commissioned`, `adaptive`, `power_lock`, `sub_arrays`, `pci`, `start_of_operation`, `installation_limit_value`, `data_sheet_date`, `data_sheet_exemption` and `kind`; `station_id`, the cell's station, which is the `id` of a line of GET /v1/stations.csv, `distance_to_station`, in metres, and `no_station`, why it has none; `snapshot`, the publication time of the snapshot whose sites the cells were linked to; and `attribution`, the credit for the data. Each value is the one GET /v1/cells/search gives, and is empty where that one is null or empty. One exception: an `address`, a `note`, a code or a diagram that a spreadsheet would run as a formula, because it starts with `=`, `+`, `-`, `@`, a tab or a line break, has an apostrophe before it, such as the cell code `'-C`; GET /v1/cells/search gives it as delivered. An operator without a file has one line, before the cells, with only its name and the credit: how many cells it has is unknown. Read the columns by their names: others may be added. The file is large, about 250,000 lines and over 100 MB: ask for it with `Accept-Encoding: gzip`, which takes a tenth of that. It is complete when it has the length `Content-Length` says. It is made once for each state of the data, which can take several seconds: when a request has waited too long, the answer is 503, and asking again a little later gives the file.",
+        "operationId": "download-cells",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The table.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Every cell of the latest files, as CSV",
+        "tags": [
+          "Cells"
+        ]
+      }
+    },
     "/v1/cells/counts": {
       "get": {
         "description": "How many cells the latest file of each operator holds, in all and for each technology. A cell is a row of the file: one frequency of an antenna, in one direction. An antenna that transmits on several frequencies counts once for each, so this is not a number of antennas. A cell whose technology is blank or not recognised counts only in all. The files do not all describe the same day: each operator's says which. GET /v1/cells/counts.csv gives the same as a table.",
@@ -3522,6 +3862,164 @@
         ]
       }
     },
+    "/v1/stations/counts/cantons": {
+      "get": {
+        "description": "How many sites of the latest snapshot stand in each canton: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM publishes a few sites outside Switzerland, in Liechtenstein or just across the border: they are counted apart, so that the cantons and they add up to the number of sites of the snapshot. GET /v1/stations/counts/cantons.csv gives the same as a table.",
+        "operationId": "count-stations-by-canton",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CantonCounts"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of stations per canton",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/v1/stations/counts/cantons.csv": {
+      "get": {
+        "description": "How many sites of the latest snapshot stand in each canton: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM publishes a few sites outside Switzerland, in Liechtenstein or just across the border: they are counted apart, so that the cantons and they add up to the number of sites of the snapshot. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `boundaries`, their edition; `canton`, or `outside`; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credits OFCOM's and swisstopo's terms require. Each canton has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. ",
+        "operationId": "download-station-counts-by-canton",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The table.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of stations per canton, as CSV",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
     "/v1/stations/counts/history": {
       "get": {
         "description": "How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. GET /v1/stations/counts/history.csv gives the same as a table. It is not paginated: the number of snapshots bounds it, usually one a day.",
@@ -3675,6 +4173,206 @@
           }
         },
         "summary": "Counts of stations over time, as CSV",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/v1/stations/counts/municipalities": {
+      "get": {
+        "description": "How many sites of the latest snapshot stand in each municipality of a canton: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. Each canton's parts that belong to no municipality, such as lakes, are listed too, so that all add up to the canton's number of sites. GET /v1/stations/counts/municipalities.csv gives those of every canton, as a table.",
+        "operationId": "count-stations-by-municipality",
+        "parameters": [
+          {
+            "description": "The canton whose municipalities to count.",
+            "explode": false,
+            "in": "query",
+            "name": "canton",
+            "required": true,
+            "schema": {
+              "description": "The canton whose municipalities to count.",
+              "enum": [
+                "ZH",
+                "BE",
+                "LU",
+                "UR",
+                "SZ",
+                "OW",
+                "NW",
+                "GL",
+                "ZG",
+                "FR",
+                "SO",
+                "BS",
+                "BL",
+                "SH",
+                "AR",
+                "AI",
+                "SG",
+                "GR",
+                "AG",
+                "TG",
+                "TI",
+                "VD",
+                "VS",
+                "NE",
+                "GE",
+                "JU"
+              ],
+              "examples": [
+                "BE"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MunicipalityCounts"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of stations per municipality of a canton",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/v1/stations/counts/municipalities.csv": {
+      "get": {
+        "description": "How many sites of the latest snapshot stand in each municipality of Switzerland: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. Each canton's parts that belong to no municipality, such as lakes, are listed too, so that all add up to the canton's number of sites. OFCOM publishes a few sites outside Switzerland, in Liechtenstein or just across the border: they are counted apart, so that the cantons and they add up to the number of sites of the snapshot. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `boundaries`, their edition; `canton`, or `outside`, whose next three columns are empty; `number`, `kind` and `name`, the municipality; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credits OFCOM's and swisstopo's terms require. Each municipality has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. It is not paginated: Switzerland has about 2,100 municipalities.",
+        "operationId": "download-station-counts-by-municipality",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The table.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Counts of stations per municipality, as CSV",
         "tags": [
           "Stations"
         ]

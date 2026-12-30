@@ -1,0 +1,184 @@
+---
+import { type Canton, cantonName } from "../i18n/cantons";
+import { formatMonth, formatNumber, type Locale } from "../i18n/locales";
+import { translator } from "../i18n/translate";
+import { operators, technologies } from "../map/filters";
+import type { Operator, Technology } from "../map/stations";
+import DownloadLink from "./DownloadLink.astro";
+import {
+  type CantonCounts,
+  listed,
+  type MunicipalityCounts,
+  sites,
+} from "./places";
+
+// How many sites stand in each canton, the most first, and in each
+// municipality of the canton chosen (decision 59). The page's address says
+// which operator, technology and canton: it needs no script.
+
+interface Props {
+  locale: Locale;
+  // Missing when the API did not answer.
+  cantons: CantonCounts | undefined;
+  municipalities: MunicipalityCounts | undefined;
+  cantonsCsv: string | undefined;
+  municipalitiesCsv: string | undefined;
+  operator: Operator | undefined;
+  technology: Technology | undefined;
+  canton: Canton | undefined;
+  // The page's address with one of its choices changed, at a section.
+  address: (name: string, value: string | undefined, id: string) => string;
+}
+
+const {
+  locale,
+  cantons,
+  municipalities,
+  cantonsCsv,
+  municipalitiesCsv,
+  operator,
+  technology,
+  canton,
+  address,
+} = Astro.props;
+const t = translator(locale);
+
+// What is counted, when not every site: "Salt, 5G".
+const kept = [operator && t(`operator.${operator}`), technology]
+  .filter((one) => one !== undefined)
+  .join(", ");
+const titled = (title: string) => (kept ? `${title} (${kept})` : title);
+
+const rows = (cantons?.cantons ?? [])
+  .map((one) => ({
+    canton: one.canton,
+    name: cantonName(locale, one.canton),
+    count: sites(one, operator, technology),
+  }))
+  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, locale));
+const most = Math.max(1, ...rows.map(({ count }) => count));
+const outside = cantons ? sites(cantons.outside, operator, technology) : 0;
+
+const places = (municipalities ? listed(municipalities) : [])
+  .map((one) => ({ ...one, count: sites(one, operator, technology) }))
+  .sort((a, b) => a.name.localeCompare(b.name, locale));
+
+const filters = [
+  {
+    label: t("filters.operator"),
+    links: [undefined, ...operators].map((one) => ({
+      name: one ? t(`operator.${one}`) : t("statistics.all"),
+      href: address("operator", one, "cantons"),
+      current: one === operator,
+    })),
+  },
+  {
+    label: t("filters.technology"),
+    links: [undefined, ...technologies].map((one) => ({
+      name: one ?? t("statistics.all"),
+      href: address("technology", one, "cantons"),
+      current: one === technology,
+    })),
+  },
+];
+const card = "scroll-mt-6 rounded-3xl bg-surface p-8 phone:p-5";
+const heading =
+  "text-[1.5rem] leading-tight font-extrabold tracking-[-0.015em]";
+const notice =
+  "mt-4 rounded-2xl bg-notice px-5 py-4 font-semibold text-notice-foreground";
+---
+
+<section id="cantons" class={card}>
+  <h2 class={heading}>{titled(t("statistics.cantons"))}</h2>
+  {cantons === undefined ? (
+    <p class={notice}>{t("statistics.cantonsUnavailable")}</p>
+  ) : (
+    <>
+      <p class="mt-3 max-w-[48rem] text-[0.9375rem] leading-relaxed text-muted">
+        {t("statistics.cantonsNote")}
+      </p>
+      <div class="mt-4 flex flex-col gap-2">
+        {filters.map((filter) => (
+          <nav aria-label={filter.label}>
+            <ul class="flex flex-wrap gap-1.5 text-[0.875rem] font-bold">
+              {filter.links.map((link) => (
+                <li>
+                  <a
+                    class="flex min-h-10 items-center rounded-full bg-field px-4 text-foreground no-underline aria-[current=true]:bg-foreground aria-[current=true]:text-surface"
+                    href={link.href}
+                    aria-current={link.current ? "true" : undefined}
+                  >{link.name}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <ol class="mt-6 columns-2 gap-x-10 phone:columns-1">
+        {rows.map((row) => (
+          <li class="break-inside-avoid">
+            <a
+              class="-mx-2 block rounded-xl px-2 py-1.5 text-foreground no-underline hover:bg-field aria-[current=true]:bg-field"
+              href={address("canton", row.canton, "municipalities")}
+              aria-current={row.canton === canton ? "true" : undefined}
+            >
+              <span class="flex items-baseline justify-between gap-4">
+                <span class="font-bold">{row.name}</span>
+                <span class="font-extrabold">{formatNumber(locale, row.count)}</span>
+              </span>
+              <span class="mt-1 block h-1.5 rounded-full bg-accent" style={`width: ${(row.count / most) * 100}%`} aria-hidden="true"></span>
+            </a>
+          </li>
+        ))}
+        <li class="flex break-inside-avoid items-baseline justify-between gap-4 py-1.5 text-muted">
+          <span class="font-bold">{t("statistics.outside")}</span>
+          <span class="font-extrabold">{formatNumber(locale, outside)}</span>
+        </li>
+      </ol>
+      <div class="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-5">
+        {cantonsCsv && <DownloadLink href={cantonsCsv} label={t("statistics.cantonsDownload")} />}
+        {municipalitiesCsv && <DownloadLink href={municipalitiesCsv} label={t("statistics.municipalitiesDownload")} />}
+        <p class="min-w-0 flex-1 basis-72 text-[0.8125rem] text-muted">
+          {t("footer.source")}. {t("statistics.boundaries", {
+            credit: cantons.boundaries.attribution,
+            edition: formatMonth(locale, cantons.boundaries.edition),
+          })}
+        </p>
+      </div>
+    </>
+  )}
+</section>
+{cantons && canton && (
+  <section id="municipalities" class={card}>
+    <h2 class={heading}>
+      {titled(t("statistics.municipalities", { canton: cantonName(locale, canton) }))}
+    </h2>
+    {municipalities === undefined ? (
+      <p class={notice}>{t("statistics.municipalitiesUnavailable")}</p>
+    ) : (
+      <div class="mt-4 max-h-[32rem] overflow-auto text-[0.9375rem]" tabindex="0" role="region" aria-label={t("statistics.municipalities", { canton: cantonName(locale, canton) })}>
+        <table class="w-full">
+          <thead class="sticky top-0 bg-surface text-[0.875rem] text-muted">
+            <tr>
+              <th scope="col" class="py-2 pr-4 text-left">{t("statistics.municipality")}</th>
+              <th scope="col" class="py-2 pr-2 text-right">{t("statistics.sitesColumn")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {places.map((place) => (
+              <tr class="border-t border-border">
+                <th scope="row" class="py-2 pr-4 text-left font-semibold">
+                  {place.name}
+                  {place.kind !== "municipality" && (
+                    <span class="font-normal text-muted"> – {t("statistics.noMunicipality")}</span>
+                  )}
+                </th>
+                <td class="py-2 pr-2 text-right font-bold">{formatNumber(locale, place.count)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+)}

@@ -14,12 +14,13 @@ its quality. Do not open a pull request that contains any.
 
 ## At a glance
 
-| Source                                            | What we take                               | Terms                                 | Attribution to show                                                                                               |
-| ------------------------------------------------- | ------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [OFCOM public file](#ofcom-public-file)           | ~23,000 sites, daily                       | Open government data, cite the source | "Source: Federal Office of Communications OFCOM"                                                                  |
-| [OFCOM antenna database](#ofcom-antenna-database) | Cells: frequency, direction, height, dates | Freedom of Information Act            | "Source: Federal Office of Communications OFCOM, antenna database, obtained under the Freedom of Information Act" |
-| [OpenFreeMap](#base-map-openfreemap)              | The base map, loaded by the browser        | OSM, BSD-3, CC BY 4.0                 | "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"                                                              |
-| [swisstopo search](#address-search-swisstopo)     | Addresses, postcodes, municipalities       | swisstopo free geodata (OGD)          | "© swisstopo"                                                                                                     |
+| Source                                                               | What we take                                   | Terms                                 | Attribution to show                                                                                               |
+| -------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [OFCOM public file](#ofcom-public-file)                              | ~23,000 sites, daily                           | Open government data, cite the source | "Source: Federal Office of Communications OFCOM"                                                                  |
+| [OFCOM antenna database](#ofcom-antenna-database)                    | Cells: frequency, direction, height, dates     | Freedom of Information Act            | "Source: Federal Office of Communications OFCOM, antenna database, obtained under the Freedom of Information Act" |
+| [OpenFreeMap](#base-map-openfreemap)                                 | The base map, loaded by the browser            | OSM, BSD-3, CC BY 4.0                 | "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"                                                              |
+| [swisstopo search](#address-search-swisstopo)                        | Addresses, postcodes, municipalities           | swisstopo free geodata (OGD)          | "© swisstopo"                                                                                                     |
+| [swisstopo boundaries](#municipal-and-cantonal-boundaries-swisstopo) | Municipalities, their canton and their outline | swisstopo free geodata (OGD)          | "© swisstopo"                                                                                                     |
 
 The API and the pages give these texts as written. The map's credits, where
 room is short, name OFCOM's two sources in one shorter credit: see
@@ -317,6 +318,46 @@ terms list it, as "©swisstopo", among the source references to give.
   [geoadmin-api list](https://groups.google.com/group/geoadmin-api). When it
   fails, the search still finds labels.
 - **Labels are HTML** (`<b>`): the site reads them as text, never as HTML.
+
+## Municipal and cantonal boundaries (swisstopo)
+
+Says in which municipality and canton a site stands. OFCOM's public file does
+not.
+
+|           |                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publisher | Federal Office of Topography swisstopo                                                                                                                                                                                                                                                                                                                                                                                    |
+| Dataset   | swissBOUNDARIES3D, [product page](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d), [`ch.swisstopo.swissboundaries3d`](https://data.geo.admin.ch/browser/index.html#/collections/ch.swisstopo.swissboundaries3d) on data.geo.admin.ch                                                                                                                                                                 |
+| Format    | GeoPackage, about 38 MB zipped, LV95 (EPSG:2056); also Shapefile, File Geodatabase and INTERLIS                                                                                                                                                                                                                                                                                                                           |
+| Update    | Every year, as on 1 January, published in mid-December. A special edition when municipalities merge during the year. Every edition since 2016 stays available                                                                                                                                                                                                                                                             |
+| Terms     | [Terms of use for free geodata](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices): may be used, distributed, made accessible, processed and used commercially; the source must be given. [Its record on geocat.ch](https://www.geocat.ch/geonetwork/srv/eng/catalog.search#/metadata/86cb844f-296b-40cb-b972-5b1ae8028f7c): "Opendata BY: Open use. Must provide the source". Read 30 Dec 2026 |
+
+Attribution to show: "© swisstopo", one of the source references the terms
+list, wherever counts per canton or municipality are shown.
+
+- **The edition in use:** `swissboundaries3d_2027-01`, of 1 January 2027, with
+  the mergers of that day: 2,098 municipalities, 11 parts of cantons that
+  belong to none (ten lakes or parts of lakes, and the forest Staatswald Galm)
+  and 2 that several municipalities of Ticino own together. SHA-256 of the zip,
+  as swisstopo's catalogue gives it:
+  `08bb5e796115f4180f0e4bc467544cb4ae72098cf770cf0322b4caa0f3466727`.
+- **What the repository holds:** `backend/internal/boundaries/boundaries.ndjson.gz`,
+  5.6 MB: those territories' number, name, canton and outline, without heights,
+  rounded to the centimetre. The source is accurate to 0.5 m. Neither the
+  site, the import nor CI calls swisstopo for it.
+- **Left out:** the source also outlines Liechtenstein, Büsingen and Campione
+  d'Italia. A site there is outside Switzerland, like any other in no canton.
+- **To update it,** once a year or after a special edition: download the zipped
+  GeoPackage once from data.geo.admin.ch, compare its SHA-256 with the
+  catalogue's, run `bun backend/internal/boundaries/pack.ts <the zip>`, change
+  the edition here and in the tests, and check that the totals still add up to
+  the snapshot's. The next deployment loads it
+  ([decision 59](decisions.md#59-cantons-and-municipalities-from-the-position)).
+  A database keeps the edition it holds: to correct one already deployed, add a
+  migration that empties `boundary_edition`, and `migrate` loads the file again.
+- **Checked against the antenna database** on 30 Dec 2026: of 21,283 sites with
+  a cell within 2 m whose column Q names a place, 98.6 % are in the canton it names. The rest are
+  mostly labels that cannot be right, such as `GE` for a site in Graubünden.
 
 ## Not used yet
 
