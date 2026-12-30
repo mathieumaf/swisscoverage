@@ -1162,8 +1162,9 @@ statistics ends with a link to it.
 - **All the fields,** unlike the map's GeoJSON (`GET /v1/stations`), which
   holds what the map filters on: a reader of a file has no second request to
   make. The values are those of `GET /v1/stations/{id}`.
-- **Unknown is empty,** never `false` nor zero: OFCOM leaves out the permit of
-  about 3,800 sites.
+- **What is not published is empty,** never `false` nor zero: OFCOM leaves out
+  the permit of about 3,800 sites. A type or a power class not published stays
+  `unknown`, the API's own word for it: the type of 94 sites.
 - **Technologies in one column,** separated by spaces, as the file lists them.
   A column each, with true or false, would say "no 5G" where the file only
   lists nothing that is recognised.

@@ -25,10 +25,11 @@ func registerStationTable(humaAPI huma.API, h handlers) {
 			"`technologies`, separated by spaces, such as `4G 5G`; `adaptive`, `true` or `false`; " +
 			"`permit_type` and `permit_date`; `installation_limit_value`, in V/m; `first_seen`; " +
 			"`published_at` and `sha256`, the snapshot; and `attribution`, the credit OFCOM's terms " +
-			"require. Each value is the one GET /v1/stations/{id} gives, and is empty where that one is " +
-			"null, absent or an empty list. One exception: a `name` or `code` that a spreadsheet would " +
-			"run as a formula, because it starts with `=`, `+`, `-`, `@`, a tab or a line break, has an " +
-			"apostrophe before it; `id` always ends with the label as published. Read the columns by " +
+			"require. Each value about the station is the one GET /v1/stations/{id} gives, `unknown` " +
+			"included, and is empty where that one is null, absent or an empty list. One exception: a " +
+			"`name` or `code` that a spreadsheet would run as a formula, because it starts with `=`, " +
+			"`+`, `-`, `@`, a tab or a line break, has an apostrophe before it; `id` ends with the " +
+			"label as published. Read the columns by " +
 			"their names: others may be added. It is not paginated: the dataset bounds it, at about " +
 			"23,000 sites.",
 		Tags:      []string{"Stations"},
