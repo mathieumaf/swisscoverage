@@ -3287,7 +3287,7 @@
     },
     "/v1/stations": {
       "get": {
-        "description": "Every site of the latest snapshot, as one GeoJSON FeatureCollection, which is what the map loads. It is not paginated: the dataset bounds it, at about 23,000 sites. For a station's details, read it by its id.",
+        "description": "Every site of the latest snapshot, as one GeoJSON FeatureCollection, which is what the map loads. It is not paginated: the dataset bounds it, at about 23,000 sites. For a station's details, read it by its id; GET /v1/stations.csv gives every station with its details, as a table.",
         "operationId": "list-stations",
         "parameters": [
           {
@@ -3359,6 +3359,85 @@
           }
         },
         "summary": "Every station published today",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/v1/stations.csv": {
+      "get": {
+        "description": "Every site of the latest snapshot, one per line, ordered by label and position, with all that the snapshot publishes about it. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `id`, `name`, `operator` and `code`; `lat` and `lon`, the position in WGS84; `east` and `north`, the same as published, in LV95; `kind`; `power_class`; `technologies`, separated by spaces, such as `4G 5G`; `adaptive`, `true` or `false`; `permit_type` and `permit_date`; `installation_limit_value`, in V/m; `first_seen`; `published_at` and `sha256`, the snapshot; and `attribution`, the credit OFCOM's terms require. Each value about the station is the one GET /v1/stations/{id} gives, `unknown` included, and is empty where that one is null, absent or an empty list. One exception: a `name` or `code` that a spreadsheet would run as a formula, because it starts with `=`, `+`, `-`, `@`, a tab or a line break, has an apostrophe before it; `id` ends with the label as published. Read the columns by their names: others may be added. It is not paginated: the dataset bounds it, at about 23,000 sites.",
+        "operationId": "download-stations",
+        "parameters": [
+          {
+            "description": "The ETag of a response already held.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The table.",
+            "headers": {
+              "Cache-Control": {
+                "description": "The response may be reused for five minutes: the data changes once a day.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: the response named by If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Every station published today, as CSV",
         "tags": [
           "Stations"
         ]

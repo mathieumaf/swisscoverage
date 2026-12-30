@@ -515,6 +515,7 @@ func TestInternalErrors(t *testing.T) {
 
 	for _, path := range []string{
 		"/v1/stations",
+		"/v1/stations.csv",
 		"/v1/stations/search?lat=46.9&lon=7.4",
 		"/v1/stations/2600640_1199640_Swisscom%20BMAO",
 		"/v1/stations/counts",
@@ -553,7 +554,7 @@ func TestInternalErrors(t *testing.T) {
 	}
 
 	logged := log.String()
-	if got := strings.Count(logged, "level=ERROR"); got != 15 {
+	if got := strings.Count(logged, "level=ERROR"); got != 16 {
 		t.Errorf("got %d errors logged, want one per request:\n%s", got, logged)
 	}
 	if !strings.Contains(logged, "hunter2@db.internal") {
@@ -781,7 +782,7 @@ func TestSnapshots(t *testing.T) {
 func TestBeforeTheFirstImport(t *testing.T) {
 	f := newAPI(t)
 	for _, path := range []string{
-		"/v1/stations", "/v1/stations/counts", "/v1/stations/search?lat=46.9&lon=7.4",
+		"/v1/stations", "/v1/stations.csv", "/v1/stations/counts", "/v1/stations/search?lat=46.9&lon=7.4",
 		"/v1/changes?from=2026-11-23", "/v1/changes/counts?from=2026-11-23",
 		"/v1/stations/counts/history", "/v1/stations/counts/history.csv",
 	} {

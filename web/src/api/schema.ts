@@ -173,9 +173,29 @@ export interface paths {
         };
         /**
          * Every station published today
-         * @description Every site of the latest snapshot, as one GeoJSON FeatureCollection, which is what the map loads. It is not paginated: the dataset bounds it, at about 23,000 sites. For a station's details, read it by its id.
+         * @description Every site of the latest snapshot, as one GeoJSON FeatureCollection, which is what the map loads. It is not paginated: the dataset bounds it, at about 23,000 sites. For a station's details, read it by its id; GET /v1/stations.csv gives every station with its details, as a table.
          */
         get: operations["list-stations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stations.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every station published today, as CSV
+         * @description Every site of the latest snapshot, one per line, ordered by label and position, with all that the snapshot publishes about it. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `id`, `name`, `operator` and `code`; `lat` and `lon`, the position in WGS84; `east` and `north`, the same as published, in LV95; `kind`; `power_class`; `technologies`, separated by spaces, such as `4G 5G`; `adaptive`, `true` or `false`; `permit_type` and `permit_date`; `installation_limit_value`, in V/m; `first_seen`; `published_at` and `sha256`, the snapshot; and `attribution`, the credit OFCOM's terms require. Each value about the station is the one GET /v1/stations/{id} gives, `unknown` included, and is empty where that one is null, absent or an empty list. One exception: a `name` or `code` that a spreadsheet would run as a formula, because it starts with `=`, `+`, `-`, `@`, a tab or a line break, has an apostrophe before it; `id` ends with the label as published. Read the columns by their names: others may be added. It is not paginated: the dataset bounds it, at about 23,000 sites.
+         */
+        get: operations["download-stations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1811,6 +1831,67 @@ export interface operations {
                 };
                 content: {
                     "application/geo+json": components["schemas"]["StationCollection"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-stations": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table. */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description Not modified: the response named by If-None-Match is still the current one. */

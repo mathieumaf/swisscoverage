@@ -72,6 +72,7 @@ copy.
 | 54  | [Counts over time, in one response and one table](#54-counts-over-time-in-one-response-and-one-table)    | API      |
 | 55  | [Charts draw the change since the first day](#55-charts-draw-the-change-since-the-first-day)             | Website  |
 | 56  | [Cells per operator, from each one's latest file](#56-cells-per-operator-from-each-ones-latest-file)     | API      |
+| 57  | [Every station as a table, in one file](#57-every-station-as-a-table-in-one-file)                        | API      |
 
 **Open:** the source for cantons and municipalities. Recommended: swisstopo's
 boundaries, if their terms allow. Settled in step 9 of the
@@ -1151,3 +1152,34 @@ with them: a bar per operator, divided by technology.
   technologies; numbers stored by the import, a second truth to keep right.
 - **Revisit when:** each operator has several files, or counting takes longer
   than comparing two days.
+
+### 57. Every station as a table, in one file
+
+_30 Dec 2026._ `GET /v1/stations.csv` gives every site of the latest snapshot,
+one per line, with all that the snapshot publishes about it. The page of
+statistics ends with a link to it.
+
+- **All the fields,** unlike the map's GeoJSON (`GET /v1/stations`), which
+  holds what the map filters on: a reader of a file has no second request to
+  make. The values are those of `GET /v1/stations/{id}`.
+- **What is not published is empty,** never `false` nor zero: OFCOM leaves out
+  the permit of about 3,800 sites. A type or a power class not published stays
+  `unknown`, the API's own word for it: the type of 94 sites.
+- **Technologies in one column,** separated by spaces, as the file lists them.
+  A column each, with true or false, would say "no 5G" where the file only
+  lists nothing that is recognised.
+- **Every line carries its snapshot and the credit,** as in the other tables
+  ([decision 54](#54-counts-over-time-in-one-response-and-one-table)).
+- **A label that starts like a formula is made text:** labels are the first
+  text of the source in a table. One that starts with `=`, `+`, `-`, `@`, a tab
+  or a line break gets an apostrophe before it, and `id` still ends with the
+  label as published. No label did on 23 Dec 2026. This holds when the file is
+  read with its commas: a program that splits lines on semicolons could still
+  find a formula inside a label.
+- **Built when asked,** like the GeoJSON and at the same cost: 0.23 s on a
+  laptop for 22,903 sites, 7.2 MB, 1 MB gzipped.
+- **Instead of:** a file written by the import, which needs a place to store
+  it; Excel or GeoPackage, which need a library, while spreadsheets and
+  mapping software open CSV; past days, which nobody has asked for.
+- **Revisit when:** the cells are to be downloaded too: ten times the lines,
+  too many to build in memory.

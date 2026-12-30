@@ -145,6 +145,7 @@ openapi.json           the API contract, generated and committed
 | Endpoint                          | Returns                                                                                                             |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `GET /v1/stations`                | Every current station, one GeoJSON collection, for the map. Not paginated.                                          |
+| `GET /v1/stations.csv`            | Every current station with its details, as a table to download. Not paginated.                                      |
 | `GET /v1/stations/search`         | Stations in a box or around a point, filtered by operator, kind, power, technology.                                 |
 | `GET /v1/stations/{id}`           | One station and its history.                                                                                        |
 | `GET /v1/stations/counts`         | Counts per operator, kind, power class and technology.                                                              |
@@ -177,10 +178,13 @@ openapi.json           the API contract, generated and committed
   total, except every current station at once and the changes between two days,
   which the dataset bounds, and the counts over time, which the number of
   snapshots bounds, usually one a day.
-- **CSV:** the counts over time and those of cells are also files to download.
+- **CSV:** every current station, the counts over time and those of cells are
+  also files to download.
   Each line carries its snapshot or antenna file, and the attribution, since a
   saved file loses its headers
   ([decision 54](decisions.md#54-counts-over-time-in-one-response-and-one-table)).
+  A label that a spreadsheet would run as a formula gets an apostrophe before
+  it ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
   The website's page of statistics renders the counts on its server and links
   to those files
   ([decisions 55](decisions.md#55-charts-draw-the-change-since-the-first-day)
