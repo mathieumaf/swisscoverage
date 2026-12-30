@@ -12,7 +12,7 @@ on OFCOM's open data.
 > bands from OFCOM's antenna database for the operators whose files are in.
 > The site shows what changed between any two days since 23 November 2026, the
 > number of sites over time and each operator's cells, per technology.
-> Now: downloads of the current data. See the [roadmap](docs/roadmap.md).
+> Now: the download of the cells. See the [roadmap](docs/roadmap.md).
 
 ## Why
 

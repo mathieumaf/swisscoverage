@@ -21,9 +21,10 @@ release from the commits
 | **Next**  | **Stable API (1.0)** | The contract's rule, promised in writing                          | 16          |
 | **Later** | —                    | Estimated coverage, speed tests, community features               | Not planned |
 
-- **Now:** [step 9](#step-9-statistics-and-downloads): the charts over time are
-  on the site, the downloads of the current data are next. Step 8 is done: the site and the API show what was added, removed
-  or changed between two dates.
+- **Now:** [step 9](#step-9-statistics-and-downloads): the charts over time and
+  the file of every station are on the site, the download of the cells is next.
+  Step 8 is done: the site and the API show what was added, removed or changed
+  between two dates.
 - **Waiting on OFCOM:** columns AB to AG, on which OFCOM has been consulting
   the operators since 11 Dec 2026, when Salt's file and Sunrise's six missing
   columns came. Power (K) and correction factor (W) wait for a judgment of
@@ -88,7 +89,9 @@ page.
   ([decision 55](decisions.md#55-charts-draw-the-change-since-the-first-day)),
   after each operator's cells per technology, from its latest file
   ([decision 56](decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
-  Next, in this order: the downloads of the current data, the cantons and
+  Every current station is a file to download, with its snapshot on each line
+  ([decision 57](decisions.md#57-every-station-as-a-table-in-one-file)).
+  Next, in this order: the download of the cells, the cantons and
   municipalities.
 
 ### Step 7. MCP server

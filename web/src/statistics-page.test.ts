@@ -238,6 +238,15 @@ describe("the page of statistics", () => {
     expect(html).not.toContain(api.url.host);
   });
 
+  test("offers every site of the latest snapshot as a file", async () => {
+    const { html } = await page("/en/statistics?technology=5G&operator=salt");
+    const section = chart(html, "sites");
+    // Whatever the charts are limited to: the file holds every site.
+    expect(section).toContain("16'708 sites published on 24 December 2026");
+    expect(section).toContain("Source: Federal Office of Communications OFCOM");
+    expect(html).toContain('href="http://127.0.0.1:8081/v1/stations.csv"');
+  });
+
   test("shows the numbers of an archive of one snapshot", async () => {
     answer = () =>
       Response.json({ ...history, snapshots: history.snapshots.slice(0, 1) });
@@ -262,6 +271,7 @@ describe("the page of statistics", () => {
       const { status, html } = await page("/de/statistics");
       expect(status).toBe(200);
       expect(html).toContain("Die Daten können zurzeit nicht geladen werden.");
+      expect(html).not.toContain("/v1/stations.csv");
       expect(chart(html, "cells")).toContain("Swisscom 116'412 Zellen");
       expect(html).not.toContain("hunter2");
     } finally {
