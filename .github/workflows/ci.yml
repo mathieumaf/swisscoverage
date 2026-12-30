@@ -39,6 +39,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # In the background, while the steps before the one that needs it run.
+      - name: Pull the database's image
+        working-directory: .
+        run: nohup docker compose -f deploy/compose.yaml pull --quiet db >/dev/null 2>&1 &
+
       # Reads the version from the `go` line of go.mod.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -72,10 +77,16 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # The database of deploy/compose.yaml, the one used locally.
+      # The database of deploy/compose.yaml, the one used locally. Here it is
+      # thrown away with the runner: it does not wait for the disk, at each
+      # database a test creates.
       - name: Start the database
         working-directory: .
-        run: docker compose -f deploy/compose.yaml up -d --wait
+        run: |
+          docker compose -f deploy/compose.yaml up -d --wait
+          docker compose -f deploy/compose.yaml exec -T db psql -q -U swisscoverage -d swisscoverage \
+            -c 'ALTER SYSTEM SET fsync = off' -c 'ALTER SYSTEM SET synchronous_commit = off' \
+            -c 'ALTER SYSTEM SET full_page_writes = off' -c 'SELECT pg_reload_conf()'
 
       # GitHub sets CI, which makes a test fail, instead of being skipped,
       # when it cannot reach the database.
@@ -175,8 +186,18 @@ jobs:
             exit 1
           fi
 
-      - name: Build and start
-        run: docker compose -f deploy/compose.yaml --profile app up -d --build --wait
+      # The program's compilation, the longest part, starts as early as it
+      # can: Go and the modules come first, alone on the disk. The database
+      # then starts while the images build.
+      - name: Build
+        run: |
+          docker build --target modules -f backend/Dockerfile .
+          docker compose -f deploy/compose.yaml up -d --wait --quiet-pull db &
+          docker compose -f deploy/compose.yaml --profile app build
+          wait $!
+
+      - name: Start
+        run: docker compose -f deploy/compose.yaml --profile app up -d --no-build --wait
 
       - name: The API and the website answer
         run: |
@@ -231,7 +252,10 @@ jobs:
 
   # The charts of deploy/charts, installed with the operators they need in a
   # throwaway cluster, with the images of this commit, then checked:
-  # deploy/kind/up.sh and deploy/kind/check.sh, as locally.
+  # deploy/kind/up.sh and deploy/kind/check.sh, as locally. It takes minutes
+  # where the other jobs take one: a pull request runs it when it changes
+  # what only this job tries, and main always does, before `publish`. So no
+  # image is published, nor deployed, that did not pass it.
   charts:
     name: charts
     runs-on: ubuntu-latest
@@ -239,32 +263,54 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The merge commit of a pull request, and the base it is compared to.
+          fetch-depth: 2
           persist-credentials: false
 
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.2
 
-      # The kind whose node image deploy/kind/cluster.yaml names.
-      - name: Install kind
-        run: |
-          curl -sSfLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
-          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
-          sudo install kind /usr/local/bin/kind
-
       - name: Lint the charts
         run: |
           helm lint --strict deploy/charts/database -f deploy/kind/database.yaml
           helm lint --strict deploy/charts/swisscoverage -f deploy/kind/swisscoverage.yaml
 
+      # A release's pull request changes the charts' versions alone, in
+      # Chart.yaml, which the lint above reads.
+      - name: Whether the cluster is needed
+        id: cluster
+        shell: bash
+        run: |
+          needed=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+            echo "$changed"
+            grep -vE '(\.md|/Chart\.yaml)$' <<<"$changed" |
+              grep -E '^(deploy/(charts|cluster|kind)/|deploy/operators\.sh$|backend/Dockerfile$|web/Dockerfile$|\.dockerignore$|web/server\.ts$|backend/internal/(boundaries|store/migrations)/|\.github/workflows/ci\.yml$)' ||
+              needed=false
+          fi
+          echo "The throwaway cluster is needed: $needed"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+      # The kind whose node image deploy/kind/cluster.yaml names.
+      - name: Install kind
+        if: ${{ steps.cluster.outputs.needed == 'true' }}
+        run: |
+          curl -sSfLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  kind" | sha256sum -c -
+          sudo install kind /usr/local/bin/kind
+
       - name: Install in a throwaway cluster
+        if: ${{ steps.cluster.outputs.needed == 'true' }}
         run: deploy/kind/up.sh
 
       - name: Check
+        if: ${{ steps.cluster.outputs.needed == 'true' }}
         run: deploy/kind/check.sh
 
       - name: State of the cluster
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.cluster.outputs.needed == 'true' }}
         run: |
           # Every command, even after one that fails.
           set +e
@@ -284,7 +330,8 @@ jobs:
     name: check
     if: ${{ always() }}
     needs: [backend, docs, web, images, charts]
-    runs-on: ubuntu-latest
+    # One processor is enough to read five results.
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: Every job passed

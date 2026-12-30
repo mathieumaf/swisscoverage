@@ -103,6 +103,57 @@ fi
 [[ "$output" == *"pg_hba.conf rejects connection"* ]] || fail "a connection without TLS: $output"
 pass "a connection without TLS is refused"
 
+# The network policies' probes start here and are read further down, while
+# the checks between the two run.
+# probe <name> <labels> <host> <port>: starts a pod with these labels that
+# tries to open a connection to host:port, and prints its name. The pod
+# never reports ready, so that no Service sends it requests. Every probe
+# starts before the first is read, so that they wait side by side, each
+# under a name of its own.
+probe() {
+  local pod="check-$1-$RANDOM" image overrides
+  image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3
+  overrides="$(jq -c -n --arg pod "$pod" --arg image "$image" --arg target "</dev/tcp/$3/$4" '
+    {spec: {
+      securityContext: {runAsNonRoot: true, runAsUser: 26, seccompProfile: {type: "RuntimeDefault"}},
+      containers: [{name: $pod, image: $image,
+        command: ["bash", "-c", "timeout 5 bash -c \"$0\"", $target],
+        readinessProbe: {exec: {command: ["false"]}},
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')" ||
+    fail "the probe $pod has no manifest"
+  # Called inside $(...), where a failure does not stop the script: it
+  # fails on purpose.
+  "${kubectl[@]}" run "$pod" --restart=Never --labels="$2" --image="$image" \
+    --overrides="$overrides" >/dev/null || fail "the probe $pod did not start"
+  echo "$pod"
+}
+# reached <pod>: whether the probe's pod opened its connection, once it
+# ended. It deletes the pod.
+reached() {
+  local phase=""
+  for _ in $(seq 60); do
+    phase="$(jsonpath "pod/$1" .status.phase 2>/dev/null || true)"
+    [[ "$phase" == Succeeded || "$phase" == Failed ]] && break
+    sleep 1
+  done
+  "${kubectl[@]}" delete pod "$1" --wait=false >/dev/null
+  case "$phase" in
+    Succeeded) return 0 ;;
+    Failed) return 1 ;;
+    *) fail "the probe $1 did not end" ;;
+  esac
+}
+program="app.kubernetes.io/name=swisscoverage,app.kubernetes.io/instance=swisscoverage,app.kubernetes.io/component"
+api_database="$(probe api-database "$program=api" database-rw 5432)"
+web_api="$(probe web-api "$program=web" swisscoverage-api 8080)"
+web_database="$(probe web-database "$program=web" database-rw 5432)"
+other_database="$(probe other-database check=other database-rw 5432)"
+other_api="$(probe other-api check=other swisscoverage-api 8080)"
+# The archive is on GitHub. That the import reaches nothing else on 443
+# cannot be shown here: kindnet lets a pod reach the node's own addresses,
+# the Kubernetes API's among them, whatever the policy says.
+ingest_github="$(probe ingest-github "$program=ingest" github.com 443)"
+
 # The daily import, run now rather than at its hour: the first run loads
 # the archive's snapshot and workbook, a second one finds nothing new.
 import_once() {
@@ -138,7 +189,7 @@ kubectl --context "$context" -n envoy-gateway-system port-forward --address 127.
 forward=$!
 # Stopped at the end, without a word from the shell.
 disown "$forward"
-trap 'kill "$forward" 2>/dev/null || true; rm -rf "$work"' EXIT
+trap 'kill "$forward" $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
 kubectl --context "$context" -n cert-manager get secret kind-ca -o 'jsonpath={.data.ca\.crt}' |
   base64 -d >"$work/ca.crt"
 
@@ -212,54 +263,6 @@ pass "the website answers over HTTPS, and renders a station with what the API sa
   fail "the Gateway changes an identifier that holds a slash, for the website"
 pass "an identifier that holds a slash reaches the API and the website as it was sent"
 
-# probe <name> <labels> <host> <port>: starts a pod with these labels that
-# tries to open a connection to host:port, and prints its name. The pod
-# never reports ready, so that no Service sends it requests. Every probe
-# starts before the first is read, so that they wait side by side, each
-# under a name of its own.
-probe() {
-  local pod="check-$1-$RANDOM" image overrides
-  image=ghcr.io/cloudnative-pg/postgis:18-3.7-standard-trixie@sha256:f0701e84239fc3732880529125a3a1c97cae7e57d24e77c3df9689c4c03811b3
-  overrides="$(jq -c -n --arg pod "$pod" --arg image "$image" --arg target "</dev/tcp/$3/$4" '
-    {spec: {
-      securityContext: {runAsNonRoot: true, runAsUser: 26, seccompProfile: {type: "RuntimeDefault"}},
-      containers: [{name: $pod, image: $image,
-        command: ["bash", "-c", "timeout 5 bash -c \"$0\"", $target],
-        readinessProbe: {exec: {command: ["false"]}},
-        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')" ||
-    fail "the probe $pod has no manifest"
-  # Called inside $(...), where a failure does not stop the script: it
-  # fails on purpose.
-  "${kubectl[@]}" run "$pod" --restart=Never --labels="$2" --image="$image" \
-    --overrides="$overrides" >/dev/null || fail "the probe $pod did not start"
-  echo "$pod"
-}
-# reached <pod>: whether the probe's pod opened its connection, once it
-# ended. It deletes the pod.
-reached() {
-  local phase=""
-  for _ in $(seq 60); do
-    phase="$(jsonpath "pod/$1" .status.phase 2>/dev/null || true)"
-    [[ "$phase" == Succeeded || "$phase" == Failed ]] && break
-    sleep 1
-  done
-  "${kubectl[@]}" delete pod "$1" --wait=false >/dev/null
-  case "$phase" in
-    Succeeded) return 0 ;;
-    Failed) return 1 ;;
-    *) fail "the probe $1 did not end" ;;
-  esac
-}
-program="app.kubernetes.io/name=swisscoverage,app.kubernetes.io/instance=swisscoverage,app.kubernetes.io/component"
-api_database="$(probe api-database "$program=api" database-rw 5432)"
-web_api="$(probe web-api "$program=web" swisscoverage-api 8080)"
-web_database="$(probe web-database "$program=web" database-rw 5432)"
-other_database="$(probe other-database check=other database-rw 5432)"
-other_api="$(probe other-api check=other swisscoverage-api 8080)"
-# The archive is on GitHub. That the import reaches nothing else on 443
-# cannot be shown here: kindnet lets a pod reach the node's own addresses,
-# the Kubernetes API's among them, whatever the policy says.
-ingest_github="$(probe ingest-github "$program=ingest" github.com 443)"
 reached "$api_database" || fail "the API cannot reach the database"
 reached "$web_api" || fail "the website cannot reach the API"
 ! reached "$web_database" || fail "the website reaches the database"
@@ -438,6 +441,7 @@ drop_restore() {
   "${helm[@]}" uninstall restore --ignore-not-found --wait >/dev/null
   "${kubectl[@]}" delete cluster/restore objectstore/restore --ignore-not-found --wait >/dev/null
 }
+restore() {
 drop_restore
 "${helm[@]}" install restore deploy/charts/database \
   -f deploy/kind/database.yaml \
@@ -456,27 +460,13 @@ restored() {
   fail "the restored database lacks the schema"
 pass "restored from the backups, up to what was written after them"
 drop_restore
-
-# The primary fails: the replica takes its place, and the service that the
-# programs connect to follows it. Its pod is killed, with a grace period of
-# one second, as a crash or a lost node stops it: deleted with the default
-# one, it would shut down cleanly, after waiting up to three minutes
-# (CloudNativePG's smartShutdownTimeout) for the API's connections to end.
-old="$(primary)"
-"${kubectl[@]}" delete pod "$old" --grace-period=1 --wait=false >/dev/null
-new_primary() {
-  local current
-  current="$(primary)" && [[ -n "$current" && "$current" != "$old" ]]
 }
-wait_for 180 "the replica did not replace the primary" new_primary
-"${kubectl[@]}" wait cluster/database --for=condition=Ready --timeout=5m >/dev/null
-api_reads() { [[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" =~ ^[0-9]+$ ]]; }
-wait_for 120 "the API's role cannot read from the new primary" api_reads
-pass "the primary $old failed, and $(primary) replaced it"
-api_serves() { [[ "$(https api.swisscoverage.test /v1/snapshots)" == "200 " ]]; }
-wait_for 60 "the API does not answer through the Gateway after the failover" api_serves
-pass "the API answers through the Gateway after the failover"
+# Beside the deployments below, which leave the backups alone, and ended
+# before the failover.
+restore >"$work/restore.log" 2>&1 &
+restore=$!
 
+api_serves() { [[ "$(https api.swisscoverage.test /v1/snapshots)" == "200 " ]]; }
 # A deployment, as the workflow Deploy makes one with deploy/cluster/deploy.sh
 # and GitHub's access: to other images, the API's goes first, and back to
 # the earlier ones, the website's goes first. The other images are the same
@@ -514,5 +504,27 @@ pass "a deployment changes the API's image first, then the website's"
   fail "a return to earlier images did not change the website's first, then the API's"
 wait_for 60 "the API does not answer through the Gateway after the return" api_serves
 pass "a return to earlier images changes the website's first, then the API's, and the API answers"
+
+wait "$restore" || fail "the restore: $(cat "$work/restore.log")"
+cat "$work/restore.log"
+
+# The primary fails: the replica takes its place, and the service that the
+# programs connect to follows it. Its pod is killed, with a grace period of
+# one second, as a crash or a lost node stops it: deleted with the default
+# one, it would shut down cleanly, after waiting up to three minutes
+# (CloudNativePG's smartShutdownTimeout) for the API's connections to end.
+old="$(primary)"
+"${kubectl[@]}" delete pod "$old" --grace-period=1 --wait=false >/dev/null
+new_primary() {
+  local current
+  current="$(primary)" && [[ -n "$current" && "$current" != "$old" ]]
+}
+wait_for 180 "the replica did not replace the primary" new_primary
+"${kubectl[@]}" wait cluster/database --for=condition=Ready --timeout=5m >/dev/null
+api_reads() { [[ "$(as database-api verify-full 'SELECT count(*) FROM snapshot')" =~ ^[0-9]+$ ]]; }
+wait_for 120 "the API's role cannot read from the new primary" api_reads
+pass "the primary $old failed, and $(primary) replaced it"
+wait_for 60 "the API does not answer through the Gateway after the failover" api_serves
+pass "the API answers through the Gateway after the failover"
 
 echo "Every check passed."
