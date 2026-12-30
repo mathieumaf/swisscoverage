@@ -20,7 +20,7 @@ name: swisscoverage
 services:
   db:
     # The tag is for people, the digest is what runs.
-    image: postgis/postgis:18-3.7@sha256:57e61cca60b05756e56da5979c23f8360c13d3eb18d1cfbd9e44c467c5926c87
+    image: postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
     # The image exists for this architecture only. Docker emulates it on
     # other machines.
     platform: linux/amd64
@@ -66,7 +66,7 @@ services:
     # The database's image, for its psql. Written out in full, not as a YAML
     # alias: Dependabot cannot update a line that defines an anchor, and it
     # updates both lines together.
-    image: postgis/postgis:18-3.7@sha256:57e61cca60b05756e56da5979c23f8360c13d3eb18d1cfbd9e44c467c5926c87
+    image: postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
     platform: linux/amd64
     command:
       [
