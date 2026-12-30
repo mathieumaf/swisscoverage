@@ -21,6 +21,10 @@ import (
 // Store is a connection to the database.
 type Store struct {
 	pool *pgxpool.Pool
+	// The counts by territory last computed, which only the one that filled
+	// counting may use.
+	counting    chan struct{}
+	territories TerritoryCounts
 }
 
 // Open connects to the database at databaseURL, a PostgreSQL connection
@@ -56,7 +60,7 @@ func open(ctx context.Context, config *pgxpool.Config) (*Store, error) {
 		pool.Close()
 		return nil, fmt.Errorf("connecting to the database: %w", err)
 	}
-	return &Store{pool: pool}, nil
+	return &Store{pool: pool, counting: make(chan struct{}, 1)}, nil
 }
 
 // Ping checks that the database answers.

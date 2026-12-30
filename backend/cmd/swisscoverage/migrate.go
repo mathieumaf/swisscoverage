@@ -5,12 +5,15 @@ import (
 	"flag"
 	"fmt"
 	"io"
+
+	"github.com/mathieumaf/swisscoverage/backend/internal/boundaries"
 )
 
 const migrateUsage = `Usage: swisscoverage migrate
 
-Applies the schema migrations the database does not have yet, in order. It
-does nothing when the schema is up to date, and several runs at once are safe.
+Applies the schema migrations the database does not have yet, in order, then
+loads the boundaries of the municipalities that this program holds. It does
+nothing when both are up to date, and several runs at once are safe.
 
 The address of the database is read from DATABASE_URL.
 `
@@ -51,6 +54,20 @@ func runMigrate(
 		fmt.Fprintf(stdout, "The schema is up to date (version %d).\n", result.Database)
 	default:
 		fmt.Fprintf(stdout, "The schema is now at version %d.\n", result.Database)
+	}
+
+	edition, err := boundaries.Read()
+	loaded := false
+	if err == nil {
+		loaded, err = database.LoadBoundaries(ctx, edition)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "swisscoverage migrate: %v\n", err)
+		return 1
+	}
+	if loaded {
+		fmt.Fprintf(stdout, "Loaded the boundaries %s: %d territories.\n",
+			edition.Name, len(edition.Territories))
 	}
 	return 0
 }

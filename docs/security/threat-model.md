@@ -24,7 +24,7 @@ read the archive.
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Parser, `backend/internal/ofcom`   | Pure Go, standard library only: no network, files, database or environment. Reads the public GeoJSON and the antenna workbooks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `parse`                            | Reads one file or stdin, prints the result. Writes nothing, holds no credentials                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `migrate`                          | Changes the schema of the database in `DATABASE_URL`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `migrate`                          | Changes the schema of the database in `DATABASE_URL`, and loads the boundaries the program holds. Downloads nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `ingest`                           | Reads the archive over HTTPS, writes to the database                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `serve`                            | The public, read-only API, and probes `/livez`, `/readyz`. Listens on `127.0.0.1:8080` unless told otherwise                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `openapi`                          | Prints the contract. Reads nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -144,6 +144,12 @@ access.
      checks. Counting reads every cell of the latest files, about 0.05 s, for
      an answer of 2 KB
      ([decision 56](../decisions.md#56-cells-per-operator-from-each-ones-latest-file)).
+     Counting per canton and municipality takes 0.6 to 2 s: one request does
+     it for a snapshot, the others wait without a connection, then read the
+     counts kept in memory, a few megabytes. The largest answer, the table of
+     municipalities, is 2.7 MB. Its names are
+     swisstopo's, from a file reviewed with the code
+     ([decision 59](../decisions.md#59-cantons-and-municipalities-from-the-position)).
      A page of 1,000 cells is about 0.9 MB, built in about 0.3 s. A cell has
      at most about 7,000 characters of text (boundary 1: five columns of
      1,000, the code's two parts, a canton, and in a search the station's
@@ -180,8 +186,11 @@ access.
    The website's server calls the API inside the cluster, so the limit does
    not count what its pages ask for: the counts of the home page (about 40 ms
    on a laptop), the counts over time of the page of statistics (about 30 ms
-   for 30 snapshots) and its counts of cells (about 50 ms), a station and its
-   cells, and the comparison of two days (about 0.1 s over a month). Each web
+   for 30 snapshots), its counts of cells (about 50 ms), its counts by canton
+   and municipality (about 10 ms; locating the sites, once per snapshot, takes
+   up to 2 s: one request at a time does it, to the end even when its client
+   leaves), a station and its cells, and the comparison of two days (about
+   0.1 s over a month). Each web
    server asks for two comparisons and two counts of cells at a time, 20 more
    of each wait, and beyond that the page says that the data cannot be loaded
    (`web/src/api/turns.ts`).

@@ -133,6 +133,8 @@ export const fr: Messages = {
   "about.sourceMapDarkNotice": "Licence et crédits de Dark Matter",
   "about.sourceSearch":
     "Recherche d’adresses, de NPA et de communes : Office fédéral de topographie swisstopo.",
+  "about.sourceBoundaries":
+    "Limites des communes et des cantons, à la page des statistiques : swissBOUNDARIES3D, © swisstopo.",
   "about.privacyTitle": "Ce qu’envoie votre navigateur",
   "about.privacy1":
     "Ce site ne dépose aucun cookie et ne compte pas ses visiteurs. Le thème que vous choisissez est gardé dans votre navigateur ; les cartes demandent alors à OpenFreeMap son style clair ou sombre.",
@@ -374,6 +376,21 @@ export const fr: Messages = {
     "Un seul fichier pour les deux graphiques. Celui-ci correspond à la colonne {value}, avec une ligne par publication et par opérateur.",
   "statistics.technologiesInFile":
     "Un seul fichier pour les deux graphiques. Celui-ci correspond aux lignes dont l’opérateur est {value}, avec une colonne par technologie.",
+  "statistics.cantons": "Sites par canton",
+  "statistics.cantonsNote":
+    "Le canton est déduit de la position de chaque site. Choisissez-en un pour voir ses communes.",
+  "statistics.cantonsUnavailable":
+    "Les sites par canton ne peuvent pas être chargés pour l’instant.",
+  "statistics.cantonsDownload": "Télécharger les cantons (CSV)",
+  "statistics.outside": "Hors de Suisse",
+  "statistics.boundaries": "Limites communales : {credit}, édition {edition}",
+  "statistics.municipalities": "Sites par commune : {canton}",
+  "statistics.municipalitiesUnavailable":
+    "Les sites par commune ne peuvent pas être chargés pour l’instant.",
+  "statistics.municipalitiesDownload": "Télécharger les communes (CSV)",
+  "statistics.municipality": "Commune",
+  "statistics.sitesColumn": "Sites",
+  "statistics.noMunicipality": "n’appartient à aucune commune",
   "statistics.sites": "Tous les sites en un fichier",
   "statistics.sitesNote":
     "{count} sites publiés le {date}, un par ligne, avec leur position, leur opérateur, leur type, leur classe de puissance, leurs technologies, leurs antennes adaptatives, leur autorisation et leur valeur limite de l’installation. Pour un tableur ou un logiciel de cartographie.",

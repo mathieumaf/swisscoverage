@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/mathieumaf/swisscoverage/backend/internal/store/storetest"
 	"github.com/mathieumaf/swisscoverage/backend/internal/testdb"
 )
 
@@ -34,10 +35,7 @@ func callWith(t *testing.T, address string, args ...string) (stdout, stderr stri
 // migrated returns the address of an empty database with the schema applied.
 func migrated(t *testing.T) string {
 	t.Helper()
-	address := testdb.New(t)
-	if _, stderr, status := callWith(t, address, "migrate"); status != 0 {
-		t.Fatalf("migrate failed: %s", stderr)
-	}
+	_, address := storetest.Open(t)
 	return address
 }
 
@@ -47,13 +45,14 @@ func TestMigrateCommand(t *testing.T) {
 	stdout, stderr, status := callWith(t, address, "migrate")
 	if stdout != "applied 0001_stations.sql\napplied 0002_station_position_indexes.sql\n"+
 		"applied 0003_current_station.sql\napplied 0004_roles.sql\napplied 0005_cells.sql\n"+
-		"applied 0006_temporary_exemption.sql\nThe schema is now at version 6.\n" ||
+		"applied 0006_temporary_exemption.sql\napplied 0007_boundaries.sql\n"+
+		"The schema is now at version 7.\nLoaded the boundaries 2027-01: 2111 territories.\n" ||
 		stderr != "" || status != 0 {
 		t.Errorf("first run: got status %d, output %q and stderr %q", status, stdout, stderr)
 	}
 
 	stdout, stderr, status = callWith(t, address, "migrate")
-	if stdout != "The schema is up to date (version 6).\n" || stderr != "" || status != 0 {
+	if stdout != "The schema is up to date (version 7).\n" || stderr != "" || status != 0 {
 		t.Errorf("second run: got status %d, output %q and stderr %q", status, stdout, stderr)
 	}
 }
@@ -64,16 +63,18 @@ func TestMigrateLeavesANewerSchemaAlone(t *testing.T) {
 	address := migrated(t)
 	testdb.Query(t, address,
 		`INSERT INTO schema_migration (version, name) VALUES (9999, '9999_from_the_future.sql')`)
+	testdb.Query(t, address,
+		`INSERT INTO boundary_edition (edition, source, sha256) VALUES ('9999-01', 'later', repeat('0', 64))`)
 
 	stdout, stderr, status := callWith(t, address, "migrate")
 
-	const want = "The schema is at version 9999, newer than this program (version 6). Nothing to do.\n"
+	const want = "The schema is at version 9999, newer than this program (version 7). Nothing to do.\n"
 	if stdout != want || stderr != "" || status != 0 {
 		t.Errorf("got status %d, output %q and stderr %q", status, stdout, stderr)
 	}
 	recorded := testdb.Query(t, address, `SELECT count(*) FROM schema_migration`)
-	if recorded[0][0] != "7" {
-		t.Errorf("got %s migrations recorded, want the six of this program and the newer one", recorded[0][0])
+	if recorded[0][0] != "8" {
+		t.Errorf("got %s migrations recorded, want the seven of this program and the newer one", recorded[0][0])
 	}
 }
 

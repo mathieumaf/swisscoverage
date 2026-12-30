@@ -74,10 +74,7 @@ copy.
 | 56  | [Cells per operator, from each one's latest file](#56-cells-per-operator-from-each-ones-latest-file)     | API      |
 | 57  | [Every station as a table, in one file](#57-every-station-as-a-table-in-one-file)                        | API      |
 | 58  | [Every cell as a table, made once and shared](#58-every-cell-as-a-table-made-once-and-shared)            | API      |
-
-**Open:** the source for cantons and municipalities. Recommended: swisstopo's
-boundaries, if their terms allow. Settled in step 9 of the
-[roadmap](roadmap.md).
+| 59  | [Cantons and municipalities, from the position](#59-cantons-and-municipalities-from-the-position)        | Data     |
 
 ## Entries
 
@@ -1238,3 +1235,38 @@ Swisscom, Sunrise and Salt, one per line, with all its values and its station:
 - **Revisit when:** the file takes nearly 20 s to make in the cluster, or a
   client over a slow line cannot receive it within the 2 minutes a response may
   take, about 1.2 Mbit/s gzipped.
+
+### 59. Cantons and municipalities, from the position
+
+_30 Dec 2026._ A site is in the municipality, and so in the canton, whose
+outline in swisstopo's swissBOUNDARIES3D holds its published position
+([source](data-sources.md#municipal-and-cantonal-boundaries-swisstopo)).
+`GET /v1/stations/counts/cantons` and
+`GET /v1/stations/counts/municipalities?canton=BE` count the sites of the latest
+snapshot, per operator and technology; each has a table, `.csv`. The page of
+statistics lists the cantons, and the municipalities of the one chosen.
+
+- **No site is lost, or guessed:** one in no outline is outside Switzerland, and
+  counts apart. On 23 Dec 2026, 48 of 22,903: 23 in Liechtenstein, the others
+  just across the border. The cantons and they add up to the snapshot's sites.
+  A site on the line between two municipalities counts in the one of the lower
+  number; none was.
+- **A lake is listed by its name:** it is in a canton and in no municipality.
+  One site stands in such a place, on the lake of Thun.
+- **The boundaries are a file in the program,** loaded by `migrate` before the
+  API starts. Nothing is downloaded, and every copy of a version counts alike.
+  A new edition is a pull request, once a year. The database holds the latest
+  edition loaded: a program rolled back leaves it.
+- **Outlines as published, to the centimetre:** simplified ones would move sites
+  near a border into the next municipality. At a decimetre, one site already
+  fell on a line.
+- **Found when read, then kept in the API's memory** until another snapshot or
+  edition: finding every site takes 0.6 to 2 s on a laptop. Instead of a column
+  filled by the import, which a program rolled back would leave empty.
+- **The latest snapshot only:** counts over time would need every past site
+  located, with the municipalities of which year? Nobody has asked.
+- **Instead of:** column Q of the antenna database, which three operators fill,
+  with errors; downloading the boundaries in the import, one more server to
+  trust and to reach; a map coloured by canton, which shows their area first.
+- **Revisit when:** finding the sites takes more than 5 s in production, or the
+  file changes several times a year.

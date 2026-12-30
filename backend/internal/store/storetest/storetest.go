@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mathieumaf/swisscoverage/backend/internal/archive"
+	"github.com/mathieumaf/swisscoverage/backend/internal/boundaries"
 	"github.com/mathieumaf/swisscoverage/backend/internal/ofcom"
 	"github.com/mathieumaf/swisscoverage/backend/internal/store"
 	"github.com/mathieumaf/swisscoverage/backend/internal/testdb"
@@ -72,6 +73,32 @@ func With(original ofcom.MobileStation, change func(*ofcom.MobileStation)) ofcom
 func Snapshot(publishedAt time.Time, sites int) store.Snapshot {
 	checksum := strings.Repeat("0", 60) + publishedAt.Format("0102")
 	return store.Snapshot{PublishedAt: publishedAt, SHA256: checksum, Sites: sites}
+}
+
+// Boundaries returns an edition of three territories: Bern, a square
+// kilometre around its main station, whose east edge a part of a lake shares;
+// and Zurich, a square kilometre around its own. address is a database with
+// PostGIS, which writes the outlines.
+func Boundaries(t *testing.T, address, edition string) boundaries.Edition {
+	t.Helper()
+	square := func(east, north int) []byte {
+		t.Helper()
+		row := testdb.Query(t, address, `SELECT encode(ST_AsTWKB(ST_Multi(
+			ST_MakeEnvelope($1::int, $2::int, $1::int + 1000, $2::int + 1000)), 2), 'hex')`, east, north)
+		outline, err := hex.DecodeString(row[0][0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return outline
+	}
+	return boundaries.Edition{
+		Name: edition, Source: "a test", SHA256: strings.Repeat("0", 64),
+		Territories: []boundaries.Territory{
+			{Number: 261, Canton: "ZH", Kind: boundaries.Municipality, Name: "Zürich", Outline: square(2683000, 1247000)},
+			{Number: 351, Canton: "BE", Kind: boundaries.Municipality, Name: "Bern", Outline: square(2600000, 1199000)},
+			{Number: 9073, Canton: "BE", Kind: boundaries.Cantonal, Name: "Thunersee", Outline: square(2601000, 1199000)},
+		},
+	}
 }
 
 // Cell returns a cell with ordinary values, which a test then changes. Its

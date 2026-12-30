@@ -480,6 +480,9 @@ func (brokenData) CellFilePage(context.Context, store.Page) (store.CellFilePage,
 	return store.CellFilePage{}, errBroken
 }
 
+func (brokenData) TerritoryCounts(context.Context) (store.TerritoryCounts, error) {
+	return store.TerritoryCounts{}, errBroken
+}
 func (brokenData) CellCounts(context.Context) (store.CellCounts, error) {
 	return store.CellCounts{}, errBroken
 }
@@ -537,6 +540,10 @@ func TestInternalErrors(t *testing.T) {
 		"/v1/cells/files",
 		"/v1/cells.csv",
 		"/v1/cells/counts",
+		"/v1/stations/counts/cantons",
+		"/v1/stations/counts/cantons.csv",
+		"/v1/stations/counts/municipalities?canton=BE",
+		"/v1/stations/counts/municipalities.csv",
 		"/v1/cells/counts.csv",
 		"/v1/cells/tiles/14/8530/5767",
 	} {
@@ -563,7 +570,7 @@ func TestInternalErrors(t *testing.T) {
 	}
 
 	logged := log.String()
-	if got := strings.Count(logged, "level=ERROR"); got != 17 {
+	if got := strings.Count(logged, "level=ERROR"); got != 21 {
 		t.Errorf("got %d errors logged, want one per request:\n%s", got, logged)
 	}
 	if !strings.Contains(logged, "hunter2@db.internal") {

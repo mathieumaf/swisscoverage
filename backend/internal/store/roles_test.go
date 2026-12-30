@@ -183,6 +183,12 @@ func TestTheAPIsRoleOnlyReads(t *testing.T) {
 	if counts, err := api.CellCounts(ctx); err != nil || len(counts.Technologies) != 1 {
 		t.Errorf("counts of cells: got %+v and %v, want those of 1 operator", counts, err)
 	}
+	if _, err := database.LoadBoundaries(ctx, storetest.Boundaries(t, address, "2027-01")); err != nil {
+		t.Fatal(err)
+	}
+	if counts, err := api.TerritoryCounts(ctx); err != nil || len(counts.Territories) != 3 {
+		t.Errorf("counts by territory: got %+v and %v, want 3 territories", counts, err)
+	}
 	// Both layers of the tiles, with the whole country in one.
 	x, y, _, _ := storetest.TileOf(14, found.Cells[0].Position)
 	for _, id := range []store.TileID{{Z: 6, X: 33, Y: 22}, {Z: 14, X: x, Y: y}} {
@@ -204,5 +210,8 @@ func TestTheAPIsRoleOnlyReads(t *testing.T) {
 		 SELECT id, 99, '', '', '', '', '', 2600000, 1200000, '', '', '', 'unknown' FROM cell_file`,
 		`UPDATE cell SET band = '700'`,
 		`DELETE FROM cell_file`,
+		`UPDATE territory SET canton = 'ZH'`,
+		`DELETE FROM territory_part`,
+		`DELETE FROM boundary_edition`,
 	)
 }

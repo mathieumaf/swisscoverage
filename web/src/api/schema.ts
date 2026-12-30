@@ -244,6 +244,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stations/counts/cantons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stations per canton
+         * @description How many sites of the latest snapshot stand in each canton: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM publishes a few sites outside Switzerland, in Liechtenstein or just across the border: they are counted apart, so that the cantons and they add up to the number of sites of the snapshot. GET /v1/stations/counts/cantons.csv gives the same as a table.
+         */
+        get: operations["count-stations-by-canton"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stations/counts/cantons.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stations per canton, as CSV
+         * @description How many sites of the latest snapshot stand in each canton: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM publishes a few sites outside Switzerland, in Liechtenstein or just across the border: they are counted apart, so that the cantons and they add up to the number of sites of the snapshot. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `boundaries`, their edition; `canton`, or `outside`; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credits OFCOM's and swisstopo's terms require. Each canton has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added.
+         */
+        get: operations["download-station-counts-by-canton"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stations/counts/history": {
         parameters: {
             query?: never;
@@ -276,6 +316,46 @@ export interface paths {
          * @description How many sites each snapshot publishes, the oldest snapshot first: in all, for each operator, for each technology, and for each technology of each operator. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. OFCOM may publish no snapshot on a day. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credit OFCOM's terms require. Each snapshot has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. It is not paginated: the number of snapshots bounds it, usually one a day.
          */
         get: operations["download-station-counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stations/counts/municipalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stations per municipality of a canton
+         * @description How many sites of the latest snapshot stand in each municipality of a canton: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. Each canton's parts that belong to no municipality, such as lakes, are listed too, so that all add up to the canton's number of sites. GET /v1/stations/counts/municipalities.csv gives those of every canton, as a table.
+         */
+        get: operations["count-stations-by-municipality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stations/counts/municipalities.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stations per municipality, as CSV
+         * @description How many sites of the latest snapshot stand in each municipality of Switzerland: in all, for each operator, for each technology, and for each technology of each operator. OFCOM does not publish where a site stands but its position: the boundaries of swisstopo's swissBOUNDARIES3D, in the edition given, say it. A site counts once for each of its technologies, so theirs do not add up to the number of sites. Every operator and technology is listed, with zero when no site has it. Each canton's parts that belong to no municipality, such as lakes, are listed too, so that all add up to the canton's number of sites. OFCOM publishes a few sites outside Switzerland, in Liechtenstein or just across the border: they are counted apart, so that the cantons and they add up to the number of sites of the snapshot. A CSV file (RFC 4180) in UTF-8, whose first line names the columns: `published_at` and `sha256`, the snapshot; `boundaries`, their edition; `canton`, or `outside`, whose next three columns are empty; `number`, `kind` and `name`, the municipality; `operator`; `stations`, its number of sites; one column per technology, such as `stations_5g`; and `attribution`, the credits OFCOM's and swisstopo's terms require. Each municipality has one line per operator, after one whose operator is `all`, for all of them together. Read the columns by their names: others may be added. It is not paginated: Switzerland has about 2,100 municipalities.
+         */
+        get: operations["download-station-counts-by-municipality"];
         put?: never;
         post?: never;
         delete?: never;
@@ -348,6 +428,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Boundaries: {
+            /** @description The credit swisstopo's terms require. */
+            attribution: string;
+            /**
+             * @description The edition of swissBOUNDARIES3D: the year and month the municipalities are those of.
+             * @example 2027-01
+             */
+            edition: string;
+        };
+        CantonCounts: {
+            /** @description The credit OFCOM's terms require. That of the boundaries is with them. */
+            attribution: string;
+            boundaries: components["schemas"]["Boundaries"];
+            /** @description All 26, in the federal order. */
+            cantons: components["schemas"]["CantonStations"][];
+            /** @description The sites outside Switzerland. */
+            outside: components["schemas"]["PlaceStations"];
+            /** @description The snapshot whose sites are counted. */
+            snapshot: components["schemas"]["Snapshot"];
+        };
+        CantonStations: {
+            /**
+             * @description The two letters of a canton.
+             * @enum {string}
+             */
+            canton: "ZH" | "BE" | "LU" | "UR" | "SZ" | "OW" | "NW" | "GL" | "ZG" | "FR" | "SO" | "BS" | "BL" | "SH" | "AR" | "AI" | "SG" | "GR" | "AG" | "TG" | "TI" | "VD" | "VS" | "NE" | "GE" | "JU";
+            operators: components["schemas"]["OperatorStations"][];
+            /** Format: int64 */
+            stations: number;
+            /** @description Every operator's together. */
+            technologies: components["schemas"]["TechnologyCount"][];
+        };
         CellCounts: {
             /** @description The credit for the cells and their files: OFCOM's antenna database, obtained under the Freedom of Information Act. */
             attribution: string;
@@ -754,6 +866,38 @@ export interface components {
             /** @description The station's identifier in the earlier snapshot. Its own response holds its history until then. */
             id: string;
         };
+        MunicipalityCounts: {
+            /** @description The credit OFCOM's terms require. That of the boundaries is with them. */
+            attribution: string;
+            boundaries: components["schemas"]["Boundaries"];
+            /**
+             * @description The two letters of a canton.
+             * @enum {string}
+             */
+            canton: "ZH" | "BE" | "LU" | "UR" | "SZ" | "OW" | "NW" | "GL" | "ZG" | "FR" | "SO" | "BS" | "BL" | "SH" | "AR" | "AI" | "SG" | "GR" | "AG" | "TG" | "TI" | "VD" | "VS" | "NE" | "GE" | "JU";
+            /** @description Those of the canton, and its territories that belong to none, by number. */
+            municipalities: components["schemas"]["MunicipalityStations"][];
+            /** @description The snapshot whose sites are counted. */
+            snapshot: components["schemas"]["Snapshot"];
+        };
+        MunicipalityStations: {
+            /**
+             * @description `municipality`, or a territory that belongs to none: `cantonal`, a part of a canton such as a lake, or `common`, what several municipalities own together.
+             * @enum {string}
+             */
+            kind: "municipality" | "cantonal" | "common";
+            name: string;
+            /**
+             * Format: int64
+             * @description The federal number of the municipality, or of the territory.
+             */
+            number: number;
+            operators: components["schemas"]["OperatorStations"][];
+            /** Format: int64 */
+            stations: number;
+            /** @description Every operator's together. */
+            technologies: components["schemas"]["TechnologyCount"][];
+        };
         OperatorCells: {
             /** @description The operator's latest file, whose cells are counted: its cells is their number. Null when none is loaded: how many cells the operator has is then unknown. */
             file: components["schemas"]["LatestCellFile"];
@@ -864,6 +1008,13 @@ export interface components {
              */
             type: "site_data_sheet" | "exempt";
         } | null;
+        PlaceStations: {
+            operators: components["schemas"]["OperatorStations"][];
+            /** Format: int64 */
+            stations: number;
+            /** @description Every operator's together. */
+            technologies: components["schemas"]["TechnologyCount"][];
+        };
         PointGeometry: {
             /** @description Longitude and latitude in WGS84, in degrees, to 7 decimals. */
             coordinates: number[];
@@ -2072,6 +2223,128 @@ export interface operations {
             };
         };
     };
+    "count-stations-by-canton": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CantonCounts"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-station-counts-by-canton": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table. */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-station-counts": {
         parameters: {
             query?: never;
@@ -2134,6 +2407,131 @@ export interface operations {
         };
     };
     "download-station-counts": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The table. */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "count-stations-by-municipality": {
+        parameters: {
+            query: {
+                /** @description The canton whose municipalities to count. */
+                canton: "ZH" | "BE" | "LU" | "UR" | "SZ" | "OW" | "NW" | "GL" | "ZG" | "FR" | "SO" | "BS" | "BL" | "SH" | "AR" | "AI" | "SG" | "GR" | "AG" | "TG" | "TI" | "VD" | "VS" | "NE" | "GE" | "JU";
+            };
+            header?: {
+                /** @description The ETag of a response already held. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The response may be reused for five minutes: the data changes once a day. */
+                    "Cache-Control"?: string;
+                    /** @description Changes exactly when the response does. Send it back in If-None-Match to get 304 when nothing changed. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MunicipalityCounts"];
+                };
+            };
+            /** @description Not modified: the response named by If-None-Match is still the current one. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-station-counts-by-municipality": {
         parameters: {
             query?: never;
             header?: {

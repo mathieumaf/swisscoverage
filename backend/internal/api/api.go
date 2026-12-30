@@ -88,6 +88,7 @@ type Data interface {
 	SearchCells(ctx context.Context, search store.CellSearch) (store.LinkedCells, error)
 	CellFilePage(ctx context.Context, page store.Page) (store.CellFilePage, error)
 	CellCounts(ctx context.Context) (store.CellCounts, error)
+	TerritoryCounts(ctx context.Context) (store.TerritoryCounts, error)
 	CellTile(ctx context.Context, id store.TileID) (store.CellTile, error)
 	CellSources(ctx context.Context) (store.CellSources, error)
 	EachCell(ctx context.Context, begin func(store.CellSources) error, visit func(store.LinkedCell) error) error
@@ -204,6 +205,7 @@ func New(data Data, logger *slog.Logger, timeout time.Duration) *API {
 	registerCells(humaAPI, h)
 	registerCellCounts(humaAPI, h)
 	registerCellTable(humaAPI, h)
+	registerTerritories(humaAPI, h)
 	registerTiles(humaAPI, h)
 
 	describeCaching(humaAPI.OpenAPI())

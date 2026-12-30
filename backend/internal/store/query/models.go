@@ -10,6 +10,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type BoundaryEdition struct {
+	Edition  string
+	Source   string
+	Sha256   string
+	LoadedAt time.Time
+}
+
 type Cell struct {
 	FileID                 int64
 	SheetRow               int32
@@ -175,4 +182,16 @@ type StationState struct {
 	PermitType             pgtype.Text
 	PermitDate             pgtype.Date
 	InstallationLimitValue pgtype.Float8
+}
+
+type Territory struct {
+	Number int32
+	Canton string
+	Kind   string
+	Name   string
+}
+
+type TerritoryPart struct {
+	Number  int32
+	Outline interface{}
 }

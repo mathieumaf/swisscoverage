@@ -128,6 +128,8 @@ export const it: Messages = {
   "about.sourceMapDarkNotice": "Licenza e crediti di Dark Matter",
   "about.sourceSearch":
     "Ricerca di indirizzi, NPA e comuni: Ufficio federale di topografia swisstopo.",
+  "about.sourceBoundaries":
+    "Confini dei Comuni e dei Cantoni, nella pagina delle statistiche: swissBOUNDARIES3D, © swisstopo.",
   "about.privacyTitle": "Cosa invia il vostro browser",
   "about.privacy1":
     "Questo sito non imposta cookie e non conta i suoi visitatori. Il tema che scegliete è conservato nel vostro browser; le mappe chiedono poi a OpenFreeMap lo stile chiaro o scuro.",
@@ -368,6 +370,21 @@ export const it: Messages = {
     "Un solo file per i due grafici. Questo corrisponde alla colonna {value}, con una riga per pubblicazione e per operatore.",
   "statistics.technologiesInFile":
     "Un solo file per i due grafici. Questo corrisponde alle righe il cui operatore è {value}, con una colonna per tecnologia.",
+  "statistics.cantons": "Impianti per Cantone",
+  "statistics.cantonsNote":
+    "Il Cantone risulta dalla posizione di ogni impianto. Sceglietene uno per vederne i Comuni.",
+  "statistics.cantonsUnavailable":
+    "Al momento gli impianti per Cantone non possono essere caricati.",
+  "statistics.cantonsDownload": "Scarica i Cantoni (CSV)",
+  "statistics.outside": "Fuori dalla Svizzera",
+  "statistics.boundaries": "Confini comunali: {credit}, edizione di {edition}",
+  "statistics.municipalities": "Impianti per Comune: {canton}",
+  "statistics.municipalitiesUnavailable":
+    "Al momento gli impianti per Comune non possono essere caricati.",
+  "statistics.municipalitiesDownload": "Scarica i Comuni (CSV)",
+  "statistics.municipality": "Comune",
+  "statistics.sitesColumn": "Impianti",
+  "statistics.noMunicipality": "non appartiene ad alcun Comune",
   "statistics.sites": "Tutti gli impianti in un file",
   "statistics.sitesNote":
     "{count} impianti pubblicati il {date}, uno per riga, con posizione, operatore, tipo, classe di potenza, tecnologie, antenne adattive, autorizzazione e valore limite dell’impianto. Per un foglio di calcolo o un software di cartografia.",

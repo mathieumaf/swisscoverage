@@ -127,6 +127,8 @@ export const en = {
   "about.sourceMapDarkNotice": "Dark Matter's licence and credits",
   "about.sourceSearch":
     "Search for addresses, postcodes and municipalities: Federal Office of Topography swisstopo.",
+  "about.sourceBoundaries":
+    "Boundaries of the municipalities and cantons, on the page of statistics: swissBOUNDARIES3D, © swisstopo.",
   "about.privacyTitle": "What your browser sends",
   "about.privacy1":
     "This site sets no cookies and does not count its visitors. A theme you choose is kept in your browser; the maps then ask OpenFreeMap for its light or dark style.",
@@ -360,6 +362,22 @@ export const en = {
     "One file for both charts. This one is the column {value}, one line per snapshot and operator.",
   "statistics.technologiesInFile":
     "One file for both charts. This one is the lines whose operator is {value}, one column per technology.",
+  "statistics.cantons": "Sites per canton",
+  "statistics.cantonsNote":
+    "The canton follows from each site’s position. Choose one to see its municipalities.",
+  "statistics.cantonsUnavailable":
+    "The sites per canton cannot be loaded right now.",
+  "statistics.cantonsDownload": "Download the cantons (CSV)",
+  "statistics.outside": "Outside Switzerland",
+  "statistics.boundaries":
+    "Municipal boundaries: {credit}, edition of {edition}",
+  "statistics.municipalities": "Sites per municipality: {canton}",
+  "statistics.municipalitiesUnavailable":
+    "The sites per municipality cannot be loaded right now.",
+  "statistics.municipalitiesDownload": "Download the municipalities (CSV)",
+  "statistics.municipality": "Municipality",
+  "statistics.sitesColumn": "Sites",
+  "statistics.noMunicipality": "belongs to no municipality",
   "statistics.sites": "All the sites in one file",
   "statistics.sitesNote":
     "{count} sites published on {date}, one per line, with their position, operator, type, power class, technologies, adaptive antennas, permit and installation limit value. For a spreadsheet or mapping software.",
