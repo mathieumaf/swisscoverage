@@ -63,14 +63,15 @@ apply() {
   "${kubectl[@]}" apply --server-side --force-conflicts -f "$work/$1.yaml" >/dev/null
 }
 
+# Envoy Gateway's manifest comes first: it holds the Gateway API that
+# cert-manager looks for when it starts. The three then start side by side,
+# and the plugin once cert-manager and CloudNativePG, which it needs, run.
 apply envoy-gateway "${envoy_gateway[@]}"
-"${kubectl[@]}" -n envoy-gateway-system rollout status deployment/envoy-gateway --timeout=5m
-
 apply cert-manager "${cert_manager[@]}"
-"${kubectl[@]}" -n cert-manager wait --for=condition=Available deployment --all --timeout=5m
-
 apply cloudnative-pg "${cloudnative_pg[@]}"
+"${kubectl[@]}" -n cert-manager wait --for=condition=Available deployment --all --timeout=5m
 "${kubectl[@]}" -n cnpg-system rollout status deployment/cnpg-controller-manager --timeout=5m
 
 apply barman-cloud "${barman_cloud[@]}"
+"${kubectl[@]}" -n envoy-gateway-system rollout status deployment/envoy-gateway --timeout=5m
 "${kubectl[@]}" -n cnpg-system rollout status deployment/barman-cloud --timeout=5m

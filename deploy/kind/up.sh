@@ -49,30 +49,9 @@ for image in $(sed -n 's/^image: //p' deploy/charts/database/values.yaml) \
   docker exec "$name-control-plane" crictl pull "$image" >/dev/null 2>&1 &
 done
 
-deploy/operators.sh "$context"
-"${kubectl[@]}" apply -f deploy/kind/cluster-setup.yaml >/dev/null
-"${kubectl[@]}" -n cert-manager wait certificate/kind-ca --for=condition=Ready --timeout=5m
-
-# The images, once built, tagged with what they hold: an image that changed
-# replaces the pods of the one before, and one that did not leaves them.
-# They take the name of the published images, the only ones GitHub's access
-# may run (deploy/cluster/github-policy.yaml), with a tag the registry never
-# holds: kind loads them, and nothing pushes them.
-images=()
-for i in "${!programs[@]}"; do
-  image="${programs[i]}"
-  wait "${builds[i]}" || {
-    echo "The image of the $image did not build:"
-    cat "$work/build-$image.log"
-    exit 1
-  }
-  id="$(cat "$work/$image.id")"
-  tag="ghcr.io/mathieumaf/swisscoverage-$image:kind-${id:7:12}"
-  docker tag "$id" "$tag"
-  kind load docker-image --name "$name" "$tag"
-  images+=("$tag")
-done
-
+# The archive and the object store need no operator: they start while the
+# operators install.
+#
 # The archive: the sample of OFCOM's public file, compressed, and its line of
 # the index, which gives its checksum and the number of its features.
 sample=backend/internal/ofcom/testdata/mobile-stations.sample.json
@@ -104,9 +83,34 @@ jq -c \
   --from-file=index.ndjson="$work/index.ndjson" --from-file=snapshot="$work/snapshot" \
   --from-file=deliveries.ndjson="$work/deliveries.ndjson" --from-file=workbook="$workbook" \
   --dry-run=client -o yaml | "${kubectl[@]}" apply -f - >/dev/null
-"${kubectl[@]}" -n archive rollout status deployment/archive --timeout=5m
 
 "${kubectl[@]}" apply -f deploy/kind/object-store.yaml >/dev/null
+
+deploy/operators.sh "$context"
+"${kubectl[@]}" apply -f deploy/kind/cluster-setup.yaml >/dev/null
+"${kubectl[@]}" -n cert-manager wait certificate/kind-ca --for=condition=Ready --timeout=5m
+
+# The images, once built, tagged with what they hold: an image that changed
+# replaces the pods of the one before, and one that did not leaves them.
+# They take the name of the published images, the only ones GitHub's access
+# may run (deploy/cluster/github-policy.yaml), with a tag the registry never
+# holds: kind loads them, and nothing pushes them.
+images=()
+for i in "${!programs[@]}"; do
+  image="${programs[i]}"
+  wait "${builds[i]}" || {
+    echo "The image of the $image did not build:"
+    cat "$work/build-$image.log"
+    exit 1
+  }
+  id="$(cat "$work/$image.id")"
+  tag="ghcr.io/mathieumaf/swisscoverage-$image:kind-${id:7:12}"
+  docker tag "$id" "$tag"
+  kind load docker-image --name "$name" "$tag"
+  images+=("$tag")
+done
+
+"${kubectl[@]}" -n archive rollout status deployment/archive --timeout=5m
 "${kubectl[@]}" -n object-store rollout status deployment/rustfs --timeout=5m
 
 # The namespace, the Gateway's settings and GitHub's access, as in the
