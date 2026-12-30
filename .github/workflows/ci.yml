@@ -180,10 +180,10 @@ jobs:
             exit 1
           fi
 
-      # The database's image is pulled while the two others build.
+      # The database starts while the images build.
       - name: Build
         run: |
-          docker compose -f deploy/compose.yaml pull --quiet db &
+          docker compose -f deploy/compose.yaml up -d --wait --quiet-pull db &
           docker compose -f deploy/compose.yaml --profile app build
           wait $!
 

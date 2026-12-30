@@ -7,8 +7,9 @@
 # Each base image is pinned: the tag is for people, the digest is what runs.
 
 # The Go of backend/go.mod. GOTOOLCHAIN=local fails the build when go.mod asks
-# for a newer one, instead of downloading it.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
+# for a newer one, instead of downloading it. The alpine variant, a quarter of
+# the size, holds no C compiler, which CGO_ENABLED=0 does without.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ENV GOTOOLCHAIN=local CGO_ENABLED=0
 WORKDIR /src
 COPY backend/go.mod backend/go.sum ./
